@@ -176,15 +176,16 @@ function renderCard(item, showMap, showQr) {
     ? window.resolveEventBanner(item, calType)
     : './img/default-family.jpg';
   const catType = (() => {
-    const t = `${item.type || ''} ${item.category || ''} ${item.title || ''}`.toLowerCase();
+    const cleanCat = String(item.category || '').replace(/^L\d-[^\s]+/i, '');
+    const t = `${item.title || ''} ${item.type || ''} ${cleanCat}`.toLowerCase();
     if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) return 'flight';
     if (/transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
+    if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t)) return 'dining';
     if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) return 'stay';
-    if (/dining|food|ramen|sushi|餐|食|拉麵|燒肉|壽司|晚餐|午餐/.test(t)) return 'dining';
+    if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
     if (/ski|madarao|滑雪|斑尾|雪具/.test(t)) return 'ski';
     if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) return 'medical';
     if (/civic|戶政|公證|銀行|公務|證件/.test(t)) return 'civic';
-    if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
     return calType === 'personal' ? 'civic' : 'family';
   })();
   const CAT_LABELS = {

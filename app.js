@@ -1141,22 +1141,26 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   // 4. Online Wikimedia Commons Auto-Media for Generic-Fallback Cards (e.g. 週末山林露營)
   const wikiCache = new Map();
   const ZH_TO_EN = [
-    [/露營|營地|帳篷/, 'camping tent forest mountain'],
-    [/山林|登山|步道|健行/, 'mountain forest hiking'],
+    [/露營|營地|帳篷/, 'modern campsite tent pine forest landscape'],
+    [/山林|登山|步道|健行/, 'green mountain forest trail scenic'],
     [/溫泉|泡湯/, 'japanese onsen hot spring'],
-    [/海邊|沙灘|海灘/, 'beach ocean coast'],
+    [/海邊|沙灘|海灘/, 'tropical beach ocean coast'],
     [/咖啡|下午茶/, 'coffee cafe afternoon tea'],
-    [/公園|野餐/, 'nature park picnic']
+    [/公園|野餐/, 'green nature park picnic']
   ];
   async function fetchWikiThumb(query) {
     if (wikiCache.has(query)) return wikiCache.get(query);
     try {
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=3&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
       const res = await fetch(url);
       if (!res.ok) return null;
       const data = await res.json();
       const pages = Object.values(data?.query?.pages || {});
-      const thumb = pages.find((p) => p.imageinfo?.[0]?.thumburl && !/\.svg$/i.test(p.title))?.imageinfo?.[0]?.thumburl || null;
+      const thumb = pages.find((p) => {
+        const t = p.title || '';
+        const u = p.imageinfo?.[0]?.thumburl || '';
+        return u && !/\.svg$|\.tif$|\b18\d\d\b|\b19[0-7]\d\b|vintage|historic|b&w|black.?and.?white|army|military|soldiers|war/i.test(t);
+      })?.imageinfo?.[0]?.thumburl || null;
       wikiCache.set(query, thumb);
       return thumb;
     } catch (_) {
@@ -1199,4 +1203,142 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   });
   dailyObs.observe(document.body, { childList: true, subtree: true });
   setTimeout(() => { initMultiFx(); hydrateFallbackCardMedia(); }, 450);
+})();
+
+/* ===== v29.4: Learning Media Memory + Strict 4-Tier Semantic Resolution + Clean Icon & Stable Multi-FX ===== */
+(() => {
+  const MEDIA_LEARN_KEY = 'life_media_learning_v1';
+  const LOCAL_GALLERY = [
+    './img/pass-madarao.jpg',
+    './img/bg-ski.jpg',
+    './img/banner-eva.jpg',
+    './img/banner-shinkansen.jpg',
+    './img/pass-willer.jpg',
+    './img/banner-van.jpg',
+    './img/pass-mimaru.jpg',
+    './img/scene-dining-jp.jpg',
+    './img/scene-dining-tw.jpg',
+    './img/scene-clinic.jpg',
+    './img/default-family.jpg',
+    './img/default-visit.jpg'
+  ];
+
+  function loadMediaLearning() {
+    try { return JSON.parse(localStorage.getItem(MEDIA_LEARN_KEY) || '{}'); } catch (_) { return {}; }
+  }
+  function saveMediaLearning(map) {
+    try { localStorage.setItem(MEDIA_LEARN_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+
+  // Strip L3-* pack IDs so pack names like "L3-202701-madarao-ski" never pollute icon/media matching
+  function cleanSemanticText(item = {}) {
+    const cleanCat = String(item.category || '').replace(/^L\d-[^\s]+/i, '');
+    return `${item.title || ''} ${item.location || ''} ${item.type || ''} ${cleanCat}`.toLowerCase();
+  }
+
+  window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
+    const t = cleanSemanticText(item);
+    let color = '#64748b';
+    let path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
+    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) {
+      color = '#026aa2';
+      path = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>';
+    } else if (/transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) {
+      color = '#0d9488';
+      path = '<rect x="4" y="5" width="16" height="11" rx="3"/><path d="M7 16v2M17 16v2M4 11h16M7.5 13.5h.01M16.5 13.5h.01"/>';
+    } else if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t)) {
+      color = '#ea580c';
+      path = '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2 0 3 2 3 5s-1 5-3 5"/>';
+    } else if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) {
+      color = '#15803d';
+      path = '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>';
+    } else if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) {
+      color = '#64748b';
+      path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
+    } else if (/ski|madarao|滑雪|斑尾|雪具/.test(t)) {
+      color = '#4338ca';
+      path = '<path d="M3 19l6-10 4 6 3-4 5 8H3z"/>';
+    } else if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) {
+      color = '#e11d48';
+      path = '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8v8M8 12h8"/>';
+    } else if (/civic|戶政|公證|銀行|公務|證件/.test(t)) {
+      color = '#7c3aed';
+      path = '<path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>';
+    } else if (/family|visit|家庭|拜訪|聚會/.test(t)) {
+      color = '#ca8a04';
+      path = '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14.5c2.5.4 4.5 2.4 4.5 5.5"/>';
+    }
+    return `<svg class="ico-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  };
+
+  window.resolveEventBanner = function resolveEventBanner(item = {}, calType = 'family') {
+    const learned = loadMediaLearning();
+    const idKey = item.id || item.evId || '';
+    const titleKey = (item.title || '').trim();
+    const locKey = (item.location || '').trim();
+    // Tier 0: User manually chosen / learned preference
+    if (idKey && learned[`id:${idKey}`]) return learned[`id:${idKey}`];
+    if (titleKey && learned[`title:${titleKey}`]) return learned[`title:${titleKey}`];
+    if (locKey && learned[`loc:${locKey}`]) return learned[`loc:${locKey}`];
+
+    const t = cleanSemanticText(item);
+    // Tier 1: Specific Venue / Institution (Dining & Hotel checked BEFORE generic resort name!)
+    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) return './img/banner-eva.jpg';
+    if (/shinkansen|新幹線/.test(t)) return './img/banner-shinkansen.jpg';
+    if (/willer|bus|巴士|客運/.test(t)) return './img/pass-willer.jpg';
+    if (/van|接送|包車|機場接送/.test(t)) return './img/banner-van.jpg';
+    if (/餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司|dining|food/.test(t)) {
+      return /台灣|新竹|台北|竹北/.test(t) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
+    }
+    if (/飯店|民宿|住宿|check-in|mimaru|hotel|stay/.test(t)) return './img/pass-mimaru.jpg';
+    if (/牙醫|dentist/.test(t)) return './img/scene-dentist.png';
+    if (/診所|醫院|醫療|clinic|medical/.test(t)) return './img/scene-clinic.jpg';
+
+    // Tier 2: Activity Core Meaning
+    if (/裝備|檢查|打包|行李|雪具|gear|packing|ski|madarao|滑雪|斑尾/.test(t)) return './img/pass-madarao.jpg';
+
+    // Tier 3: Generic Fallback (eligible for online Wikimedia color photo hydration)
+    if (item.imageUrl || item.bannerUrl) return item.imageUrl || item.bannerUrl;
+    return calType === 'personal' ? './img/default-visit.jpg' : './img/default-family.jpg';
+  };
+
+  // Persist user's "🔄 換圖" selection into learning memory (by event ID + title + location)
+  document.addEventListener('click', (e) => {
+    const rotBtn = e.target.closest('.inspector-rotate-btn');
+    if (!rotBtn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const activeCard = document.querySelector('.puzzle-card.is-active') || document.querySelector('.puzzle-card.is-open');
+    const evId = rotBtn.dataset.rotateId || activeCard?.dataset.evId || '';
+    const title = activeCard?.querySelector('.trip-title')?.textContent?.trim() || '';
+    const loc = activeCard?.dataset.loc || '';
+    const inspImg = document.querySelector('#v25DeskInspector .insp-photo img');
+    const curSrc = inspImg?.getAttribute('src') || '';
+    const curIdx = LOCAL_GALLERY.findIndex((p) => curSrc.endsWith(p.replace('./', '')));
+    const nextImg = LOCAL_GALLERY[(curIdx + 1) % LOCAL_GALLERY.length];
+
+    const learned = loadMediaLearning();
+    if (evId) learned[`id:${evId}`] = nextImg;
+    if (title) learned[`title:${title}`] = nextImg;
+    if (loc) learned[`loc:${loc}`] = nextImg;
+    saveMediaLearning(learned);
+
+    if (inspImg) inspImg.src = nextImg;
+    if (activeCard) {
+      const bg = activeCard.querySelector('.p-bg-img');
+      if (bg) bg.style.backgroundImage = `url('${nextImg}')`;
+      activeCard.dataset.needsMedia = '0';
+    }
+  });
+
+  // Override Multi-FX inputs to type="text" inputmode="decimal" (no jumpy number arrows, never reset on input)
+  const fxUpgradeObs = new MutationObserver(() => {
+    document.querySelectorAll('#fxMultiList input[data-fx-input]').forEach((inp) => {
+      if (inp.type === 'number') {
+        inp.type = 'text';
+        inp.setAttribute('inputmode', 'decimal');
+      }
+    });
+  });
+  fxUpgradeObs.observe(document.body, { childList: true, subtree: true });
 })();

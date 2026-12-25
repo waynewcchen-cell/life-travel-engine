@@ -2217,3 +2217,43 @@ html[data-sky="night"] .fx-val-input {
   gap: 6px;
   margin-top: 8px;
 }
+
+/* ===== v29.4: Visual Polish — Crisp Dark Indigo Titles & Zero Button Overflow ===== */
+html[data-sky="night"] .puzzle-card.p-node .c-title,
+html[data-sky="night"] .puzzle-card.p-node .trip-title,
+html[data-sky="night"] .puzzle-card.cal-type-family .trip-title,
+html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title,
+.puzzle-card.p-node .c-title,
+.puzzle-card.p-node .trip-title {
+  color: #1e235c !important;
+  font-weight: 900 !important;
+}
+
+/* Guarantee zero button text overflow across all pills & controls */
+.btn,
+.btn-sem,
+.sr-btn,
+.chip,
+.sky-btn,
+.btn-share-ceramic,
+.btn-add-event-pill,
+.swap-img-pill {
+  white-space: nowrap !important;
+  width: auto !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 34px !important;
+  line-height: 1.25 !important;
+  padding: 6px 13px !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  box-sizing: border-box !important;
+}
+
+.card-actions,
+.btn-row,
+.cal-range-bar,
+.header-right {
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
