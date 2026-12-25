@@ -167,16 +167,18 @@ function renderCard(item, showMap, showQr) {
         <h3 class="trip-title" style="display:flex;align-items:center;gap:6px">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}${esc(item.title)}</h3>
         ${item.date ? `<span class="trip-time">${esc(item.date)}${item.time ? ` · ${esc(item.time)}` : ''}</span>` : ''}
       </div>
-      <div class="trip-meta">
-        ${calBadge}
-        ${scopeTag}
-        <span class="tag card-visual-badge">${esc(visualLabel)}</span>
-        ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
-        ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
-      </div>
-      ${item.note ? `<p class="trip-note">${esc(item.note)}</p>` : ''}
-      <div class="card-actions">
-        ${mapHtml}
+      <div class="puzzle-expand">
+        <div class="puzzle-expand-inner">
+          <div class="trip-meta" style="margin-top:8px">
+            ${calBadge}
+            ${scopeTag}
+            <span class="tag card-visual-badge">${esc(visualLabel)}</span>
+            ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
+            ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
+          </div>
+          ${item.note ? `<p class="trip-note">${esc(item.note)}</p>` : ''}
+          <div class="card-actions">
+            ${mapHtml}
         ${qrHtml}
         ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
         <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>

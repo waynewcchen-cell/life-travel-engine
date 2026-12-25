@@ -1737,3 +1737,21 @@ html:not([data-sky="night"]) .puzzle-card .trip-note {
   overflow: visible !important;
   max-height: none !important;
 }
+
+/* ===== v28.11: Full-Page Natural Scroll + Ice-Blue Inspector ===== */
+#dailyMount .card,
+.cal-list-wrap,
+.puzzle-stack {
+  max-height: none !important;
+  overflow-y: visible !important;
+}
+
+html[data-sky="night"] .desk-inspector {
+  background: linear-gradient(165deg, #d8f0f5 0%, #cae7ee 56%, #bfe0e8 100%) !important;
+  color: #0f172a !important;
+}
+html[data-sky="night"] .desk-inspector input,
+html[data-sky="night"] .desk-inspector textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
