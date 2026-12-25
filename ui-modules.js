@@ -1,0 +1,474 @@
+import { isMicroVisible } from './module-registry.js';
+import {
+  adaptDailyEvents,
+  adaptTripPacks,
+  adaptReminders,
+  adaptExploreSpots,
+  extractPackingItems,
+  getZeroAiBackdrop
+} from './adapter.js';
+import {
+  loadPackRegistry,
+  getEnabledPackIds,
+  getMicroModules
+} from './pack-engine.js';
+
+export const BRAND_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/></svg>`;
+
+export const ICONS = {
+  calendar: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+  ticket: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>`,
+  compass: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`,
+  diag: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`
+};
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderCard(item, showMap, showQr) {
+  const query = item.coords ? `${item.coords.lat},${item.coords.lng}` : item.location;
+  const mapHtml =
+    showMap && query
+      ? `<a class="btn-sem btn-map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">📍 Google Maps</a>
+         <a class="btn-sem btn-snow" href="https://maps.apple.com/?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">🗺️ Apple Maps</a>`
+      : '';
+
+  const qrHtml =
+    showQr && item.qrUrl
+      ? `<button class="btn-sem btn-booking qr-toggle-btn" type="button" aria-expanded="false">🎫 票證/大字卡</button>`
+      : '';
+
+  const scopeTag = item.scope === 'private' ? '<span class="tag tag-private">私人</span>' : '<span class="tag tag-shared">共用</span>';
+
+  return `
+    <article class="puzzle-card" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
+      <div class="trip-card-top">
+        <h3 class="trip-title">${esc(item.title)}</h3>
+        ${item.date ? `<span class="trip-time">${esc(item.date)}${item.time ? ` · ${esc(item.time)}` : ''}</span>` : ''}
+      </div>
+      <div class="trip-meta">
+        ${scopeTag}
+        ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
+        ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
+      </div>
+      ${item.note ? `<p class="trip-note">${esc(item.note)}</p>` : ''}
+      <div class="card-actions">
+        ${mapHtml}
+        ${qrHtml}
+        <button class="btn-sem btn-ghost action-edit-btn" type="button" data-id="${esc(item.id)}">✏️ 修訂</button>
+        <button class="btn-sem btn-ghost action-trash-btn" type="button" data-id="${esc(item.id)}">🗑️</button>
+      </div>
+      ${
+        showQr && item.qrUrl
+          ? `<div class="qr-drawer hidden" data-loaded="false">
+               <img class="qr-image" data-src="${esc(item.qrUrl)}" alt="${esc(item.title)}" loading="lazy" />
+               <span class="muted">點擊展開載入，離開檢視區自動釋放記憶體</span>
+             </div>`
+          : ''
+      }
+    </article>
+  `;
+}
+
+export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
+  const events = adaptDailyEvents(cacheData).filter((e) => {
+    if (!keyword) return true;
+    return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
+  });
+  const reminders = adaptReminders(cacheData);
+  const packing = extractPackingItems(events);
+  const trashCount = (cacheData.trash || []).length;
+
+  mountEl.innerHTML = `
+    <section class="hero-banner">
+      <div class="p-bg-img" style="background:${getZeroAiBackdrop(0)}"></div>
+      <div class="hero-mask-1"></div>
+      <div class="hero-mask-2"></div>
+      <div class="hero-content">
+        <h2>日常 ${settings.rollingDays} 天滾動行程</h2>
+        <p class="muted" style="color:rgba(255,255,255,0.85)">0ms 本機快取 · 支援私人/共用 scope</p>
+      </div>
+    </section>
+
+    <div class="desk-inspector">
+      <div>
+        ${isMicroVisible(settings, 'daily', 'keywords') ? `<input id="tab-search-input" class="search-bar" type="search" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" style="margin-bottom:0.75rem" />` : ''}
+        ${
+          isMicroVisible(settings, 'daily', 'timeline')
+            ? `<div class="day-gutter">📅 未來 ${settings.rollingDays} 天</div>
+               <div class="puzzle-stack">${events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), true)).join('')}</div>`
+            : ''
+        }
+      </div>
+      <aside class="main-stage">
+        ${isMicroVisible(settings, 'daily', 'weather') ? `<div class="weather-tile"><span>⛅ 目的地天氣</span><strong>14°C · 舒適</strong></div>` : ''}
+        ${isMicroVisible(settings, 'daily', 'reminders') ? `<div class="reminder-box"><strong>📌 近期提醒與家庭筆記</strong><div>${reminders.map(esc).join(' · ')}</div></div>` : ''}
+        <div class="card">
+          <h3>🎒 必帶物品抓取</h3>
+          <p class="muted" style="margin-top:0.35rem">${packing.length ? packing.map(esc).join('、') : '尚無必帶物品'}</p>
+          ${trashCount ? `<button id="restore-trash-btn" class="btn-sem btn-ghost" type="button" style="margin-top:0.6rem">♻️ 回收桶復原 (${trashCount})</button>` : ''}
+        </div>
+      </aside>
+    </div>
+  `;
+}
+
+const BUILTIN_L3_FALLBACK = {
+  'L3-202701-madarao-ski': [
+    { id: 'fb-m-1', type: 'transit', title: '長榮航空 TPE → NRT', startAt: '2026-12-30T08:50:00+08:00', code: 'BR198', location: '成田國際機場', visibility: 'shared' },
+    { id: 'fb-m-2', type: 'transit', title: 'WILLER EXPRESS 巴士', startAt: '2026-12-30T15:40:00+09:00', code: 'WK8207', location: '斑尾高原', visibility: 'shared' },
+    { id: 'fb-m-3', type: 'stay', title: '斑尾高原飯店 Check-in', startAt: '2026-12-30T18:00:00+09:00', bookingRef: '45188422', location: 'Madarao Kogen Hotel', visibility: 'shared' },
+    { id: 'fb-m-4', type: 'task', title: '雪具店租借裝備', startAt: '2026-12-31T08:30:00+09:00', location: '斑尾高原雪具中心', visibility: 'shared' },
+    { id: 'fb-m-5', type: 'dining', title: '飯店雪場餐廳晚餐', startAt: '2026-12-31T18:30:00+09:00', location: '斑尾高原餐廳', visibility: 'shared' },
+    { id: 'fb-m-6', type: 'transit', title: '北陸新幹線 飯山 → 東京', startAt: '2027-01-06T14:15:00+09:00', code: 'Hakutaka 560', location: '飯山駅', visibility: 'shared' },
+    { id: 'fb-m-7', type: 'transit', title: '長榮航空 NRT → TPE', startAt: '2027-01-08T14:00:00+09:00', code: 'BR195', location: '桃園國際機場', visibility: 'shared' }
+  ],
+  'L3-202702-kl-bbcc': [
+    { id: 'fb-k-1', type: 'stay', title: '吉隆坡 BBCC 飯店入住', startAt: '2027-02-18T15:00:00+08:00', bookingRef: 'KL-BBCC-01', location: 'Mitsui Shopping Park LaLaport BBCC', visibility: 'shared' },
+    { id: 'fb-k-2', type: 'dining', title: '亞羅街夜市美食', startAt: '2027-02-19T19:00:00+08:00', location: 'Jalan Alor', visibility: 'shared' },
+    { id: 'fb-k-3', type: 'task', title: '雙子星塔觀景', startAt: '2027-02-20T10:30:00+08:00', location: 'Petronas Twin Towers', visibility: 'shared' }
+  ]
+};
+
+const BUILTIN_EXPLORE_SPOTS = [
+  { name: '成田國際機場 (NRT)', cat: 'transit', packTitle: '推薦探索', date: '2026-12-30', backupLocation: '羽田機場 (HND)' },
+  { name: 'Madarao Kogen Hotel 斑尾高原飯店', cat: 'stay', packTitle: '推薦探索', date: '2026-12-30', backupLocation: '飯山站周邊商旅' },
+  { name: '斑尾高原雪具中心', cat: 'spot', packTitle: '推薦探索', date: '2026-12-31', backupLocation: 'Shirakaba Rental' },
+  { name: '三井 LaLaport BBCC', cat: 'spot', packTitle: '推薦探索', date: '2027-02-18', backupLocation: 'Pavilion KL' },
+  { name: 'Jalan Alor 亞羅街夜市', cat: 'dining', packTitle: '推薦探索', date: '2027-02-19', backupLocation: 'Lot 10 十號胡同' }
+];
+
+let selectedL3PackId = '';
+let exploreCategory = 'all';
+
+function isCompanionRole(settings) {
+  return document.documentElement.dataset.role === 'companion' || settings?.role === 'companion';
+}
+
+function isEventAllowed(ev, companion, micro) {
+  if (!ev) return false;
+  if (companion && (ev.private === true || ev.visibility === 'private' || ev.role === 'decider')) {
+    return false;
+  }
+  const t = ev.type || 'task';
+  if (micro && Object.prototype.hasOwnProperty.call(micro, t) && micro[t] === false) {
+    return false;
+  }
+  return true;
+}
+
+export async function renderTripTab(mountEl, cacheData, settings, keyword = '') {
+  try {
+    mountEl.innerHTML = `<div class="card"><p class="muted">載入旅遊行程 L3 中…</p></div>`;
+    const companion = isCompanionRole(settings);
+    const micro = getMicroModules();
+    const registry = await loadPackRegistry();
+    const enabledIds = getEnabledPackIds(registry);
+    const l3Packs = (registry.packs || []).filter((p) => p.id !== 'daily' && enabledIds.has(p.id));
+
+  if (l3Packs.length === 0) {
+    mountEl.innerHTML = `
+      <section class="card" style="text-align:center;padding:2rem 1rem">
+        <h2 style="margin-bottom:0.5rem">🧳 目前未掛載任何假期卡包</h2>
+        <p class="muted" style="margin-bottom:1rem">請前往右側設定抽屜勾選要掛載的 L3 行程卡包。</p>
+        <button type="button" id="l3OpenSettingsBtn" class="btn-primary">開啟設定掛載</button>
+      </section>
+    `;
+    document.getElementById('l3OpenSettingsBtn')?.addEventListener('click', () => {
+      document.getElementById('settings-drawer-btn')?.click();
+    });
+    return;
+  }
+
+  if (!l3Packs.some((p) => p.id === selectedL3PackId)) {
+    selectedL3PackId = l3Packs[0].id;
+  }
+  const activePack = l3Packs.find((p) => p.id === selectedL3PackId) || l3Packs[0];
+
+  let rawEvents = [];
+  try {
+    const res = await fetch(`./${activePack.file}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      rawEvents = Array.isArray(data) ? data : (Array.isArray(data.events) ? data.events : []);
+    }
+  } catch (_) {}
+  if (rawEvents.length === 0 && BUILTIN_L3_FALLBACK[activePack.id]) {
+    rawEvents = BUILTIN_L3_FALLBACK[activePack.id];
+  }
+
+  const kw = (keyword || '').trim().toLowerCase();
+  const filtered = rawEvents
+    .filter((ev) => isEventAllowed(ev, companion, micro))
+    .filter((ev) => {
+      if (!kw) return true;
+      return `${ev.title || ''} ${ev.location || ''} ${ev.code || ''} ${ev.bookingRef || ''} ${ev.note || ''}`.toLowerCase().includes(kw);
+    })
+    .sort((a, b) => String(a.startAt || '').localeCompare(String(b.startAt || '')));
+
+  const grouped = new Map();
+  for (const ev of filtered) {
+    const day = (ev.startAt || '未定日期').slice(0, 10);
+    if (!grouped.has(day)) grouped.set(day, []);
+    grouped.get(day).push(ev);
+  }
+
+  const switcherHtml = l3Packs.length === 1
+    ? `<div class="card" style="margin-bottom:0.75rem"><strong>${esc(activePack.title || activePack.id)}</strong><div class="muted" style="font-size:0.82rem;margin-top:0.2rem">${esc(activePack.dateRange || '')}</div></div>`
+    : `<div class="sr-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:0.75rem">${l3Packs.map((p) => `<button type="button" class="sr-btn ${p.id === activePack.id ? 'active' : ''}" data-l3-pack="${esc(p.id)}">${esc(p.title || p.id)}</button>`).join('')}</div>`;
+
+  const daysHtml = grouped.size === 0
+    ? `<div class="card"><p class="muted">目前篩選條件下無符合的行程節點。</p></div>`
+    : Array.from(grouped.entries()).map(([day, items], idx) => `
+      <details class="card" style="margin-bottom:0.65rem" ${idx === 0 ? 'open' : ''}>
+        <summary style="cursor:pointer;font-weight:700;display:flex;justify-content:space-between;align-items:center">
+          <span class="mono">${esc(day)}</span>
+          <span class="tag">${items.length} 項</span>
+        </summary>
+        <div class="puzzle-stack" style="margin-top:0.65rem">
+          ${items.map((ev) => {
+            const timeStr = ev.startAt ? ev.startAt.slice(11, 16) : '--:--';
+            const refCode = ev.bookingRef || ev.code || '';
+            return `
+              <article class="puzzle-card">
+                <div class="trip-card-top">
+                  <div class="trip-title">${esc(ev.title || '未命名行程')}</div>
+                  <div class="trip-time mono">${esc(timeStr)}</div>
+                </div>
+                <div class="trip-meta">
+                  <span class="tag">${esc(ev.type || 'task')}</span>
+                  ${ev.location ? `<span class="tag">📍 ${esc(ev.location)}</span>` : ''}
+                  ${refCode ? `<button type="button" class="tag mono" data-copy-code="${esc(refCode)}" style="cursor:pointer;border:none">📋 ${esc(refCode)}</button>` : ''}
+                </div>
+                ${ev.note ? `<details style="margin-top:0.35rem"><summary class="muted" style="cursor:pointer;font-size:0.8rem">展開備註與地圖</summary><p class="trip-note" style="margin-top:0.3rem;margin-bottom:0.4rem">${esc(ev.note)}</p><div class="card-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Google Maps</a><a href="https://maps.apple.com/?q=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Apple 地圖</a></div></details>` : `<div class="card-actions" style="margin-top:0.35rem"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Google Maps</a><a href="https://maps.apple.com/?q=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Apple 地圖</a></div>`}
+              </article>
+            `;
+          }).join('')}
+        </div>
+      </details>
+    `).join('');
+
+  mountEl.innerHTML = `
+    <section class="hero-banner">
+      <div class="p-bg-img" style="background:${getZeroAiBackdrop(1)}"></div>
+      <div class="hero-mask-1"></div>
+      <div class="hero-mask-2"></div>
+      <div class="hero-content">
+        <h2>旅遊行程 L3</h2>
+        <p class="muted" style="color:rgba(255,255,255,0.85)">掛載卡包詳情 · 隱私與微模組即時連動</p>
+      </div>
+    </section>
+    ${switcherHtml}
+    ${daysHtml}
+  `;
+
+  mountEl.querySelectorAll('[data-l3-pack]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedL3PackId = btn.dataset.l3Pack;
+      renderTripTab(mountEl, cacheData, settings, keyword);
+    });
+  });
+
+  mountEl.querySelectorAll('[data-copy-code]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.dataset.copyCode;
+      try { await navigator.clipboard.writeText(code); } catch (_) {}
+      const orig = btn.textContent;
+      btn.textContent = '✓ 已複製';
+      setTimeout(() => { btn.textContent = orig; }, 1200);
+    });
+  });
+  } catch (err) {
+    mountEl.innerHTML = `<div class="card"><p class="muted">載入旅遊行程 L3 時發生錯誤：${esc(err?.message || '未知錯誤')}</p></div>`;
+  }
+}
+
+function getCategoryVectorSvg(cat) {
+  const map = {
+    transit: '🚆',
+    stay: '🏨',
+    dining: '🍽️',
+    spot: '📍'
+  };
+  const icon = map[cat] || '📍';
+  return `<div style="width:44px;height:44px;border-radius:10px;background:var(--blue-soft);color:var(--blue);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">${icon}</div>`;
+}
+
+function normalizeExploreCat(type) {
+  if (type === 'transit') return 'transit';
+  if (type === 'stay') return 'stay';
+  if (type === 'dining') return 'dining';
+  return 'spot';
+}
+
+export async function renderExploreTab(mountEl, cacheData, settings, keyword = '') {
+  try {
+    mountEl.innerHTML = `<div class="card"><p class="muted">彙整探索地點中…</p></div>`;
+    const companion = isCompanionRole(settings);
+    const micro = getMicroModules();
+    const registry = await loadPackRegistry();
+    const enabledIds = getEnabledPackIds(registry);
+    const activePacks = (registry.packs || []).filter((p) => enabledIds.has(p.id));
+
+  const collected = [];
+  for (const p of activePacks) {
+    try {
+      const res = await fetch(`./${p.file}`, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const events = Array.isArray(data) ? data : (Array.isArray(data.events) ? data.events : []);
+      const spots = Array.isArray(data.spots) ? data.spots : [];
+      for (const ev of [...events, ...spots]) {
+        if (!isEventAllowed(ev, companion, micro)) continue;
+        const locName = ev.location || ev.title;
+        if (!locName) continue;
+        collected.push({
+          name: locName,
+          cat: normalizeExploreCat(ev.type),
+          packTitle: p.title || p.id,
+          date: ev.startAt ? ev.startAt.slice(0, 10) : '',
+          backupLocation: ev.backupLocation || '',
+          image: ev.image || ev.img || ''
+        });
+      }
+    } catch (_) {}
+  }
+
+  for (const s of adaptExploreSpots(cacheData)) {
+    if (!isEventAllowed(s, companion, micro)) continue;
+    const locName = s.location || s.title;
+    if (!locName) continue;
+    collected.push({
+      name: locName,
+      cat: normalizeExploreCat(s.type),
+      packTitle: '探索推薦',
+      date: '',
+      backupLocation: s.backupLocation || '',
+      image: s.image || ''
+    });
+  }
+
+  for (const b of BUILTIN_EXPLORE_SPOTS) {
+    collected.push({ ...b, image: '' });
+  }
+
+  const dedupMap = new Map();
+  for (const item of collected) {
+    const key = item.name.trim().toLowerCase();
+    if (!dedupMap.has(key)) dedupMap.set(key, item);
+  }
+
+  const kw = (keyword || '').trim().toLowerCase();
+  const items = Array.from(dedupMap.values()).filter((it) => {
+    if (exploreCategory !== 'all' && it.cat !== exploreCategory) return false;
+    if (!kw) return true;
+    return `${it.name} ${it.packTitle} ${it.backupLocation}`.toLowerCase().includes(kw);
+  });
+
+  const cats = [
+    { id: 'all', label: '全部' },
+    { id: 'transit', label: '交通' },
+    { id: 'stay', label: '住宿' },
+    { id: 'dining', label: '餐飲' },
+    { id: 'spot', label: '購物／景點' }
+  ];
+
+  mountEl.innerHTML = `
+    <input id="exploreSearchInput" class="search-bar" type="search" placeholder="搜尋地點名稱、旅程或備案..." value="${esc(keyword)}" />
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0.6rem 0">
+      ${cats.map((c) => `<button type="button" class="sr-btn ${exploreCategory === c.id ? 'active' : ''}" data-exp-cat="${c.id}">${c.label}</button>`).join('')}
+    </div>
+    ${items.length === 0 ? `<div class="card"><p class="muted">目前無符合條件的地點。</p></div>` : `
+      <div class="puzzle-stack">
+        ${items.map((it) => {
+          const q = encodeURIComponent(it.name);
+          const gUrl = `https://www.google.com/maps/search/?api=1&query=${q}`;
+          const aUrl = `https://maps.apple.com/?q=${q}`;
+          const imgHtml = it.image
+            ? `<img src="${esc(it.image)}" alt="${esc(it.name)}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div style="display:none">${getCategoryVectorSvg(it.cat)}</div>`
+            : getCategoryVectorSvg(it.cat);
+          return `
+            <article class="puzzle-card">
+              <div style="display:flex;gap:0.75rem;align-items:flex-start">
+                ${imgHtml}
+                <div style="flex:1;min-width:0">
+                  <div class="trip-title">${esc(it.name)}</div>
+                  <div class="trip-meta" style="margin-top:0.25rem">
+                    <span class="tag">${esc(it.packTitle)}</span>
+                    ${it.date ? `<span class="tag mono">${esc(it.date)}</span>` : ''}
+                    <span class="tag tag-shared">主案</span>
+                  </div>
+                  ${it.backupLocation ? `<div class="trip-note" style="margin-bottom:0.35rem">備案：${esc(it.backupLocation)}</div>` : ''}
+                  <div class="card-actions">
+                    <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Google Maps</a>
+                    <a href="${aUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Apple 地圖</a>
+                  </div>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    `}
+  `;
+
+  mountEl.querySelectorAll('[data-exp-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      exploreCategory = btn.dataset.expCat;
+      renderExploreTab(mountEl, cacheData, settings, mountEl.querySelector('#exploreSearchInput')?.value || keyword);
+    });
+  });
+
+  mountEl.querySelector('#exploreSearchInput')?.addEventListener('input', (e) => {
+    renderExploreTab(mountEl, cacheData, settings, e.target.value);
+  });
+  } catch (err) {
+    mountEl.innerHTML = `<div class="card"><p class="muted">載入探索與地圖時發生錯誤：${esc(err?.message || '未知錯誤')}</p></div>`;
+  }
+}
+
+export function renderSystemTab(mountEl, cacheData, settings) {
+  if (!isMicroVisible(settings, 'system', 'syncStatus')) {
+    mountEl.innerHTML = '<div class="card"><p class="muted">系統診斷微模塊已隱藏</p></div>';
+    return;
+  }
+  const syncInfo = cacheData.latestSync || {};
+  mountEl.innerHTML = `
+    <section class="card">
+      <h2>🩺 系統診斷與 NAS 探測</h2>
+      <p class="muted" style="margin-top:0.5rem">NAS 狀態：${syncInfo.pingOk ? 'Ping 正常' : '離線 / 2000ms 降級'}</p>
+      <p class="muted">最後探測：${esc(syncInfo.checkedAt || '尚未探測')}</p>
+      <p class="muted">latest.json：${syncInfo.latest ? esc(JSON.stringify(syncInfo.latest)) : '無快取資料'}</p>
+    </section>
+  `;
+}
+
+let mediaObserver = null;
+
+function releaseDrawerMemory(drawer) {
+  const img = drawer.querySelector('.qr-image');
+  if (!img) return;
+  if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+  drawer.dataset.loaded = 'false';
+}
+
+export function setupMediaMemoryManager(rootEl) {
+  if (mediaObserver) mediaObserver.disconnect();
+  mediaObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting && !entry.target.classList.contains('hidden')) {
+          releaseDrawerMemory(entry.target);
+        }
+      });
+    },
+    { rootMargin: '80px 0px' }
+  );
+  rootEl.querySelectorAll('.qr-drawer').forEach((d) => mediaObserver.observe(d));
+}

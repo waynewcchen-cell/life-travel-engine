@@ -1,0 +1,508 @@
+import {
+  loadSettings,
+  saveSettings,
+  loadDashboardCache,
+  saveDashboardCache,
+  enqueuePendingOp
+} from './db.js';
+import { probeNas } from './sync.js';
+import { MODULE_REGISTRY, getMountedTabs } from './module-registry.js';
+import { getZeroAiBackdrop } from './adapter.js';
+import {
+  BRAND_SVG,
+  ICONS,
+  renderDailyTab,
+  renderTripTab,
+  renderExploreTab,
+  renderSystemTab,
+  setupMediaMemoryManager
+} from './ui-modules.js';
+
+const el = {
+  brandLogo: document.getElementById('brandLogo'),
+  userPill: document.getElementById('user-pill'),
+  statusBadge: document.getElementById('status-badge'),
+  manualSyncBtn: document.getElementById('manual-sync-btn'),
+  settingsDrawerBtn: document.getElementById('settings-drawer-btn'),
+  tabMountPoint: document.getElementById('tabMountPoint'),
+  bnavBar: document.getElementById('bnavBar'),
+  settingsDrawer: document.getElementById('settingsDrawer'),
+  shareFab: document.getElementById('shareFab')
+};
+
+let currentSettings = null;
+let currentCache = null;
+let activeTab = 'daily';
+const tabScrollMap = {};
+let searchKeyword = '';
+
+function applySkyMode() {
+  const mode = currentSettings?.skyMode || 'auto';
+  const h = new Date().getHours();
+  const sky = mode !== 'auto' ? mode : h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night';
+  document.documentElement.setAttribute('data-sky', sky);
+  const bgMap = { dawn: '#f5e4e1', day: '#d8e8f6', dusk: '#e8cfc0', night: '#071022' };
+  const meta = document.getElementById('themeColorMeta');
+  if (meta) meta.content = bgMap[sky] || '#d8e8f6';
+}
+
+function startAmbientSnow() {
+  const canvas = document.getElementById('ambientCanvas');
+  if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = canvas.getContext('2d');
+  let w = (canvas.width = window.innerWidth);
+  let h = (canvas.height = window.innerHeight);
+  const flakes = Array.from({ length: 24 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: 1 + Math.random() * 2,
+    s: 0.35 + Math.random() * 0.65
+  }));
+  window.addEventListener('resize', () => {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  });
+  function tick() {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    flakes.forEach((f) => {
+      f.y += f.s;
+      if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
+      ctx.moveTo(f.x, f.y);
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    });
+    ctx.fill();
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function setStatusBadge(state) {
+  el.statusBadge.className = 'status-badge';
+  if (state === 'fresh') {
+    el.statusBadge.classList.add('status-fresh');
+    el.statusBadge.textContent = 'Fresh';
+  } else if (state === 'syncing') {
+    el.statusBadge.classList.add('status-syncing');
+    el.statusBadge.textContent = 'Syncing';
+  } else {
+    el.statusBadge.classList.add('status-offline');
+    el.statusBadge.textContent = 'Offline · Cached';
+  }
+}
+
+function renderBnav() {
+  const mounted = getMountedTabs(currentSettings);
+  if (!mounted.some((t) => t.id === activeTab)) {
+    activeTab = mounted[0]?.id || 'daily';
+  }
+  el.bnavBar.innerHTML = mounted
+    .map(
+      (tab) => `
+      <button type="button" data-tab="${tab.id}" aria-selected="${tab.id === activeTab}">
+        <span>${ICONS[tab.icon] || ''}</span>
+        <span class="bnav-lbl">${tab.label}</span>
+      </button>`
+    )
+    .join('');
+}
+
+function renderActiveTab() {
+  document.documentElement.setAttribute('data-tab', activeTab);
+  el.userPill.textContent = currentSettings.user;
+  renderBnav();
+
+  // 卸載分頁不建立任何 DOM
+  el.tabMountPoint.innerHTML = '';
+  if (activeTab === 'daily') renderDailyTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
+  else if (activeTab === 'trip') renderTripTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
+  else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
+  else if (activeTab === 'system') renderSystemTab(el.tabMountPoint, currentCache, currentSettings);
+
+  const searchInput = document.getElementById('tab-search-input');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      searchKeyword = e.target.value;
+      renderActiveTab();
+    });
+  }
+  setupMediaMemoryManager(el.tabMountPoint);
+}
+
+function openSettingsDrawer() {
+  const treeHtml = MODULE_REGISTRY.map((tab) => {
+    const modCfg = currentSettings.modules[tab.id];
+    const microHtml = tab.microModules
+      .map(
+        (m) => `
+        <label class="toggle-row">
+          <span>${m.label}</span>
+          <input type="checkbox" data-micro="${tab.id}.${m.id}" ${modCfg.micro[m.id] !== false ? 'checked' : ''} />
+        </label>`
+      )
+      .join('');
+    return `
+      <div class="settings-group" data-group="${tab.id}">
+        <label class="toggle-row">
+          <strong>${tab.label}（掛載）</strong>
+          <input type="checkbox" data-mount="${tab.id}" ${modCfg.mounted !== false ? 'checked' : ''} />
+        </label>
+        <div class="micro-indent ${modCfg.mounted === false ? 'hidden' : ''}">
+          <label class="toggle-row" style="font-size:12px;color:#0284c7;font-weight:700">
+            <span>全選子模塊</span>
+            <input type="checkbox" data-select-all="${tab.id}" ${tab.microModules.every((m) => modCfg.micro[m.id] !== false) ? 'checked' : ''} />
+          </label>
+          ${microHtml}
+        </div>
+      </div>`;
+  }).join('');
+
+  el.settingsDrawer.innerHTML = `
+    <div class="drawer-panel">
+      <div class="trip-card-top">
+        <h2>階層式設定</h2>
+        <button id="close-drawer-btn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="settings-group">
+        <div class="setting-row">
+          <label for="drawer-user">使用者</label>
+          <select id="drawer-user">
+            <option value="wayne" ${currentSettings.user === 'wayne' ? 'selected' : ''}>wayne</option>
+            <option value="tammy" ${currentSettings.user === 'tammy' ? 'selected' : ''}>tammy</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="drawer-nas">NAS URL</label>
+          <input id="drawer-nas" type="url" value="${currentSettings.nasUrl}" />
+        </div>
+      </div>
+      <div id="v14DraftPanel" class="settings-group" style="display:grid;gap:8px;padding:10px;background:#f8fafc;border-radius:10px;border:1px solid rgba(15,23,42,.08)">
+        <div style="font-size:12px;font-weight:700;color:#334155">📝 離線草稿新增</div>
+        <input id="draftTitleInput" type="text" placeholder="輸入行程標題" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px" />
+        <div style="display:flex;gap:6px">
+          <select id="draftTypeInput" style="flex:1;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px">
+            <option value="transit">transit</option><option value="stay">stay</option><option value="dining">dining</option><option value="task">task</option>
+          </select>
+          <input id="draftCodeInput" type="text" placeholder="代碼如 BR198" class="mono" style="flex:1;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px" />
+        </div>
+        <button type="button" id="v14AddDraftBtn" class="sr-btn active">＋ 加入離線草稿</button>
+        <div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px">⏱️ 時間戳合併模擬器</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" id="v14SimRemoteBtn" class="sr-btn" style="flex:1">模擬遠端較新</button>
+          <button type="button" id="v14SimLocalBtn" class="sr-btn" style="flex:1">模擬本機較新</button>
+          <button type="button" id="v17ClearDraftBtn" class="sr-btn" style="flex:1">🗑️ 清空草稿</button>
+        </div>
+        <div id="mergeSimLog" class="mono" style="font-size:11px;color:#475569;min-height:16px">尚未執行合併模擬</div>
+      </div>
+      ${treeHtml}
+      <button id="save-drawer-btn" class="btn-primary" type="button">儲存設定（依使用者寫入 IndexedDB）</button>
+    </div>
+  `;
+  el.settingsDrawer.classList.remove('hidden');
+
+  document.getElementById('close-drawer-btn').onclick = () => el.settingsDrawer.classList.add('hidden');
+  el.settingsDrawer.querySelectorAll('[data-mount]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const group = cb.closest('.settings-group');
+      const indent = group?.querySelector('.micro-indent');
+      if (indent) indent.classList.toggle('hidden', !cb.checked);
+      if (cb.checked && indent) {
+        const micros = Array.from(indent.querySelectorAll('[data-micro]'));
+        if (micros.length > 0 && micros.every((m) => !m.checked)) {
+          const recommended = new Set(['timeline', 'passes', 'transit', 'stay', 'dining', 'leafletMap', 'folders', 'syncStatus']);
+          let anyChecked = false;
+          micros.forEach((m) => {
+            const key = m.dataset.micro.split('.')[1];
+            if (recommended.has(key)) { m.checked = true; anyChecked = true; }
+          });
+          if (!anyChecked && micros[0]) micros[0].checked = true;
+        }
+      }
+    });
+  });
+  el.settingsDrawer.querySelectorAll('[data-select-all]').forEach((allCb) => {
+    allCb.addEventListener('change', () => {
+      const group = allCb.closest('.settings-group');
+      group?.querySelectorAll('[data-micro]').forEach((m) => { m.checked = allCb.checked; });
+    });
+  });
+  document.getElementById('save-drawer-btn').onclick = async () => {
+    const nextUser = document.getElementById('drawer-user').value;
+    const nextNas = document.getElementById('drawer-nas').value.trim() || 'http://100.67.210.65:8765';
+    const nextModules = JSON.parse(JSON.stringify(currentSettings.modules));
+
+    el.settingsDrawer.querySelectorAll('[data-mount]').forEach((cb) => {
+      nextModules[cb.dataset.mount].mounted = cb.checked;
+    });
+    el.settingsDrawer.querySelectorAll('[data-micro]').forEach((cb) => {
+      const [tabId, microId] = cb.dataset.micro.split('.');
+      nextModules[tabId].micro[microId] = cb.checked;
+    });
+
+    currentSettings = { ...currentSettings, user: nextUser, nasUrl: nextNas, modules: nextModules };
+    await saveSettings(currentSettings);
+    await enqueuePendingOp({ type: 'UPDATE_SETTINGS', payload: currentSettings });
+    el.settingsDrawer.classList.add('hidden');
+    renderActiveTab();
+    runBackgroundSync();
+  };
+}
+
+async function runBackgroundSync() {
+  setStatusBadge('syncing');
+  const result = await probeNas(currentSettings.nasUrl, currentSettings.user);
+  if (result.familyRules) currentCache.familyRules = result.familyRules;
+  if (result.profile) currentCache.profile = result.profile;
+  if (result.packsIndex) currentCache.packsIndex = result.packsIndex;
+  currentCache.latestSync = {
+    status: result.online ? 'fresh' : 'offline',
+    checkedAt: result.checkedAt,
+    pingOk: result.pingOk,
+    latest: result.latest
+  };
+  await saveDashboardCache(currentCache);
+  setStatusBadge(result.online ? 'fresh' : 'offline');
+  renderActiveTab();
+}
+
+function bindGlobalEvents() {
+  el.bnavBar.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tab]');
+    if (!btn) return;
+    tabScrollMap[activeTab] = window.scrollY;
+    activeTab = btn.dataset.tab;
+    searchKeyword = '';
+    renderActiveTab();
+    window.scrollTo(0, tabScrollMap[activeTab] || 0);
+  });
+
+  el.tabMountPoint.addEventListener('click', async (e) => {
+    const qrBtn = e.target.closest('.qr-toggle-btn');
+    if (qrBtn) {
+      const card = qrBtn.closest('.puzzle-card');
+      const drawer = card?.querySelector('.qr-drawer');
+      if (!drawer) return;
+      const expanded = qrBtn.getAttribute('aria-expanded') === 'true';
+      qrBtn.setAttribute('aria-expanded', String(!expanded));
+      drawer.classList.toggle('hidden', expanded);
+      const img = drawer.querySelector('.qr-image');
+      if (!expanded && img?.dataset.src && drawer.dataset.loaded !== 'true') {
+        img.src = img.dataset.src;
+        drawer.dataset.loaded = 'true';
+      } else if (expanded && img) {
+        img.removeAttribute('src');
+        drawer.dataset.loaded = 'false';
+      }
+      return;
+    }
+
+    const bgBtn = e.target.closest('.action-bg-btn');
+    if (bgBtn) {
+      const banner = el.tabMountPoint.querySelector('.p-bg-img');
+      if (banner) {
+        const nextIdx = (Number(banner.dataset.idx || 0) + 1) % 4;
+        banner.dataset.idx = String(nextIdx);
+        banner.style.background = getZeroAiBackdrop(nextIdx);
+      }
+      return;
+    }
+
+    const editBtn = e.target.closest('.action-edit-btn');
+    if (editBtn) {
+      const id = editBtn.dataset.id;
+      const newLoc = window.prompt('修訂地點（將自動重算多地圖連結）：');
+      if (newLoc) {
+        const target = (currentCache.rollingTrips || []).find((t) => t.id === id);
+        if (target) target.location = newLoc.trim();
+        await saveDashboardCache(currentCache);
+        renderActiveTab();
+      }
+      return;
+    }
+
+    const trashBtn = e.target.closest('.action-trash-btn');
+    if (trashBtn) {
+      const id = trashBtn.dataset.id;
+      const idx = (currentCache.rollingTrips || []).findIndex((t) => t.id === id);
+      if (idx >= 0) {
+        const [removed] = currentCache.rollingTrips.splice(idx, 1);
+        currentCache.trash = [...(currentCache.trash || []), removed];
+        await saveDashboardCache(currentCache);
+        renderActiveTab();
+      }
+      return;
+    }
+
+    if (e.target.closest('#restore-trash-btn')) {
+      if (currentCache.trash?.length) {
+        currentCache.rollingTrips = [...(currentCache.rollingTrips || []), ...currentCache.trash];
+        currentCache.trash = [];
+        await saveDashboardCache(currentCache);
+        renderActiveTab();
+      }
+    }
+  });
+
+  el.manualSyncBtn.addEventListener('click', runBackgroundSync);
+  el.settingsDrawerBtn.addEventListener('click', openSettingsDrawer);
+  el.shareFab.addEventListener('click', () => {
+    const text = `Life Travel Engine (${currentSettings.user}) - ${activeTab}`;
+    if (navigator.share) navigator.share({ title: 'Life Travel Engine', text }).catch(() => {});
+    else navigator.clipboard?.writeText(text);
+  });
+}
+
+async function init() {
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if (el.brandLogo) el.brandLogo.innerHTML = BRAND_SVG;
+    [currentSettings, currentCache] = await Promise.all([loadSettings(), loadDashboardCache()]);
+    applySkyMode();
+    startAmbientSnow();
+    bindGlobalEvents();
+    renderActiveTab();
+    runBackgroundSync();
+  } catch (err) {
+    if (el.tabMountPoint) {
+      el.tabMountPoint.innerHTML = `<div class="card" style="color:#dc2626"><strong>啟動失敗</strong><pre style="white-space:pre-wrap;font-size:12px;margin-top:8px">${err?.stack || err?.message || err}</pre></div>`;
+    }
+    console.error('[init error]', err);
+  }
+}
+
+init();
+
+
+/* v6: Role switcher (decider / companion), tap-outside dismissal & low-interference sync pill */
+(() => {
+  const applyRole = (role) => {
+    const r = role === 'companion' ? 'companion' : 'decider';
+    document.documentElement.setAttribute('data-role', r);
+    localStorage.setItem('life_role_mode', r);
+    const btn = document.getElementById('roleToggleBtn');
+    if (btn) {
+      btn.textContent = r === 'companion' ? '👥' : '👤';
+      btn.title = r === 'companion' ? '同行者視角（點擊切換決策者）' : '決策者視角（點擊切換同行者）';
+    }
+  };
+  applyRole(localStorage.getItem('life_role_mode') || 'decider');
+  document.getElementById('roleToggleBtn')?.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-role') || 'decider';
+    applyRole(cur === 'decider' ? 'companion' : 'decider');
+  });
+
+  document.addEventListener('click', async (e) => {
+    if (!e.target.closest('.trip-card.expanded')) {
+      document.querySelectorAll('.trip-card.expanded').forEach((c) => c.classList.remove('expanded'));
+    }
+    if (!e.target.closest('.qr-drawer') && !e.target.closest('.qr-toggle-btn')) {
+      document.querySelectorAll('.qr-drawer:not(.hidden)').forEach((d) => {
+        d.classList.add('hidden');
+        const img = d.querySelector('img');
+        if (img) { img.removeAttribute('src'); img.src = ''; }
+        d.dataset.loaded = 'false';
+      });
+      document.querySelectorAll('.qr-toggle-btn[aria-expanded="true"]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    }
+  });
+})();
+
+
+/* v8: L3 Pack Registry & Mounter + True DOM Re-render + Tap-outside Settings Drawer */
+import('./pack-engine.js').then(({ loadAndMergeTimeline, renderSettingsDrawerV7, renderTimelineV8 }) => {
+  const refreshV8 = async () => {
+    const state = await loadAndMergeTimeline();
+    window.__v7State = state;
+    renderTimelineV8(document.getElementById('tabMountPoint'), state);
+    const drawer = document.getElementById('settingsDrawer');
+    if (drawer) renderSettingsDrawerV7(drawer, state, refreshV8);
+  };
+  document.getElementById('roleToggleBtn')?.addEventListener('click', () => setTimeout(refreshV8, 0));
+  document.addEventListener('click', async (e) => {
+    const drawer = document.getElementById('settingsDrawer');
+    if (drawer && !drawer.classList.contains('hidden') && !e.target.closest('#settingsDrawer') && !e.target.closest('#settings-drawer-btn')) {
+      drawer.classList.add('hidden');
+    }
+  });
+  window.__refreshUnifiedTimeline = refreshV8;
+  refreshV8();
+});
+
+/* v9: SW controllerchange auto-reload once + APP_VERSION sync */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!sessionStorage.getItem('sw_reloaded_v9')) {
+      sessionStorage.setItem('sw_reloaded_v9', '1');
+      window.location.reload();
+    }
+  });
+}
+
+/* v10: Sync settingsBackdrop with settingsDrawer */
+(() => {
+  const drawer = document.getElementById('settingsDrawer');
+  const backdrop = document.getElementById('settingsBackdrop');
+  const btn = document.getElementById('settings-drawer-btn');
+  if (!drawer || !backdrop) return;
+  btn?.addEventListener('click', () => {
+    setTimeout(() => backdrop.classList.toggle('hidden', drawer.classList.contains('hidden')), 0);
+  });
+  backdrop.addEventListener('click', () => {
+    drawer.classList.add('hidden');
+    backdrop.classList.add('hidden');
+  });
+})();
+
+/* v15: Bind #v14DraftPanel events cleanly without reload or duplicate DOM */
+import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9 }) => {
+  document.addEventListener('click', async (e) => {
+    const copyBtn = e.target.closest('.v18-copy-code');
+    if (copyBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const code = copyBtn.dataset.copyCode;
+      try { await navigator.clipboard.writeText(code); } catch (_) {}
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = '✓ 已複製';
+      setTimeout(() => { copyBtn.textContent = orig; }, 1200);
+      return;
+    }
+    const clearBtn = e.target.closest('#v17ClearDraftBtn');
+    if (clearBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      clearDraftQueue();
+      setSyncPillV9('offline', '離線快取');
+      const log = document.getElementById('mergeSimLog');
+      if (log) log.textContent = '已清空本機測試草稿';
+      if (typeof window.__refreshUnifiedTimeline === 'function') window.__refreshUnifiedTimeline();
+      return;
+    }
+    const addBtn = e.target.closest('#v14AddDraftBtn');
+    if (addBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const title = document.getElementById('draftTitleInput')?.value;
+      const type = document.getElementById('draftTypeInput')?.value;
+      const code = document.getElementById('draftCodeInput')?.value;
+      addDraftEvent({ title, type, code, visibility: 'shared' });
+      setSyncPillV9('offline', '待合併草稿');
+      if (typeof window.__refreshUnifiedTimeline === 'function') window.__refreshUnifiedTimeline();
+      return;
+    }
+    const simRem = e.target.closest('#v14SimRemoteBtn');
+    const simLoc = e.target.closest('#v14SimLocalBtn');
+    if (simRem || simLoc) {
+      e.preventDefault();
+      e.stopPropagation();
+      const remoteNewer = Boolean(simRem);
+      setSyncPillV9('syncing', '背景增量合併…');
+      const localTs = '2026-12-25T10:55:00+08:00';
+      const remoteTs = remoteNewer ? '2026-12-25T11:00:00+08:00' : '2026-12-25T10:30:00+08:00';
+      const log = document.getElementById('mergeSimLog');
+      if (log) log.textContent = `local=${localTs.slice(11, 19)} vs remote=${remoteTs.slice(11, 19)} → ${remoteNewer ? '遠端勝出' : '本機草稿勝出'}`;
+      setTimeout(() => setSyncPillV9('ok', '已同步'), 250);
+    }
+  });
+});

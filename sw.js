@@ -1,0 +1,102 @@
+const CACHE_VERSION = 'life-engine-v18.5';
+const STATIC_CACHE = `${CACHE_VERSION}-static`;
+const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache';
+const DYNAMIC_MEDIA_LIMIT = 25;
+
+const STATIC_ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './module-registry.js',
+  './adapter.js',
+  './ui-modules.js',
+  './db.js',
+  './sync.js',
+  './pack-engine.js',
+  './packs/index.json',
+  './packs/L3-202701-madarao-ski.json',
+  './packs/L3-202702-kl-bbcc.json',
+  './data/seed/daily-30d.json',
+  './schemas/l3-pack.schema.json',
+  './manifest.json'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(STATIC_CACHE).then((cache) => cache.addAll(STATIC_ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== STATIC_CACHE && key !== DYNAMIC_MEDIA_CACHE)
+          .map((key) => caches.delete(key))
+      )
+    )
+  );
+  self.clients.claim();
+});
+
+async function trimCache(cacheName, maxItems) {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  if (keys.length > maxItems) {
+    const excess = keys.length - maxItems;
+    for (let i = 0; i < excess; i += 1) {
+      await cache.delete(keys[i]);
+    }
+  }
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // 動態資料與 NAS API 請求不寫入靜態殼快取，直接走網路
+  if (url.pathname.endsWith('.json') && !url.pathname.endsWith('manifest.json')) {
+    return;
+  }
+
+  // 靜態殼資源：Cache-First
+  if (url.origin === self.location.origin) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // 外部媒體資源：Network-First 並寫入 dynamic-media-cache（上限 25 筆）
+  if (request.destination === 'image' || request.destination === 'font') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(DYNAMIC_MEDIA_CACHE).then(async (cache) => {
+              await cache.put(request, clone);
+              await trimCache(DYNAMIC_MEDIA_CACHE, DYNAMIC_MEDIA_LIMIT);
+            });
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+  }
+});

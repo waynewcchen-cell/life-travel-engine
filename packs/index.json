@@ -1,0 +1,19 @@
+{
+  "version": "v7",
+  "packs": [
+    {
+      "packId": "L3-202701-madarao-ski",
+      "title": "斑尾高原滑雪 2027",
+      "dateRange": "2026-12-30 ~ 2027-01-08",
+      "defaultEnabled": true,
+      "file": "./packs/L3-202701-madarao-ski.json"
+    },
+    {
+      "packId": "L3-202702-kl-bbcc",
+      "title": "吉隆坡 BBCC 2027",
+      "dateRange": "2027-02-10 ~ 2027-02-14",
+      "defaultEnabled": false,
+      "file": "./packs/L3-202702-kl-bbcc.json"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ev-kl-sq108",
+    "packId": "L3-202702-kl-bbcc",
+    "type": "transit",
+    "title": "新加坡航空 SIN → KUL",
+    "startAt": "2027-02-10T09:15:00+08:00",
+    "endAt": "2027-02-10T10:20:00+08:00",
+    "code": "SQ108",
+    "visibility": "shared",
+    "updatedAt": "2026-12-25T08:00:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-kl-bbcc-stay",
+    "packId": "L3-202702-kl-bbcc",
+    "type": "stay",
+    "title": "Mitsui Serviced Suites BBCC 入住",
+    "startAt": "2027-02-10T15:00:00+08:00",
+    "endAt": "2027-02-14T11:00:00+08:00",
+    "code": "BBCC-0210",
+    "visibility": "shared",
+    "updatedAt": "2026-12-25T08:00:00+08:00",
+    "updatedBy": "wayne"
+  }
+]
