@@ -737,6 +737,10 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
           <input id="v25EvDate" type="date" value="2026-12-25" />
           <input id="v25EvTime" type="time" value="09:00" />
         </div>
+        <div class="wheel-picker-wrap" aria-label="3D 雙滾輪時間選擇器">
+          <div id="v28WheelHour" class="wheel-col"></div>
+          <div id="v28WheelMin" class="wheel-col"></div>
+        </div>
         <select id="v25EvType">
           <option value="flight">✈️ 航班 (flight)</option>
           <option value="transport">🚆 交通 (transport)</option>
@@ -753,6 +757,37 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     document.body.appendChild(wrap);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.classList.add('hidden'); });
     document.getElementById('v25CloseModal').addEventListener('click', () => wrap.classList.add('hidden'));
+
+    // 3D Dual-Wheel Time Picker with isSyncingWheel 220ms guard
+    let isSyncingWheel = false;
+    const hCol = document.getElementById('v28WheelHour');
+    const mCol = document.getElementById('v28WheelMin');
+    const timeInput = document.getElementById('v25EvTime');
+    if (hCol && mCol && timeInput) {
+      hCol.innerHTML = Array.from({ length: 24 }, (_, i) => `<div class="wheel-opt" data-val="${String(i).padStart(2, '0')}">${String(i).padStart(2, '0')} 時</div>`).join('');
+      mCol.innerHTML = ['00', '15', '30', '45'].map((m) => `<div class="wheel-opt" data-val="${m}">${m} 分</div>`).join('');
+      const syncWheelToInput = () => {
+        if (isSyncingWheel) return;
+        const hIdx = Math.max(0, Math.min(23, Math.round(hCol.scrollTop / 32)));
+        const mIdx = Math.max(0, Math.min(3, Math.round(mCol.scrollTop / 32)));
+        const hVal = String(hIdx).padStart(2, '0');
+        const mVal = ['00', '15', '30', '45'][mIdx];
+        timeInput.value = `${hVal}:${mVal}`;
+        hCol.querySelectorAll('.wheel-opt').forEach((el, idx) => el.classList.toggle('is-active', idx === hIdx));
+        mCol.querySelectorAll('.wheel-opt').forEach((el, idx) => el.classList.toggle('is-active', idx === mIdx));
+      };
+      hCol.addEventListener('scroll', syncWheelToInput, { passive: true });
+      mCol.addEventListener('scroll', syncWheelToInput, { passive: true });
+      window.__scrollWheelTo = (hhmm = '09:00') => {
+        const [hh, mm] = hhmm.split(':');
+        isSyncingWheel = true;
+        hCol.scrollTop = (parseInt(hh, 10) || 0) * 32;
+        const mIdx = Math.max(0, ['00', '15', '30', '45'].indexOf(mm));
+        mCol.scrollTop = mIdx * 32;
+        setTimeout(() => { isSyncingWheel = false; syncWheelToInput(); }, 220);
+      };
+      window.__scrollWheelTo(timeInput.value);
+    }
     document.getElementById('v25SaveEvBtn').addEventListener('click', () => {
       const title = document.getElementById('v25EvTitle').value.trim();
       if (!title) return;
@@ -899,4 +934,19 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
   }
 
   setTimeout(injectAddBtn, 350);
+})();
+
+/* v28.5: Companion Read-Only Fixed Date-Range Mode (?role=companion&start=YYYY-MM-DD&end=YYYY-MM-DD) */
+(() => {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('role') === 'companion') {
+      document.documentElement.setAttribute('data-role', 'companion');
+      const start = params.get('start');
+      const end = params.get('end');
+      if (start && end) {
+        localStorage.setItem('life_cal_range_v1', JSON.stringify({ mode: 'custom', startDate: start, endDate: end }));
+      }
+    }
+  } catch (_) {}
 })();

@@ -1637,3 +1637,44 @@ html[data-sky="night"] .sky-btn {
 body.calm #heroStars {
   display: none !important;
 }
+
+/* ===== v28.5: 3D Dual-Wheel Time Picker ===== */
+.wheel-picker-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 16px;
+  background: var(--grey-soft);
+  border: 1px solid var(--line);
+}
+.wheel-col {
+  height: 96px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  text-align: center;
+  border-radius: 12px;
+}
+.wheel-col::-webkit-scrollbar { display: none; }
+.wheel-opt {
+  height: 32px;
+  line-height: 32px;
+  scroll-snap-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  cursor: pointer;
+}
+.wheel-opt.is-active {
+  color: var(--blue);
+  font-size: 1.02rem;
+}
+html[data-sky="night"] .wheel-picker-wrap {
+  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+html[data-sky="night"] .wheel-opt.is-active {
+  color: #38bdf8;
+}
