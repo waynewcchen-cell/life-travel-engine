@@ -2093,3 +2093,127 @@ html[data-sky="night"] .desk-inspector-card.card {
 .btn.map-nav { background: linear-gradient(135deg, #15803d 0%, #0f766e 100%); border-color: #15803d; color: #fff; }
 .btn.booking { background: linear-gradient(135deg, #b45309 0%, #d97706 100%); border-color: #b45309; color: #fff; }
 .btn.snow { background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%); border-color: #0284c7; color: #fff; }
+
+/* ===== v29.3: Calm Consistent Backdrop, Strict Contrast, Tooltips & Multi-FX ===== */
+html[data-tab="daily"] body,
+html[data-tab="explore"] body {
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.22), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(14, 116, 144, 0.08), transparent 55%) !important;
+}
+html[data-sky="night"][data-tab="daily"] body,
+html[data-sky="night"][data-tab="explore"] body {
+  background-color: #091326 !important;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(56, 189, 248, 0.09), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(15, 23, 42, 0.65), transparent 60%) !important;
+}
+
+/* Strict High-Contrast Text Guard (Zero White-on-Yellow / Blind Contrast) */
+.desk-inspector-card .muted,
+.desk-inspector-card .trip-note {
+  color: #334155 !important;
+}
+html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) {
+  background: rgba(15, 28, 52, 0.90) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) .muted {
+  color: #cbd5e1 !important;
+}
+html[data-sky="night"] .cal-range-bar {
+  background: rgba(15, 28, 52, 0.88) !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+html[data-sky="night"] .sr-btn,
+html[data-sky="night"] .chip {
+  background: rgba(30, 41, 59, 0.92) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.30) !important;
+}
+html[data-sky="night"] .sr-btn.active,
+html[data-sky="night"] .chip.active {
+  background: #38bdf8 !important;
+  color: #0f172a !important;
+  border-color: #38bdf8 !important;
+  font-weight: 800 !important;
+}
+
+/* Category Icon Hover & Click Tooltip */
+.c-ico-clean {
+  position: relative;
+  cursor: help;
+}
+.ico-tip-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  z-index: 30;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+.c-ico-clean:hover .ico-tip-bubble,
+.c-ico-clean.show-tip .ico-tip-bubble {
+  opacity: 1;
+}
+
+/* Multi-Currency Live Converter */
+.fx-multi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fx-multi-row {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+.fx-code {
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.fx-val-input {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+html[data-sky="night"] .fx-val-input {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.34);
+}
+.fx-del-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px 5px;
+}
+.fx-add-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}

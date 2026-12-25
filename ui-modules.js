@@ -136,12 +136,28 @@ if (typeof document !== 'undefined' && !window.__lteV22Bound) {
   });
 }
 
+function buildMapButtonsHtml(item, showMap) {
+  if (!showMap) return '';
+  const raw = item.coords ? `${item.coords.lat},${item.coords.lng}` : (item.location || '');
+  if (!raw || !raw.trim()) return '';
+  if (raw.includes('→')) {
+    const [orig, dest] = raw.split('→').map((s) => s.trim()).filter(Boolean);
+    return [
+      orig ? `<a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(orig)}" target="_blank" rel="noopener noreferrer">🛫 出發地地圖</a>` : '',
+      dest ? `<a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest)}" target="_blank" rel="noopener noreferrer">🏁 目的地地圖</a>` : ''
+    ].join('');
+  }
+  return `<a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">📍 Google Maps</a>`;
+}
+
 function renderCard(item, showMap, showQr) {
-  const query = item.coords ? `${item.coords.lat},${item.coords.lng}` : item.location;
-  const mapHtml =
-    showMap && query
-      ? `<a class="btn-sem btn-map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">📍 Google Maps</a>`
-      : '';
+  const mapHtml = buildMapButtonsHtml(item, showMap);
+  const urlHtml = (item.url || item.officialUrl)
+    ? `<a class="btn" href="${esc(item.url || item.officialUrl)}" target="_blank" rel="noopener noreferrer">🌐 官網</a>`
+    : '';
+  const telHtml = (item.tel || item.phone)
+    ? `<a class="btn" href="tel:${esc(item.tel || item.phone)}">📞 電話</a>`
+    : '';
 
   const qrHtml =
     showQr && item.qrUrl
@@ -171,13 +187,26 @@ function renderCard(item, showMap, showQr) {
     if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
     return calType === 'personal' ? 'civic' : 'family';
   })();
+  const CAT_LABELS = {
+    flight: '航班',
+    transfer: '交通／接送',
+    stay: '住宿',
+    dining: '餐飲',
+    ski: '滑雪',
+    family: '家庭／拜訪',
+    medical: '醫療',
+    civic: '公務／證件',
+    option: '裝備／備忘'
+  };
+  const catLabel = CAT_LABELS[catType] || '行程';
   const timeLabel = item.time || '全天';
+  const isFallbackImg = bgImg.includes('default-visit.jpg') || bgImg.includes('default-family.jpg');
 
   return `
-    <article class="puzzle-card p-node cal-type-${calType}" data-type="${catType}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(item.note || '')}" data-bg-index="${item.bgIndex || 0}">
+    <article class="puzzle-card p-node cal-type-${calType}" data-type="${catType}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-bg-index="${item.bgIndex || 0}">
       <div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>
       <div class="p-hd">
-        <span class="c-ico-clean">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}</span>
+        <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
         <div class="c-main">
           <div class="c-top">
             <span class="c-time tnum">${esc(timeLabel)}</span>
@@ -191,13 +220,15 @@ function renderCard(item, showMap, showQr) {
           <div class="trip-meta" style="margin-top:6px">
             ${calBadge}
             ${scopeTag}
-            <span class="tag card-visual-badge">${esc(visualLabel)}</span>
+            <span class="tag card-visual-badge">${esc(catLabel)}</span>
             ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
             ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
           </div>
           ${item.note ? `<p class="trip-note">${esc(item.note)}</p>` : ''}
           <div class="card-actions btn-row">
             ${mapHtml}
+            ${urlHtml}
+            ${telHtml}
         ${qrHtml}
         ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
         <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
@@ -422,24 +453,27 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         <div id="v25DeskInspector" class="desk-inspector-card card"></div>
         <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
           <div>
-            <strong style="font-size:13.5px">📤 行程摘要分享</strong>
+            <strong style="font-size:13.5px">行程摘要分享</strong>
             <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
           </div>
-          <button id="inspectorShareBtn" type="button" class="btn-share-ceramic">📤 分享</button>
+          <button id="inspectorShareBtn" type="button" class="btn-share-ceramic" style="display:inline-flex;align-items:center;gap:6px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l5 5-5 5"/><path d="M4 19v-2a7 7 0 0 1 7-7h9"/></svg>
+            <span>分享</span>
+          </button>
         </div>
         <div class="card" style="padding:12px 14px">
-          <h3 style="margin-bottom:8px">💱 日幣／多幣別速算</h3>
-          <div class="fx-calc-box">
-            <div class="fx-calc-row">
-              <input id="fxAmountIn" class="fx-calc-input" type="number" inputmode="decimal" value="1000" min="0" aria-label="外幣金額" />
-              <select id="fxCurrencySel" class="fx-calc-input" style="width:auto" aria-label="選擇幣別">
-                <option value="JPY" data-rate="0.215">🇯🇵 JPY</option>
-                <option value="MYR" data-rate="7.25">🇲🇾 MYR</option>
-                <option value="USD" data-rate="32.5">🇺🇸 USD</option>
-                <option value="EUR" data-rate="34.8">🇪🇺 EUR</option>
-              </select>
-              <div id="fxResultOut" class="mono" style="font-weight:900;font-size:14px;text-align:right">≈ NT$ 215</div>
-            </div>
+          <h3 style="margin-bottom:8px">💱 多幣別即時速算</h3>
+          <div id="fxMultiList" class="fx-multi-list"></div>
+          <div class="fx-add-row">
+            <select id="fxAddCurrencySel" class="fx-val-input" style="text-align:left;flex:1" aria-label="新增幣別">
+              <option value="EUR">🇪🇺 EUR 歐元</option>
+              <option value="KRW">🇰🇷 KRW 韓元</option>
+              <option value="MYR">🇲🇾 MYR 馬幣</option>
+              <option value="HKD">🇭🇰 HKD 港幣</option>
+              <option value="AUD">🇦🇺 AUD 澳幣</option>
+              <option value="GBP">🇬🇧 GBP 英鎊</option>
+            </select>
+            <button id="fxAddCurrencyBtn" type="button" class="btn primary">＋ 新增</button>
           </div>
         </div>
         <div class="card">

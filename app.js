@@ -1020,3 +1020,183 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     return calType === 'personal' ? './img/default-visit.jpg' : './img/default-family.jpg';
   };
 })();
+
+/* ===== v29.3: Sky Label Sync, Icon Click Tooltip, Multi-Currency Live FX & Online Wikimedia Fallback ===== */
+(() => {
+  // 1. Sky Button Label Sync (ny2027-c8k4m7 Parity)
+  const SKY_META = {
+    dawn: { ico: '🌅', text: '晨曦' },
+    day: { ico: '☀️', text: '白晝' },
+    dusk: { ico: '🌇', text: '黃昏' },
+    night: { ico: '☾', text: '星夜' }
+  };
+  function updateSkyBtnLabel() {
+    const btn = document.getElementById('skyToggleBtn');
+    if (!btn) return;
+    const mode = localStorage.getItem('life_sky_mode') || 'auto';
+    const cur = document.documentElement.getAttribute('data-sky') || 'day';
+    const meta = SKY_META[cur] || SKY_META.day;
+    btn.innerHTML = `${meta.ico} <span>${meta.text}</span>${mode === 'auto' ? '<span class="sky-dot">自動</span>' : ''}`;
+  }
+  updateSkyBtnLabel();
+  const skyObs = new MutationObserver(updateSkyBtnLabel);
+  skyObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-sky'] });
+  document.getElementById('skyToggleBtn')?.addEventListener('click', () => setTimeout(updateSkyBtnLabel, 30));
+
+  // 2. Category Icon Click Tooltip (Mobile & Desktop)
+  document.addEventListener('click', (e) => {
+    const ico = e.target.closest('.c-ico-clean');
+    if (!ico) return;
+    e.preventDefault();
+    e.stopPropagation();
+    document.querySelectorAll('.c-ico-clean.show-tip').forEach((el) => {
+      if (el !== ico) el.classList.remove('show-tip');
+    });
+    ico.classList.toggle('show-tip');
+    clearTimeout(ico._tipTimer);
+    ico._tipTimer = setTimeout(() => ico.classList.remove('show-tip'), 1800);
+  });
+
+  // 3. Multi-Currency Live Bidirectional Converter (TWD / JPY / USD / SGD + Addable)
+  const FX_RATES_TO_TWD = {
+    TWD: { flag: '🇹🇼', rate: 1 },
+    JPY: { flag: '🇯🇵', rate: 0.215 },
+    USD: { flag: '🇺🇸', rate: 32.5 },
+    SGD: { flag: '🇸🇬', rate: 24.1 },
+    EUR: { flag: '🇪🇺', rate: 34.8 },
+    KRW: { flag: '🇰🇷', rate: 0.0235 },
+    MYR: { flag: '🇲🇾', rate: 7.25 },
+    HKD: { flag: '🇭🇰', rate: 4.18 },
+    AUD: { flag: '🇦🇺', rate: 20.6 },
+    GBP: { flag: '🇬🇧', rate: 41.2 }
+  };
+  const FX_STORE_KEY = 'life_fx_currencies_v1';
+  let fxList = ['TWD', 'JPY', 'USD', 'SGD'];
+  try {
+    const saved = JSON.parse(localStorage.getItem(FX_STORE_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length) fxList = saved;
+  } catch (_) {}
+
+  function initMultiFx() {
+    const host = document.getElementById('fxMultiList');
+    if (!host || host.dataset.bound === '1') return;
+    host.dataset.bound = '1';
+
+    function renderRows(baseTwd = 1000) {
+      host.innerHTML = fxList.map((code) => {
+        const info = FX_RATES_TO_TWD[code] || { flag: '💱', rate: 1 };
+        const val = baseTwd / info.rate;
+        const formatted = code === 'JPY' || code === 'KRW' || code === 'TWD' ? Math.round(val) : Number(val.toFixed(2));
+        const canDel = !['TWD', 'JPY', 'USD', 'SGD'].includes(code);
+        return `
+          <div class="fx-multi-row" data-fx-code="${code}">
+            <span class="fx-code">${info.flag} ${code}</span>
+            <input class="fx-val-input" type="number" inputmode="decimal" step="any" data-fx-input="${code}" value="${formatted}" aria-label="${code} 金額" />
+            ${canDel ? `<button type="button" class="fx-del-btn" data-fx-del="${code}" title="移除">✕</button>` : '<span></span>'}
+          </div>`;
+      }).join('');
+    }
+
+    host.addEventListener('input', (e) => {
+      const inp = e.target.closest('[data-fx-input]');
+      if (!inp) return;
+      const code = inp.dataset.fxInput;
+      const raw = parseFloat(inp.value);
+      if (!Number.isFinite(raw)) return;
+      const info = FX_RATES_TO_TWD[code] || { rate: 1 };
+      const twd = raw * info.rate;
+      host.querySelectorAll('[data-fx-input]').forEach((other) => {
+        if (other === inp) return;
+        const oCode = other.dataset.fxInput;
+        const oInfo = FX_RATES_TO_TWD[oCode] || { rate: 1 };
+        const v = twd / oInfo.rate;
+        other.value = oCode === 'JPY' || oCode === 'KRW' || oCode === 'TWD' ? Math.round(v) : Number(v.toFixed(2));
+      });
+    });
+
+    host.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-fx-del]');
+      if (!del) return;
+      fxList = fxList.filter((c) => c !== del.dataset.fxDel);
+      localStorage.setItem(FX_STORE_KEY, JSON.stringify(fxList));
+      renderRows(1000);
+    });
+
+    const addBtn = document.getElementById('fxAddCurrencyBtn');
+    const addSel = document.getElementById('fxAddCurrencySel');
+    if (addBtn && addSel && addBtn.dataset.bound !== '1') {
+      addBtn.dataset.bound = '1';
+      addBtn.addEventListener('click', () => {
+        const code = addSel.value;
+        if (code && !fxList.includes(code)) {
+          fxList.push(code);
+          localStorage.setItem(FX_STORE_KEY, JSON.stringify(fxList));
+          renderRows(1000);
+        }
+      });
+    }
+    renderRows(1000);
+  }
+
+  // 4. Online Wikimedia Commons Auto-Media for Generic-Fallback Cards (e.g. 週末山林露營)
+  const wikiCache = new Map();
+  const ZH_TO_EN = [
+    [/露營|營地|帳篷/, 'camping tent forest mountain'],
+    [/山林|登山|步道|健行/, 'mountain forest hiking'],
+    [/溫泉|泡湯/, 'japanese onsen hot spring'],
+    [/海邊|沙灘|海灘/, 'beach ocean coast'],
+    [/咖啡|下午茶/, 'coffee cafe afternoon tea'],
+    [/公園|野餐/, 'nature park picnic']
+  ];
+  async function fetchWikiThumb(query) {
+    if (wikiCache.has(query)) return wikiCache.get(query);
+    try {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=3&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      const pages = Object.values(data?.query?.pages || {});
+      const thumb = pages.find((p) => p.imageinfo?.[0]?.thumburl && !/\.svg$/i.test(p.title))?.imageinfo?.[0]?.thumburl || null;
+      wikiCache.set(query, thumb);
+      return thumb;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function hydrateFallbackCardMedia() {
+    if (!navigator.onLine || navigator.connection?.saveData) return;
+    const cards = document.querySelectorAll('.puzzle-card[data-needs-media="1"]');
+    for (const card of cards) {
+      if (card.dataset.mediaHydrated === '1') continue;
+      card.dataset.mediaHydrated = '1';
+      const title = card.querySelector('.trip-title')?.textContent?.trim() || '';
+      const loc = card.dataset.loc || '';
+      const combined = `${title} ${loc}`;
+      let q = '';
+      for (const [re, en] of ZH_TO_EN) {
+        if (re.test(combined)) { q = en; break; }
+      }
+      if (!q && loc) q = `${loc} landscape`;
+      if (!q) continue;
+      const thumb = await fetchWikiThumb(q);
+      if (thumb) {
+        const bgEl = card.querySelector('.p-bg-img');
+        if (bgEl) bgEl.style.backgroundImage = `url('${thumb}')`;
+        card.dataset.hydratedImg = thumb;
+        if (card.classList.contains('is-active')) {
+          const inspImg = document.querySelector('#v25DeskInspector .insp-photo img');
+          if (inspImg) inspImg.src = thumb;
+        }
+      }
+    }
+  }
+
+  // Observe DOM updates from tab switches to initialize FX & auto-media cleanly
+  const dailyObs = new MutationObserver(() => {
+    initMultiFx();
+    hydrateFallbackCardMedia();
+  });
+  dailyObs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => { initMultiFx(); hydrateFallbackCardMedia(); }, 450);
+})();

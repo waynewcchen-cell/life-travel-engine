@@ -28,10 +28,10 @@ export function ensureLeaflet() {
 }
 
 export function addBaseTileLayer(L, map) {
-  // 國土地理院 / OpenStreetMap 磚圖
-  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap &middot; 國土地理院'
+  // 1:1 對齊滑雪 APP（ny2027-c8k4m7）清爽街道地圖底磚（ArcGIS World Street Map）
+  return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 18,
+    attribution: '&copy; Esri &middot; ArcGIS World Street Map'
   }).addTo(map);
 }
 
