@@ -1091,17 +1091,24 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
         return `
           <div class="fx-multi-row" data-fx-code="${code}">
             <span class="fx-code">${info.flag} ${code}</span>
-            <input class="fx-val-input" type="number" inputmode="decimal" step="any" data-fx-input="${code}" value="${formatted}" aria-label="${code} 金額" />
+            <input class="fx-val-input" type="text" inputmode="decimal" autocomplete="off" data-fx-input="${code}" value="${formatted}" aria-label="${code} 金額" />
             ${canDel ? `<button type="button" class="fx-del-btn" data-fx-del="${code}" title="移除">✕</button>` : '<span></span>'}
           </div>`;
       }).join('');
     }
 
+    ['mousedown', 'pointerdown', 'click'].forEach((evt) => {
+      host.addEventListener(evt, (e) => {
+        if (e.target.closest('input, select, button')) e.stopPropagation();
+      });
+    });
+
     host.addEventListener('input', (e) => {
       const inp = e.target.closest('[data-fx-input]');
       if (!inp) return;
       const code = inp.dataset.fxInput;
-      const raw = parseFloat(inp.value);
+      const cleaned = inp.value.replace(/[^0-9.]/g, '');
+      const raw = parseFloat(cleaned);
       if (!Number.isFinite(raw)) return;
       const info = FX_RATES_TO_TWD[code] || { rate: 1 };
       const twd = raw * info.rate;
@@ -1331,14 +1338,5 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     }
   });
 
-  // Override Multi-FX inputs to type="text" inputmode="decimal" (no jumpy number arrows, never reset on input)
-  const fxUpgradeObs = new MutationObserver(() => {
-    document.querySelectorAll('#fxMultiList input[data-fx-input]').forEach((inp) => {
-      if (inp.type === 'number') {
-        inp.type = 'text';
-        inp.setAttribute('inputmode', 'decimal');
-      }
-    });
-  });
-  fxUpgradeObs.observe(document.body, { childList: true, subtree: true });
+  // FX inputs are already rendered as type="text" inputmode="decimal" directly in renderRows
 })();

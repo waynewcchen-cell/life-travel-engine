@@ -2257,3 +2257,53 @@ html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title,
   flex-wrap: wrap !important;
   gap: 6px !important;
 }
+
+/* ===== v29.5: Joyful Color-Theory 4-Sky Palette, Crisp Weather Widget & Interactive FX ===== */
+html[data-sky="dawn"] { --bg: #fdf2f0; }
+html[data-sky="day"] { --bg: #e6f2fc; }
+html[data-sky="dusk"] { --bg: #faece0; }
+html[data-sky="night"] { --bg: #13264a; }
+
+html[data-sky="night"][data-tab="daily"] body,
+html[data-sky="night"][data-tab="explore"] body {
+  background-color: #13264a !important;
+  background-image:
+    radial-gradient(ellipse at 18% 0%, rgba(56, 189, 248, 0.18), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(167, 139, 250, 0.15), transparent 58%),
+    linear-gradient(180deg, #13264a 0%, #1c3664 100%) !important;
+}
+
+/* Weather Widget & Reminder Banner: Bright Frost in Light Modes, Luminous Sapphire in Night Mode */
+html:not([data-sky="night"]) .weather-widget,
+html:not([data-sky="night"]) .pinned-reminder-banner,
+html:not([data-sky="night"]) .card:not(.desk-inspector-card):not(.p-node) {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(240, 248, 255, 0.94)) !important;
+  color: #1e235c !important;
+  border: 1px solid rgba(14, 76, 122, 0.14) !important;
+}
+html:not([data-sky="night"]) .weather-widget .muted,
+html:not([data-sky="night"]) .card:not(.desk-inspector-card):not(.p-node) .muted {
+  color: #334155 !important;
+}
+
+html[data-sky="night"] .weather-widget,
+html[data-sky="night"] .pinned-reminder-banner,
+html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) {
+  background: linear-gradient(135deg, rgba(28, 56, 104, 0.88), rgba(36, 72, 128, 0.84)) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(125, 211, 252, 0.28) !important;
+}
+html[data-sky="night"] .weather-widget .muted,
+html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) .muted {
+  color: #bae6fd !important;
+}
+
+/* Guarantee FX inputs are always clickable, focusable, and selectable */
+#fxMultiList,
+#fxMultiList .fx-val-input {
+  position: relative;
+  z-index: 5;
+  pointer-events: auto !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
