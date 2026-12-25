@@ -218,29 +218,6 @@ function filterEventsByRange(list, range) {
   });
 }
 
-export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
-  const calRange = getCalendarRange(settings.rollingDays || 30);
-  const companion = isCompanionRole(settings);
-  const dailyList = adaptDailyEvents(cacheData);
-  const mountedL3 = Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
-    arr.map((ev) => ({
-      id: ev.id,
-      title: ev.title,
-      date: ev.startAt ? ev.startAt.slice(0, 10) : '',
-      time: ev.startAt ? ev.startAt.slice(11, 16) : '',
-      location: ev.location || '',
-      note: ev.code ? `代碼：${ev.code}` : '',
-      scope: ev.visibility === 'private' ? 'private' : 'shared',
-      calendarType: ev.calendarType || (ev.visibility === 'private' ? 'personal' : 'family'),
-      category: packId
-    }))
-  );
-  const combined = [...dailyList, ...mountedL3].filter((e) => {
-    if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
-    if (!keyword) return true;
-    return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
-  });
-  const events = filterEventsByRange(combined, calRange);
 function getViewMode() {
   try {
     return localStorage.getItem('life_view_mode') === 'compact' ? 'compact' : 'detail';
@@ -294,6 +271,29 @@ export function renderPlaceholderSlotTab(mountEl, title, desc) {
   `;
 }
 
+export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
+  const calRange = getCalendarRange(settings.rollingDays || 30);
+  const companion = isCompanionRole(settings);
+  const dailyList = adaptDailyEvents(cacheData);
+  const mountedL3 = Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
+    arr.map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      date: ev.startAt ? ev.startAt.slice(0, 10) : '',
+      time: ev.startAt ? ev.startAt.slice(11, 16) : '',
+      location: ev.location || '',
+      note: ev.code ? `代碼：${ev.code}` : '',
+      scope: ev.visibility === 'private' ? 'private' : 'shared',
+      calendarType: ev.calendarType || (ev.visibility === 'private' ? 'personal' : 'family'),
+      category: packId
+    }))
+  );
+  const combined = [...dailyList, ...mountedL3].filter((e) => {
+    if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
+    if (!keyword) return true;
+    return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
+  });
+  const events = filterEventsByRange(combined, calRange);
   const viewMode = getViewMode();
   const rangeLabel = calRange.mode === 'custom'
     ? `${calRange.startDate || '不限'} ~ ${calRange.endDate || '不限'}`
