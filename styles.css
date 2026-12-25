@@ -522,11 +522,31 @@ html[data-role="companion"] [data-visibility="private"] { display: none !importa
 .settings-head { position: sticky; top: 0; z-index: 2; background: #fff; padding-top: max(14px, env(safe-area-inset-top)) !important; }
 
 html[data-sky="night"] .puzzle-card,
+html[data-sky="night"] .trip-card,
 html[data-sky="night"] .card,
 html[data-sky="night"] .cal-range-bar {
-  background: var(--surface-solid);
-  color: var(--ink);
-  border-color: var(--line);
+  background: rgba(15, 28, 52, 0.88) !important;
+  color: #e6eef8 !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+}
+html[data-sky="night"] .trip-card .mono {
+  color: #94a3b8 !important;
+}
+html[data-sky="night"] .btn-soft,
+html[data-sky="night"] .icon-btn {
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-sky="day"]) .puzzle-card,
+  html:not([data-sky="day"]) .trip-card,
+  html:not([data-sky="day"]) .card,
+  html:not([data-sky="day"]) .cal-range-bar {
+    background: rgba(15, 28, 52, 0.88) !important;
+    color: #e6eef8 !important;
+    border-color: rgba(148, 163, 184, 0.24) !important;
+  }
 }
 html[data-sky="night"] .sr-btn {
   background: rgba(51, 65, 85, 0.65);

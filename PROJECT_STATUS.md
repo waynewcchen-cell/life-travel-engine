@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md
 
 ## 目前狀態
-- **版本**：`life-engine-v21`
+- **版本**：`life-engine-v22`
 - **架構**：原生 HTML / CSS / Vanilla JS Modules + IndexedDB + Service Worker
 - **已實作功能**：
   - `manifest.json` 與 `sw.js`（靜態殼與動態資料快取分離，`dynamic-media-cache` 上限 25 筆）
@@ -22,6 +22,12 @@
 
 ## v18.5 實機驗收與 GitHub 備份紀錄（2026/12/25）
 - `life-travel-engine` v18.5 實機驗收通過，已建立 GitHub 倉庫 `https://github.com/waynewcchen-cell/life-travel-engine` 並推送至 `main` 分支（基準 commit `c007958c05f897b6a57572a481b7230279128ffd`，含 `ui-modules.js` 的 `enabledIds` `Set` 防呆修復）。
+
+## v22 深色卡片對比修正、25 張媒體快取、全螢幕憑證與三層零額度換圖（2026/12/25）
+- 修正深色模式（`html[data-sky="night"]` 與 `@media (prefers-color-scheme: dark)`）下 `.trip-card`、`.puzzle-card`、`.cal-range-bar` 的深色半透明底色（`rgba(15, 28, 52, 0.88)`）與淺色文字、高對比按鈕。
+- 於 `sw.js` 建立 `dynamic-media-cache-v22`，對外部圖片與媒體實施 FIFO 最多 25 張上限淘汰機制。
+- 於 `ui-modules.js` 新增全螢幕憑證／確認碼／圖片預覽（高對比白底與關閉釋放記憶體）及三層選圖規則（場館/交通/航空關鍵字 → 活動類型 → 場景預設 `family`/`visit`/`business`）與純本機「🔄 換圖」按鈕。
+- 更新版號為 `v22`（`APP_VERSION`、`index.html`、`sw.js` 快取名稱 `life-engine-v22`）。
 
 ## v21 重整防閃白、daily-30d 快取聯集合併與分頁命名統一（2026/12/25）
 - 徹底消除重整閃白：在 `index.html` `<head>` 最上方加入內聯深色底色 `<style>`，並於預載入腳本依 `life_sky_mode` 立即設定 `document.documentElement.style.backgroundColor`。

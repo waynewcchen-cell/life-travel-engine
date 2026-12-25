@@ -30,6 +30,97 @@ function esc(str) {
     .replace(/"/g, '&quot;');
 }
 
+const VISUAL_POOLS = {
+  airline: ['✈️ 長榮藍天', '🛫 航廈登機門', '☁️ 高空雲海'],
+  transfer: ['🚐 機場接送專車', '🛣️ 高速公路夜景', '🧳 行李專車'],
+  ski: ['⛷️ 粉雪林道', '🏔️ 斑尾雪場纜車', '❄️ 夜間壓雪車'],
+  hotel: ['🏨 溫泉旅館大廳', '🛏️ 現代商旅套房', '🏮 和室榻榻米'],
+  daily: ['📅 家庭行事曆', '🏠 居家備忘', '☕ 週末日常'],
+  family: ['👨‍👩‍👧‍👦 家庭出遊', '🏡 親子時光', '🎒 假期準備'],
+  visit: ['🚄 拜訪親友', '🎁 伴手禮清單', '🗺️ 城市探索'],
+  business: ['💼 商務差旅', '🚄 高鐵商務車廂', '📍 會議行程']
+};
+
+function getCardVisualIndex(id) {
+  try {
+    const map = JSON.parse(localStorage.getItem('life_card_visuals') || '{}');
+    return Number(map[id] || 0);
+  } catch { return 0; }
+}
+
+function cycleCardVisual(id) {
+  try {
+    const map = JSON.parse(localStorage.getItem('life_card_visuals') || '{}');
+    map[id] = ((Number(map[id] || 0)) + 1) % 3;
+    localStorage.setItem('life_card_visuals', JSON.stringify(map));
+    return map[id];
+  } catch { return 0; }
+}
+
+function pickCardVisual(item) {
+  const text = `${item.title || ''} ${item.location || ''} ${item.note || ''}`.toLowerCase();
+  let poolKey = 'family';
+  if (/br\d+|eva|長榮|機場|tpe|nrt|kul|航班|flight/.test(text)) poolKey = /接送|送機|接機|transfer/.test(text) ? 'transfer' : 'airline';
+  else if (/雪|ski|madarao|斑尾|纜車/.test(text)) poolKey = 'ski';
+  else if (/飯店|hotel|旅館|check-in|入住/.test(text)) poolKey = 'hotel';
+  else if (item.category === 'ski' || item.type === 'ski') poolKey = 'ski';
+  else if (item.category === 'daily' || item.type === 'daily') poolKey = 'daily';
+  else if (item.scene === 'business' || item.scene === 'visit' || item.scene === 'family') poolKey = item.scene;
+  const pool = VISUAL_POOLS[poolKey] || VISUAL_POOLS.family;
+  const idx = getCardVisualIndex(item.id) % pool.length;
+  return pool[idx];
+}
+
+function openFullscreenPreview({ title, code, imgUrl }) {
+  let modal = document.getElementById('fullscreenPassModal');
+  if (modal) modal.remove();
+  modal = document.createElement('div');
+  modal.id = 'fullscreenPassModal';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;';
+  modal.innerHTML = `
+    <button type="button" id="closeFullscreenPassBtn" style="position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;padding:10px 16px;border-radius:10px;border:1px solid #cbd5e1;background:#0f172a;color:#ffffff;font-weight:700;font-size:15px;cursor:pointer;">✕ 關閉</button>
+    <h2 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#0f172a;">${esc(title || '憑證預覽')}</h2>
+    ${code ? `<div style="font-family:monospace;font-size:24px;font-weight:800;padding:16px 24px;border-radius:12px;background:#f1f5f9;border:2px solid #0f172a;color:#0f172a;margin-bottom:16px;word-break:break-all;">${esc(code)}</div>` : ''}
+    ${imgUrl ? `<img id="fullscreenPassImg" src="${esc(imgUrl)}" alt="${esc(title)}" style="max-width:100%;max-height:60vh;border-radius:12px;border:1px solid #cbd5e1;object-fit:contain;" />` : ''}
+  `;
+  document.body.appendChild(modal);
+  document.getElementById('closeFullscreenPassBtn').addEventListener('click', () => {
+    const img = document.getElementById('fullscreenPassImg');
+    if (img) {
+      if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+      img.removeAttribute('src');
+      img.src = '';
+    }
+    modal.remove();
+  });
+}
+
+if (typeof document !== 'undefined' && !window.__lteV22Bound) {
+  window.__lteV22Bound = true;
+  document.addEventListener('click', (e) => {
+    const swapBtn = e.target.closest('.action-swap-visual-btn');
+    if (swapBtn) {
+      const id = swapBtn.dataset.id;
+      cycleCardVisual(id);
+      const card = swapBtn.closest('.puzzle-card');
+      const badge = card && card.querySelector('.card-visual-badge');
+      if (badge) {
+        const title = card.querySelector('.trip-title')?.textContent || '';
+        badge.textContent = pickCardVisual({ id, title });
+      }
+      return;
+    }
+    const fsBtn = e.target.closest('.action-fullscreen-btn');
+    if (fsBtn) {
+      openFullscreenPreview({
+        title: fsBtn.dataset.title,
+        code: fsBtn.dataset.code,
+        imgUrl: fsBtn.dataset.img
+      });
+    }
+  });
+}
+
 function renderCard(item, showMap, showQr) {
   const query = item.coords ? `${item.coords.lat},${item.coords.lng}` : item.location;
   const mapHtml =
@@ -49,6 +140,9 @@ function renderCard(item, showMap, showQr) {
     : '<span class="tag tag-cal-family">🏠 家庭共用</span>';
   const scopeTag = item.scope === 'private' ? '<span class="tag tag-private">私人</span>' : '<span class="tag tag-shared">共用</span>';
 
+  const visualLabel = pickCardVisual(item);
+  const hasPass = Boolean(item.qrUrl || (item.note && /代碼|BR\d+|確認|[A-Z0-9]{5,}/.test(item.note)));
+
   return `
     <article class="puzzle-card cal-type-${calType}" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
       <div class="trip-card-top">
@@ -58,6 +152,7 @@ function renderCard(item, showMap, showQr) {
       <div class="trip-meta">
         ${calBadge}
         ${scopeTag}
+        <span class="tag card-visual-badge">${esc(visualLabel)}</span>
         ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
         ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
       </div>
@@ -65,6 +160,8 @@ function renderCard(item, showMap, showQr) {
       <div class="card-actions">
         ${mapHtml}
         ${qrHtml}
+        ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
+        <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
         <button class="btn-sem btn-ghost action-edit-btn" type="button" data-id="${esc(item.id)}">✏️ 修訂</button>
         <button class="btn-sem btn-ghost action-trash-btn" type="button" data-id="${esc(item.id)}">🗑️</button>
       </div>
