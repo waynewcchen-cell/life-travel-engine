@@ -1,0 +1,83 @@
+/**
+ * Shared Leaflet loader, tile layer helper, and coordinate resolver.
+ * Supports lazy-loading Leaflet 1.9.4 and graceful offline fallback.
+ */
+
+let leafletPromise = null;
+
+export function ensureLeaflet() {
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.L) return Promise.resolve(true);
+  if (leafletPromise) return leafletPromise;
+  leafletPromise = new Promise((resolve) => {
+    if (!document.querySelector('link[data-leaflet-css]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+      link.setAttribute('data-leaflet-css', '1');
+      document.head.appendChild(link);
+    }
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+    sc.async = true;
+    sc.onload = () => resolve(Boolean(window.L));
+    sc.onerror = () => resolve(false);
+    document.head.appendChild(sc);
+  });
+  return leafletPromise;
+}
+
+export function addBaseTileLayer(L, map) {
+  // 國土地理院 / OpenStreetMap 磚圖
+  return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap &middot; 國土地理院'
+  }).addTo(map);
+}
+
+const KNOWN_COORDS = [
+  ['madarao', [36.8436, 138.2886]],
+  ['斑尾', [36.8436, 138.2886]],
+  ['iiyama', [36.8519, 138.3586]],
+  ['飯山', [36.8519, 138.3586]],
+  ['nagano', [36.6431, 138.1887]],
+  ['長野', [36.6431, 138.1887]],
+  ['narita', [35.7720, 140.3929]],
+  ['成田', [35.7720, 140.3929]],
+  ['haneda', [35.5494, 139.7798]],
+  ['羽田', [35.5494, 139.7798]],
+  ['shibuya', [35.6580, 139.7016]],
+  ['澀谷', [35.6580, 139.7016]],
+  ['shinjuku', [35.6896, 139.7006]],
+  ['新宿', [35.6896, 139.7006]],
+  ['ginza', [35.6712, 139.7665]],
+  ['銀座', [35.6712, 139.7665]],
+  ['ueno', [35.7141, 139.7774]],
+  ['上野', [35.7141, 139.7774]],
+  ['tokyo', [35.6812, 139.7671]],
+  ['東京', [35.6812, 139.7671]],
+  ['kyoto', [35.0116, 135.7681]],
+  ['京都', [35.0116, 135.7681]],
+  ['osaka', [34.6937, 135.5023]],
+  ['大阪', [34.6937, 135.5023]],
+  ['klcc', [3.1579, 101.7116]],
+  ['bbcc', [3.1404, 101.7096]],
+  ['bukit bintang', [3.1466, 101.7115]],
+  ['kuala lumpur', [3.1390, 101.6869]],
+  ['吉隆坡', [3.1390, 101.6869]],
+  ['taoyuan', [25.0797, 121.2342]],
+  ['桃園', [25.0797, 121.2342]],
+  ['taipei', [25.0478, 121.5170]],
+  ['台北', [25.0478, 121.5170]]
+];
+
+export function resolveLocationCoords(name = '', item = null) {
+  if (item && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))) {
+    return [Number(item.lat), Number(item.lng)];
+  }
+  const lower = String(name || '').toLowerCase();
+  for (const [key, coords] of KNOWN_COORDS) {
+    if (lower.includes(key)) return coords;
+  }
+  return null;
+}

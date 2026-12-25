@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'life-engine-v25';
+const CACHE_VERSION = 'life-engine-v26';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
-const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v25';
+const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v26';
 const DYNAMIC_MEDIA_LIMIT = 25;
 
 const STATIC_ASSETS = [
@@ -13,6 +13,7 @@ const STATIC_ASSETS = [
   './ui-modules.js',
   './core/auto-media.js',
   './core/ui-interactions.js',
+  './core/leaflet-map.js',
   './img/bg-wave-desk.jpg',
   './img/bg-wave-mob.jpg',
   './db.js',

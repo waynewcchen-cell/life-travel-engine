@@ -4,3 +4,9 @@ Current Version: v25 (2026-12-25)
 - Desktop/mobile Japanese wave background + dark-mode colorful category card gradients
 - Preserved 2-tab convergence, pluggable slots, + new event, family notes, and NAS endpoint
 - SW: life-engine-v25-static & dynamic-media-cache-v25 (limit 25)
+
+[v26 - 2026-12-25]
+- Explore split-pane Leaflet map (#exploreMap, .exp-folder, ResizeObserver --explore-map-offset)
+- Trip route map (#tripRouteMap, IntersectionObserver lazy-load, dynamic region zoom, polyline)
+- 3D ceramic share button, JPY/multi-currency FX calculator, outside-click collapse, night pastel contrast
+- Bumped to v26 (index.html, sw.js life-engine-v26 / dynamic-media-cache-v26)

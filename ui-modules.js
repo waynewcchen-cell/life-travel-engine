@@ -12,6 +12,12 @@ import {
   getEnabledPackIds,
   getMicroModules
 } from './pack-engine.js';
+import {
+  ensureLeaflet,
+  addBaseTileLayer,
+  resolveLocationCoords
+} from './core/leaflet-map.js';
+import { initOutsideClickCollapse } from './core/ui-interactions.js';
 
 export const BRAND_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/></svg>`;
 
@@ -359,10 +365,46 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
                <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
             : ''
         }
+        ${isMicroVisible(settings, 'daily', 'routeMap') ? `
+          <section class="card trip-route-card" aria-label="行程路線與地點地圖">
+            <div class="trip-route-hd">
+              <div>
+                <h3 style="margin:0;font-size:15px">🗺️ 行程路線與地點地圖</h3>
+                <div class="muted" style="font-size:11.5px;margin-top:2px">依目前載入行程自動標記編號與虛線路徑</div>
+              </div>
+              <div id="tripRouteZoomBtns" style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="sr-btn active" data-route-zoom="all">🌏 全部行程</button>
+              </div>
+            </div>
+            <div id="tripRouteMap"><div style="padding:130px 14px;text-align:center;color:var(--muted);font-size:12.5px">滑動至此自動載入互動地圖…</div></div>
+          </section>
+        ` : ''}
       </div>
       <aside class="main-stage">
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div>
+            <strong style="font-size:13.5px">📤 行程摘要分享</strong>
+            <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
+          </div>
+          <button id="inspectorShareBtn" type="button" class="btn-share-ceramic">📤 分享</button>
+        </div>
         ${isMicroVisible(settings, 'daily', 'weather') ? `<div class="weather-tile"><span>⛅ 目的地天氣</span><strong>14°C · 舒適</strong></div>` : ''}
         ${isMicroVisible(settings, 'daily', 'reminders') ? `<div class="reminder-box"><strong>📌 近期提醒與家庭筆記</strong><div>${reminders.map(esc).join(' · ')}</div></div>` : ''}
+        <div class="card">
+          <h3>💱 日幣／多幣別速算</h3>
+          <div class="fx-calc-box">
+            <div class="fx-calc-row">
+              <input id="fxAmountIn" class="fx-calc-input" type="number" inputmode="decimal" value="1000" min="0" aria-label="外幣金額" />
+              <select id="fxCurrencySel" class="fx-calc-input" style="width:auto" aria-label="選擇幣別">
+                <option value="JPY" data-rate="0.215">🇯🇵 JPY</option>
+                <option value="MYR" data-rate="7.25">🇲🇾 MYR</option>
+                <option value="USD" data-rate="32.5">🇺🇸 USD</option>
+                <option value="EUR" data-rate="34.8">🇪🇺 EUR</option>
+              </select>
+              <div id="fxResultOut" class="mono" style="font-weight:900;font-size:14px;text-align:right">≈ NT$ 215</div>
+            </div>
+          </div>
+        </div>
         <div class="card">
           <h3>🎒 必帶物品抓取</h3>
           <p class="muted" style="margin-top:0.35rem">${packing.length ? packing.map(esc).join('、') : '尚無必帶物品'}</p>
@@ -387,6 +429,125 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     saveCalendarRange({ ...calRange, mode: 'custom', endDate: e.target.value });
     renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
   });
+
+  // 3D 陶瓷分享按鈕
+  mountEl.querySelector('#inspectorShareBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const fab = document.getElementById('shareFab');
+    if (fab) {
+      fab.click();
+      return;
+    }
+    const text = events.slice(0, 8).map((ev) => `${ev.date || ''} ${ev.time || ''} ${ev.title} (${ev.location || ''})`).join('\n');
+    if (navigator.share) {
+      navigator.share({ title: 'Life Travel Engine 行程摘要', text }).catch(() => {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => alert('已複製行程摘要')).catch(() => {});
+    }
+  });
+
+  // 日幣 / 多幣別速算小工具
+  const fxIn = mountEl.querySelector('#fxAmountIn');
+  const fxSel = mountEl.querySelector('#fxCurrencySel');
+  const fxOut = mountEl.querySelector('#fxResultOut');
+  const updateFx = () => {
+    if (!fxIn || !fxSel || !fxOut) return;
+    const amt = parseFloat(fxIn.value) || 0;
+    const opt = fxSel.options[fxSel.selectedIndex];
+    const rate = parseFloat(opt?.dataset?.rate || '0.215');
+    fxOut.textContent = `≈ NT$ ${Math.round(amt * rate).toLocaleString()}`;
+  };
+  fxIn?.addEventListener('input', updateFx);
+  fxSel?.addEventListener('change', updateFx);
+
+  // 點擊空白處自動收合展開的卡片
+  initOutsideClickCollapse({
+    container: mountEl,
+    cardSelector: '.puzzle-card',
+    openClass: 'is-open'
+  });
+
+  // 行程路線與地點地圖（IntersectionObserver 懶載入 Leaflet）
+  const routeMapEl = mountEl.querySelector('#tripRouteMap');
+  if (routeMapEl) {
+    const initRouteMap = () => {
+      ensureLeaflet().then((ok) => {
+        if (!ok || !window.L) {
+          routeMapEl.innerHTML = '<div style="padding:120px 14px;text-align:center;color:var(--muted);font-size:12.5px">離線模式：無法載入互動地圖磚圖，請使用卡片內 Google / Apple 地圖連結。</div>';
+          return;
+        }
+        const L = window.L;
+        routeMapEl.innerHTML = '';
+        const pts = [];
+        events.forEach((ev, idx) => {
+          const coords = resolveLocationCoords(ev.location || ev.title, ev);
+          if (coords) {
+            pts.push({ idx: idx + 1, title: ev.title, loc: ev.location || ev.title, date: ev.date || '', coords });
+          }
+        });
+        const map = L.map(routeMapEl, { scrollWheelZoom: false }).setView(pts[0]?.coords || [35.68, 139.76], pts.length ? 6 : 4);
+        addBaseTileLayer(L, map);
+        const markers = [];
+        pts.forEach((pt, i) => {
+          const icon = L.divIcon({
+            className: 'route-num-pin',
+            html: `<div style="width:24px;height:24px;border-radius:999px;background:#0284c7;color:#fff;font:800 11px/24px system-ui;text-align:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${i + 1}</div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          const m = L.marker(pt.coords, { icon }).addTo(map)
+            .bindPopup(`<b>${i + 1}. ${esc(pt.title)}</b><br><span style="font-size:11px;color:#475569">${esc(pt.loc)}${pt.date ? ' · ' + esc(pt.date) : ''}</span>`);
+          markers.push(m);
+        });
+        if (pts.length >= 2) {
+          L.polyline(pts.map((p) => p.coords), { color: '#0284c7', weight: 3, dashArray: '6 6', opacity: 0.85 }).addTo(map);
+        }
+        if (pts.length) {
+          const bounds = L.latLngBounds(pts.map((p) => p.coords));
+          map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
+        }
+        // 動態產生區域快速縮放按鈕
+        const zoomWrap = mountEl.querySelector('#tripRouteZoomBtns');
+        if (zoomWrap && pts.length) {
+          const regions = [];
+          const seen = new Set();
+          pts.forEach((p) => {
+            const label = p.loc.split(/[\s,]+/)[0].slice(0, 8);
+            if (label && !seen.has(label) && regions.length < 4) {
+              seen.add(label);
+              regions.push({ label, coords: p.coords });
+            }
+          });
+          zoomWrap.innerHTML = `<button type="button" class="sr-btn active" data-route-zoom="all">🌏 全部行程</button>` +
+            regions.map((r, ri) => `<button type="button" class="sr-btn" data-route-zoom="${ri}">📍 ${esc(r.label)}</button>`).join('');
+          zoomWrap.querySelectorAll('[data-route-zoom]').forEach((zb) => {
+            zb.addEventListener('click', () => {
+              zoomWrap.querySelectorAll('[data-route-zoom]').forEach((b) => b.classList.remove('active'));
+              zb.classList.add('active');
+              const val = zb.dataset.routeZoom;
+              if (val === 'all' && pts.length) {
+                map.fitBounds(L.latLngBounds(pts.map((p) => p.coords)), { padding: [28, 28], maxZoom: 13 });
+              } else {
+                const target = regions[Number(val)];
+                if (target) map.setView(target.coords, 12, { animate: true });
+              }
+            });
+          });
+        }
+      });
+    };
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((ents) => {
+        if (ents.some((e) => e.isIntersecting)) {
+          io.disconnect();
+          initRouteMap();
+        }
+      }, { rootMargin: '120px' });
+      io.observe(routeMapEl);
+    } else {
+      initRouteMap();
+    }
+  }
 }
 
 const BUILTIN_L3_FALLBACK = {
@@ -654,44 +815,184 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
 
   if (renderToken !== null && mountEl.dataset.renderToken !== String(renderToken)) return;
 
+  const folderMeta = [
+    { cat: 'transit', title: '🚆 交通樞紐', cls: 'ec-transit', color: '#0d9488' },
+    { cat: 'stay', title: '🏨 住宿飯店', cls: 'ec-stay', color: '#7c3aed' },
+    { cat: 'dining', title: '🍽️ 精選餐飲', cls: 'ec-dining', color: '#ea580c' },
+    { cat: 'spot', title: '🛍️ 購物與景點', cls: 'ec-spot', color: '#0284c7' }
+  ];
+
+  const groupedHtml = folderMeta.map((g) => {
+    const groupItems = items.filter((it) => it.cat === g.cat);
+    if (!groupItems.length) return '';
+    return `
+      <div class="exp-folder" data-fcat="${g.cat}">
+        <div class="exp-folder-hd ${g.cls}" role="button" tabindex="0" aria-expanded="true">
+          <span>${g.title} <span style="opacity:.82;font-size:12px">(${groupItems.length})</span></span>
+          <span class="exp-fchev">▾</span>
+        </div>
+        <div class="exp-folder-body">
+          ${groupItems.map((it) => {
+            const idx = items.indexOf(it);
+            const q = encodeURIComponent(it.name);
+            const gUrl = `https://www.google.com/maps/search/?api=1&query=${q}`;
+            const aUrl = `https://maps.apple.com/?q=${q}`;
+            const imgHtml = it.image
+              ? `<img src="${esc(it.image)}" alt="${esc(it.name)}" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex-shrink:0" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div style="display:none">${getCategoryVectorSvg(it.cat)}</div>`
+              : getCategoryVectorSvg(it.cat);
+            return `
+              <article class="exp-item" data-cat="${esc(it.cat)}" data-exp-idx="${idx}">
+                <div class="exp-row-top">
+                  <div style="display:flex;gap:0.65rem;align-items:center;min-width:0;flex:1">
+                    ${imgHtml}
+                    <div style="min-width:0;flex:1">
+                      <div class="exp-row-title">${esc(it.name)}</div>
+                      <div class="exp-row-sub">${esc(it.packTitle)}${it.date ? ` · ${esc(it.date)}` : ''}</div>
+                    </div>
+                  </div>
+                  <span class="tag tag-shared">主案</span>
+                </div>
+                <div class="exp-item-expand">
+                  <div class="exp-item-expand-inner">
+                    ${it.backupLocation ? `<div class="trip-note" style="margin:6px 0 4px">備案：${esc(it.backupLocation)}</div>` : ''}
+                    <div class="card-actions" style="margin-top:8px">
+                      <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google Maps</a>
+                      <a href="${aUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-snow">🗺️ Apple 地圖</a>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
   mountEl.innerHTML = `
     <input id="exploreSearchInput" class="search-bar" type="search" placeholder="搜尋地點名稱、旅程或備案..." value="${esc(keyword)}" />
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0.6rem 0">
       ${cats.map((c) => `<button type="button" class="sr-btn ${exploreCategory === c.id ? 'active' : ''}" data-exp-cat="${c.id}">${c.label}</button>`).join('')}
     </div>
-    ${items.length === 0 ? `<div class="card"><p class="muted">目前無符合條件的地點。</p></div>` : `
-      <div class="puzzle-stack">
-        ${items.map((it) => {
-          const q = encodeURIComponent(it.name);
-          const gUrl = `https://www.google.com/maps/search/?api=1&query=${q}`;
-          const aUrl = `https://maps.apple.com/?q=${q}`;
-          const imgHtml = it.image
-            ? `<img src="${esc(it.image)}" alt="${esc(it.name)}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex-shrink:0" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div style="display:none">${getCategoryVectorSvg(it.cat)}</div>`
-            : getCategoryVectorSvg(it.cat);
-          return `
-            <article class="puzzle-card">
-              <div style="display:flex;gap:0.75rem;align-items:flex-start">
-                ${imgHtml}
-                <div style="flex:1;min-width:0">
-                  <div class="trip-title">${esc(it.name)}</div>
-                  <div class="trip-meta" style="margin-top:0.25rem">
-                    <span class="tag">${esc(it.packTitle)}</span>
-                    ${it.date ? `<span class="tag mono">${esc(it.date)}</span>` : ''}
-                    <span class="tag tag-shared">主案</span>
-                  </div>
-                  ${it.backupLocation ? `<div class="trip-note" style="margin-bottom:0.35rem">備案：${esc(it.backupLocation)}</div>` : ''}
-                  <div class="card-actions">
-                    <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google Maps</a>
-                    <a href="${aUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-snow">🗺️ Apple 地圖</a>
-                  </div>
-                </div>
-              </div>
-            </article>
-          `;
-        }).join('')}
+    <div class="exp-layout">
+      <div class="exp-map-box" id="expMapBox">
+        <div class="exp-map-hd">
+          <div class="exp-legend">
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:99px;background:#0d9488"></i> 交通</span>
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:99px;background:#7c3aed"></i> 住宿</span>
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:99px;background:#ea580c"></i> 餐飲</span>
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:99px;background:#0284c7"></i> 景點</span>
+          </div>
+          <button type="button" id="btnMapCollapse" class="exp-map-toggle">收合地圖 ▴</button>
+        </div>
+        <div id="exploreMap"><div style="padding:75px 14px;text-align:center;color:var(--muted);font-size:12px">載入探索地圖中…</div></div>
       </div>
-    `}
+      <div class="exp-list">
+        ${items.length === 0 ? `<div class="card"><p class="muted">目前無符合條件的地點。</p></div>` : groupedHtml}
+      </div>
+    </div>
   `;
+
+  // ResizeObserver 動態寫入 --explore-map-offset
+  const mapBox = mountEl.querySelector('#expMapBox');
+  const updateExploreOffset = () => {
+    const root = document.documentElement;
+    if (!mapBox || root.getAttribute('data-tab') !== 'explore' || window.innerWidth >= 860) {
+      root.style.removeProperty('--explore-map-offset');
+      return;
+    }
+    const rect = mapBox.getBoundingClientRect();
+    root.style.setProperty('--explore-map-offset', `${Math.round(rect.top + rect.height + 8)}px`);
+  };
+  if (mapBox && 'ResizeObserver' in window) {
+    const ro = new ResizeObserver(updateExploreOffset);
+    ro.observe(mapBox);
+    updateExploreOffset();
+  }
+
+  // 手機版收合 / 展開地圖按鈕
+  const collapseBtn = mountEl.querySelector('#btnMapCollapse');
+  collapseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isMini = mapBox.classList.toggle('is-mini');
+    collapseBtn.textContent = isMini ? '展開地圖 ▾' : '收合地圖 ▴';
+    updateExploreOffset();
+  });
+
+  // 資料夾折疊
+  mountEl.querySelectorAll('.exp-folder-hd').forEach((hd) => {
+    hd.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const folder = hd.closest('.exp-folder');
+      const collapsed = folder?.classList.toggle('is-collapsed');
+      hd.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    });
+  });
+
+  // 初始化探索 Leaflet 地圖與標記
+  const expMarkers = new Map();
+  let expLeafletMap = null;
+  const exploreMapEl = mountEl.querySelector('#exploreMap');
+  if (exploreMapEl) {
+    ensureLeaflet().then((ok) => {
+      if (!ok || !window.L) {
+        exploreMapEl.innerHTML = '<div style="padding:75px 14px;text-align:center;color:var(--muted);font-size:12px">離線模式：無法載入地圖磚圖，請使用展開卡片內的地圖連結。</div>';
+        return;
+      }
+      const L = window.L;
+      exploreMapEl.innerHTML = '';
+      const catColor = { transit: '#0d9488', stay: '#7c3aed', dining: '#ea580c', spot: '#0284c7' };
+      const validPts = [];
+      items.forEach((it, idx) => {
+        const coords = resolveLocationCoords(it.name, it);
+        if (coords) validPts.push({ idx, it, coords });
+      });
+      expLeafletMap = L.map(exploreMapEl, { scrollWheelZoom: false }).setView(validPts[0]?.coords || [35.68, 139.76], validPts.length ? 6 : 4);
+      addBaseTileLayer(L, expLeafletMap);
+      validPts.forEach(({ idx, it, coords }) => {
+        const color = catColor[it.cat] || '#0284c7';
+        const icon = L.divIcon({
+          className: 'exp-dot-pin',
+          html: `<div style="width:14px;height:14px;border-radius:999px;background:${color};border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.38)"></div>`,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        });
+        const marker = L.marker(coords, { icon }).addTo(expLeafletMap)
+          .bindPopup(`<b>${esc(it.name)}</b><br><span style="font-size:11px;color:#475569">${esc(it.packTitle)}</span>`);
+        expMarkers.set(idx, { marker, coords });
+      });
+      if (validPts.length) {
+        expLeafletMap.fitBounds(L.latLngBounds(validPts.map((p) => p.coords)), { padding: [26, 26], maxZoom: 13 });
+      }
+    });
+  }
+
+  // 點擊探索卡片展開並同步地圖縮放 + 開啟 Popup
+  mountEl.querySelectorAll('.exp-item').forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('a, button, input, select, textarea, label')) return;
+      const wasOpen = card.classList.contains('is-open');
+      mountEl.querySelectorAll('.exp-item.is-open').forEach((el) => el.classList.remove('is-open'));
+      if (!wasOpen) {
+        card.classList.add('is-open');
+        const idx = Number(card.dataset.expIdx);
+        const entry = expMarkers.get(idx);
+        if (entry && expLeafletMap) {
+          expLeafletMap.setView(entry.coords, 14, { animate: true });
+          entry.marker.openPopup();
+        }
+        requestAnimationFrame(() => {
+          card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      }
+    });
+  });
+
+  initOutsideClickCollapse({
+    container: mountEl,
+    cardSelector: '.exp-item',
+    openClass: 'is-open'
+  });
 
   mountEl.querySelectorAll('[data-exp-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {
