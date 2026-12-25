@@ -1678,3 +1678,40 @@ html[data-sky="night"] .wheel-picker-wrap {
 html[data-sky="night"] .wheel-opt.is-active {
   color: #38bdf8;
 }
+
+/* ===== v28.9: 1:1 ny2027-c8k4m7 Visual & Contrast Override ===== */
+html {
+  scroll-behavior: auto !important;
+}
+
+/* Fix dark hero banner: remove double-darkening filter */
+html[data-sky="night"] .hero-bg {
+  filter: none !important;
+  opacity: 0.92 !important;
+}
+html[data-sky="night"] .hero::before {
+  background: linear-gradient(180deg, rgba(16, 26, 40, 0) 0%, rgba(16, 26, 40, 0.06) 60%, rgba(18, 22, 30, 0.42) 100%) !important;
+}
+
+/* 1:1 ny2027-c8k4m7 .puzzle-card & .p-bg-img */
+.puzzle-card {
+  position: relative;
+  border-radius: 22px;
+  padding: 16px 18px;
+  margin-top: -6px;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.puzzle-card:first-child {
+  margin-top: 0;
+}
+.puzzle-card.is-open {
+  z-index: 8;
+  box-shadow: var(--shadow-lg);
+}
+.p-bg-img {
+  opacity: 0.42;
+}
+html[data-sky="night"] .p-bg-img {
+  opacity: 0.34;
+}
