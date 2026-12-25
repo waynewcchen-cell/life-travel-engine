@@ -683,5 +683,197 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
         card.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     }
+    if (typeof window.__syncDeskInspector === 'function') {
+      window.__syncDeskInspector(card);
+    }
   });
+})();
+
+/* v25: Desktop Inspector, + Add Event Modal, Packing Gear, and Family Notes */
+(() => {
+  const NOTES_KEY = 'life_notes_v25';
+  const GEAR_KEY = 'life_gear_v25';
+  const CUSTOM_EV_KEY = 'life_custom_events_v25';
+
+  const loadJson = (k, fb = {}) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || fb; } catch (_) { return fb; } };
+  const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+
+  function ensureModal() {
+    if (document.getElementById('v25AddModalBackdrop')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'v25AddModalBackdrop';
+    wrap.className = 'v25-modal-backdrop hidden';
+    wrap.innerHTML = `
+      <div class="v25-modal" role="dialog" aria-label="新增行程事件">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:1rem">＋ 新增行程事件</strong>
+          <button type="button" id="v25CloseModal" class="icon-btn">✕</button>
+        </div>
+        <input id="v25EvTitle" type="text" placeholder="事件名稱（例：機場報到 / 晚餐）" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
+          <input id="v25EvDate" type="date" value="2026-12-25" />
+          <input id="v25EvTime" type="time" value="09:00" />
+        </div>
+        <select id="v25EvType">
+          <option value="flight">✈️ 航班 (flight)</option>
+          <option value="transport">🚆 交通 (transport)</option>
+          <option value="hotel">🏨 住宿 (hotel)</option>
+          <option value="food">🍜 餐飲 (food)</option>
+          <option value="ski">🎿 滑雪 (ski)</option>
+          <option value="family">💛 家庭 (family)</option>
+          <option value="medical">🏥 醫療 (medical)</option>
+        </select>
+        <input id="v25EvLoc" type="text" placeholder="地點（用於 Google / Apple 地圖）" />
+        <textarea id="v25EvNote" rows="2" placeholder="備註"></textarea>
+        <button type="button" id="v25SaveEvBtn" class="btn-add-event-pill" style="padding:0.6rem">💾 儲存至時間軸</button>
+      </div>`;
+    document.body.appendChild(wrap);
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.classList.add('hidden'); });
+    document.getElementById('v25CloseModal').addEventListener('click', () => wrap.classList.add('hidden'));
+    document.getElementById('v25SaveEvBtn').addEventListener('click', () => {
+      const title = document.getElementById('v25EvTitle').value.trim();
+      if (!title) return;
+      const list = loadJson(CUSTOM_EV_KEY, []);
+      list.unshift({
+        id: `custom-${Date.now()}`,
+        title,
+        date: document.getElementById('v25EvDate').value,
+        time: document.getElementById('v25EvTime').value,
+        type: document.getElementById('v25EvType').value,
+        location: document.getElementById('v25EvLoc').value.trim(),
+        note: document.getElementById('v25EvNote').value.trim()
+      });
+      saveJson(CUSTOM_EV_KEY, list);
+      wrap.classList.add('hidden');
+      renderCustomEvents();
+    });
+  }
+
+  function renderCustomEvents() {
+    const stack = document.querySelector('.puzzle-stack');
+    if (!stack) return;
+    stack.querySelectorAll('.v25-custom-card').forEach((n) => n.remove());
+    const list = loadJson(CUSTOM_EV_KEY, []);
+    list.forEach((ev) => {
+      const card = document.createElement('article');
+      card.className = `puzzle-card p-node v25-custom-card ev-${ev.type}`;
+      card.dataset.type = ev.type;
+      card.dataset.evId = ev.id;
+      card.dataset.loc = ev.location || ev.title;
+      card.innerHTML = `
+        <div class="trip-card-top">
+          <div class="trip-title">${ev.title}</div>
+          <div class="trip-time">${ev.date || ''} ${ev.time || ''}</div>
+        </div>
+        <div class="trip-meta"><span class="tag">${ev.type}</span>${ev.location ? `<span class="tag">📍 ${ev.location}</span>` : ''}</div>
+        ${ev.note ? `<div class="trip-note">${ev.note}</div>` : ''}`;
+      stack.prepend(card);
+    });
+  }
+
+  window.__syncDeskInspector = function syncDeskInspector(card) {
+    let insp = document.getElementById('v25DeskInspector');
+    const split = document.querySelector('.daily-split');
+    if (!insp && split) {
+      insp = document.createElement('aside');
+      insp.id = 'v25DeskInspector';
+      insp.className = 'desk-inspector';
+      split.appendChild(insp);
+    }
+    if (!insp || !card) return;
+    const evId = card.dataset.evId || card.querySelector('.trip-title')?.textContent?.trim() || 'event';
+    const title = card.querySelector('.trip-title')?.textContent?.trim() || '行程詳情';
+    const time = card.querySelector('.trip-time')?.textContent?.trim() || '';
+    const loc = card.dataset.loc || title;
+    const media = typeof window.selectEventMedia === 'function' ? window.selectEventMedia({ id: evId, title, type: card.dataset.type || '' }) : { mode: 'gradient' };
+    const heroImg = media.url || './img/default-family.jpg';
+    const notes = loadJson(NOTES_KEY, {});
+    const gears = loadJson(GEAR_KEY, {});
+    const gearList = Array.isArray(gears[evId]) ? gears[evId] : [];
+    const gMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`;
+    const aMap = `https://maps.apple.com/?q=${encodeURIComponent(loc)}`;
+
+    insp.innerHTML = `
+      <div class="inspector-hero">
+        <img src="${heroImg}" alt="${title}" onerror="this.src='./img/default-family.jpg'" />
+        <button type="button" class="inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
+      </div>
+      <div style="font-size:1.05rem;font-weight:700;margin-bottom:0.2rem">${title}</div>
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.65rem">${time} · 📍 ${loc}</div>
+      <div class="card-actions" style="margin-bottom:0.75rem">
+        <a class="btn-sem map-nav" href="${gMap}" target="_blank" rel="noopener">📍 Google 地圖</a>
+        <a class="btn-sem map-nav" href="${aMap}" target="_blank" rel="noopener">🗺️ Apple 地圖</a>
+        <button type="button" class="btn-sem v18-copy-code" data-copy-code="${loc}">📋 複製代碼</button>
+      </div>
+      <div style="margin-bottom:0.75rem">
+        <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.35rem">🎒 必帶物品</div>
+        <div style="display:flex;gap:0.35rem;margin-bottom:0.4rem">
+          <input id="v25GearInput" type="text" placeholder="新增必帶物品…" style="flex:1;padding:0.35rem 0.5rem;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)" />
+          <button type="button" id="v25AddGearBtn" class="btn-sem">＋</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
+          ${gearList.map((g, i) => `<span class="tag">${g} <button type="button" data-del-gear="${i}" style="border:none;background:none;cursor:pointer;color:var(--red)">✕</button></span>`).join('')}
+        </div>
+      </div>
+      <div>
+        <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.35rem">📝 家庭筆記</div>
+        <textarea id="v25NoteInput" rows="3" style="width:100%;padding:0.45rem;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);margin-bottom:0.4rem">${notes[evId] || ''}</textarea>
+        <button type="button" id="v25SaveNoteBtn" class="btn-sem booking">💾 儲存筆記</button>
+      </div>`;
+
+    insp.querySelector('[data-rotate-id]')?.addEventListener('click', () => {
+      if (typeof window.rotateEventMedia === 'function') window.rotateEventMedia(evId);
+      syncDeskInspector(card);
+    });
+    insp.querySelector('#v25AddGearBtn')?.addEventListener('click', () => {
+      const val = insp.querySelector('#v25GearInput').value.trim();
+      if (!val) return;
+      const all = loadJson(GEAR_KEY, {});
+      all[evId] = [...(all[evId] || []), val];
+      saveJson(GEAR_KEY, all);
+      syncDeskInspector(card);
+    });
+    insp.querySelectorAll('[data-del-gear]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const all = loadJson(GEAR_KEY, {});
+        all[evId] = (all[evId] || []).filter((_, idx) => idx !== Number(btn.dataset.delGear));
+        saveJson(GEAR_KEY, all);
+        syncDeskInspector(card);
+      });
+    });
+    insp.querySelector('#v25SaveNoteBtn')?.addEventListener('click', () => {
+      const all = loadJson(NOTES_KEY, {});
+      all[evId] = insp.querySelector('#v25NoteInput').value;
+      saveJson(NOTES_KEY, all);
+      const btn = insp.querySelector('#v25SaveNoteBtn');
+      btn.textContent = '✓ 已儲存';
+      setTimeout(() => { btn.textContent = '💾 儲存筆記'; }, 1200);
+    });
+  };
+
+  function injectAddBtn() {
+    ensureModal();
+    const bar = document.querySelector('.cal-range-bar');
+    if (bar && !document.getElementById('v25AddEventBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'v25AddEventBtn';
+      btn.type = 'button';
+      btn.className = 'btn-add-event-pill';
+      btn.textContent = '＋ 新增事件';
+      btn.addEventListener('click', () => document.getElementById('v25AddModalBackdrop').classList.remove('hidden'));
+      bar.prepend(btn);
+    }
+    const stack = document.querySelector('.puzzle-stack');
+    if (stack && !stack.closest('.daily-split')) {
+      const split = document.createElement('div');
+      split.className = 'daily-split';
+      stack.parentNode.insertBefore(split, stack);
+      split.appendChild(stack);
+      const first = stack.querySelector('.puzzle-card');
+      if (first) window.__syncDeskInspector(first);
+    }
+    renderCustomEvents();
+  }
+
+  setTimeout(injectAddBtn, 350);
 })();
