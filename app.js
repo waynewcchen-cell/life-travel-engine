@@ -953,3 +953,36 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     }
   } catch (_) {}
 })();
+
+/* v28.8: Shared 9-Category SVG Icons & Enhanced 3-Tier Banner Resolution */
+window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
+  const t = `${item.type || ''} ${item.category || ''} ${item.title || ''}`.toLowerCase();
+  let color = '#64748b';
+  let path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
+  if (/flight|eva|br\d+|航班|飛機|機票/.test(t)) {
+    color = '#026aa2';
+    path = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>';
+  } else if (/transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) {
+    color = '#0d9488';
+    path = '<rect x="4" y="5" width="16" height="11" rx="3"/><path d="M7 16v2M17 16v2M4 11h16M7.5 13.5h.01M16.5 13.5h.01"/>';
+  } else if (/stay|hotel|mimaru|住宿|飯店|民宿/.test(t)) {
+    color = '#15803d';
+    path = '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>';
+  } else if (/dining|food|ramen|sushi|餐|食|拉麵|燒肉|壽司/.test(t)) {
+    color = '#ea580c';
+    path = '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2 0 3 2 3 5s-1 5-3 5"/>';
+  } else if (/ski|madarao|滑雪|斑尾/.test(t)) {
+    color = '#4338ca';
+    path = '<path d="M3 19l6-10 4 6 3-4 5 8H3z"/>';
+  } else if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) {
+    color = '#e11d48';
+    path = '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8v8M8 12h8"/>';
+  } else if (/civic|戶政|公證|銀行|公務|證件/.test(t)) {
+    color = '#7c3aed';
+    path = '<path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>';
+  } else if (/family|visit|家庭|拜訪|聚會/.test(t)) {
+    color = '#ca8a04';
+    path = '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14.5c2.5.4 4.5 2.4 4.5 5.5"/>';
+  }
+  return `<svg class="ico-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+};

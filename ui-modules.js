@@ -164,7 +164,7 @@ function renderCard(item, showMap, showQr) {
     <article class="puzzle-card cal-type-${calType}" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
       <div class="p-bg-img" style="background-image:url('${esc(bgImg)}')"></div>
       <div class="trip-card-top">
-        <h3 class="trip-title">${esc(item.title)}</h3>
+        <h3 class="trip-title" style="display:flex;align-items:center;gap:6px">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}${esc(item.title)}</h3>
         ${item.date ? `<span class="trip-time">${esc(item.date)}${item.time ? ` · ${esc(item.time)}` : ''}</span>` : ''}
       </div>
       <div class="trip-meta">
