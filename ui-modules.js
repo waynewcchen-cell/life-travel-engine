@@ -306,18 +306,7 @@ function syncViewModeClasses(mountEl, viewMode) {
 }
 
 function renderWeatherWidget() {
-  return `
-    <div class="card weather-widget" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-      <div>
-        <div style="font-weight:800;font-size:14px">🌤️ 台北 / 斑尾高原 · 天氣預報</div>
-        <div class="muted" style="font-size:12px">台北 16–21°C 多雲 ｜ 斑尾 -4–1°C 降雪</div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <a class="btn-sem btn-snow" href="https://www.cwa.gov.tw/V8/C/W/County/County.html?CID=63" target="_blank" rel="noopener noreferrer">台北預報</a>
-        <a class="btn-sem btn-snow" href="https://tenki.jp/forecast/3/23/4810/20211/" target="_blank" rel="noopener noreferrer">斑尾雪況</a>
-      </div>
-    </div>
-  `;
+  return `<div id="wxInteractiveHost" class="card weather-widget" style="margin-bottom:10px;padding:10px 14px"></div>`;
 }
 
 function renderPinnedReminderBanner(events, reminders) {
@@ -452,16 +441,6 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       </div>
       <aside class="desk-inspector-col">
         <div id="v25DeskInspector" class="desk-inspector-card card"></div>
-        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
-          <div>
-            <strong style="font-size:13.5px">行程摘要分享</strong>
-            <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
-          </div>
-          <button id="inspectorShareBtn" type="button" class="btn-share-ceramic" style="display:inline-flex;align-items:center;gap:6px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l5 5-5 5"/><path d="M4 19v-2a7 7 0 0 1 7-7h9"/></svg>
-            <span>分享</span>
-          </button>
-        </div>
         <div class="card" style="padding:12px 14px">
           <h3 style="margin-bottom:8px">💱 多幣別即時速算</h3>
           <div id="fxMultiList" class="fx-multi-list"></div>
@@ -477,10 +456,20 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             <button id="fxAddCurrencyBtn" type="button" class="btn primary">＋ 新增</button>
           </div>
         </div>
-        <div class="card">
+        <div class="card" style="padding:12px 14px">
           <h3>🎒 必帶物品抓取</h3>
           <p class="muted" style="margin-top:0.35rem">${packing.length ? packing.map(esc).join('、') : '尚無必帶物品'}</p>
           ${trashCount ? `<button id="restore-trash-btn" class="btn-sem btn-ghost" type="button" style="margin-top:0.6rem">♻️ 回收桶復原 (${trashCount})</button>` : ''}
+        </div>
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
+          <div>
+            <strong style="font-size:13.5px">行程摘要分享</strong>
+            <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
+          </div>
+          <button id="inspectorShareBtn" type="button" class="btn-share-ceramic" style="display:inline-flex;align-items:center;gap:6px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l5 5-5 5"/><path d="M4 19v-2a7 7 0 0 1 7-7h9"/></svg>
+            <span>分享</span>
+          </button>
         </div>
       </aside>
     </div>

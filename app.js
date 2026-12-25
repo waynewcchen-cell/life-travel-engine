@@ -204,10 +204,23 @@ function renderActiveTab() {
   }
 
   const searchInput = document.getElementById('tab-search-input');
-  if (searchInput) {
+  if (searchInput && searchInput.dataset.liveBound !== '1') {
+    searchInput.dataset.liveBound = '1';
     searchInput.addEventListener('input', (e) => {
       searchKeyword = e.target.value;
-      renderActiveTab();
+      const kw = searchKeyword.trim().toLowerCase();
+      if (activeTab === 'daily') {
+        document.querySelectorAll('.day-block').forEach((block) => {
+          let visibleCount = 0;
+          block.querySelectorAll('.puzzle-card').forEach((card) => {
+            const hay = `${card.textContent || ''} ${card.dataset.loc || ''} ${card.dataset.note || ''}`.toLowerCase();
+            const match = !kw || hay.includes(kw);
+            card.style.display = match ? '' : 'none';
+            if (match) visibleCount++;
+          });
+          block.style.display = visibleCount > 0 ? '' : 'none';
+        });
+      }
     });
   }
   setupMediaMemoryManager(el.tabMountPoint);
@@ -1071,18 +1084,23 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     GBP: { flag: '🇬🇧', rate: 41.2 }
   };
   const FX_STORE_KEY = 'life_fx_currencies_v1';
+  const FX_BASE_KEY = 'life_fx_base_twd_v1';
   let fxList = ['TWD', 'JPY', 'USD', 'SGD'];
   try {
     const saved = JSON.parse(localStorage.getItem(FX_STORE_KEY) || 'null');
     if (Array.isArray(saved) && saved.length) fxList = saved;
   } catch (_) {}
+  function getSavedBaseTwd() {
+    const n = parseFloat(localStorage.getItem(FX_BASE_KEY) || '1000');
+    return Number.isFinite(n) && n >= 0 ? n : 1000;
+  }
 
   function initMultiFx() {
     const host = document.getElementById('fxMultiList');
     if (!host || host.dataset.bound === '1') return;
     host.dataset.bound = '1';
 
-    function renderRows(baseTwd = 1000) {
+    function renderRows(baseTwd = getSavedBaseTwd()) {
       host.innerHTML = fxList.map((code) => {
         const info = FX_RATES_TO_TWD[code] || { flag: '💱', rate: 1 };
         const val = baseTwd / info.rate;
@@ -1112,6 +1130,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       if (!Number.isFinite(raw)) return;
       const info = FX_RATES_TO_TWD[code] || { rate: 1 };
       const twd = raw * info.rate;
+      try { localStorage.setItem(FX_BASE_KEY, String(twd)); } catch (_) {}
       host.querySelectorAll('[data-fx-input]').forEach((other) => {
         if (other === inp) return;
         const oCode = other.dataset.fxInput;
@@ -1126,7 +1145,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       if (!del) return;
       fxList = fxList.filter((c) => c !== del.dataset.fxDel);
       localStorage.setItem(FX_STORE_KEY, JSON.stringify(fxList));
-      renderRows(1000);
+      renderRows(getSavedBaseTwd());
     });
 
     const addBtn = document.getElementById('fxAddCurrencyBtn');
@@ -1138,11 +1157,11 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
         if (code && !fxList.includes(code)) {
           fxList.push(code);
           localStorage.setItem(FX_STORE_KEY, JSON.stringify(fxList));
-          renderRows(1000);
+          renderRows(getSavedBaseTwd());
         }
       });
     }
-    renderRows(1000);
+    renderRows(getSavedBaseTwd());
   }
 
   // 4. Online Wikimedia Commons Auto-Media for Generic-Fallback Cards (e.g. 週末山林露營)
@@ -1339,4 +1358,106 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   });
 
   // FX inputs are already rendered as type="text" inputmode="decimal" directly in renderRows
+})();
+
+/* ===== v29.6: Interactive Weather Table (Add / Reorder / 3-Day Table / Click-Through to Official Site) ===== */
+(() => {
+  const WX_KEY = 'life_wx_places_v1';
+  const WX_PRESETS = {
+    taipei: { id: 'taipei', name: '台北', summary: '16–21°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/County/County.html?CID=63', days: [['今日', '16–21°C', '多雲'], ['明日', '17–22°C', '晴時多雲'], ['後日', '15–20°C', '短暫雨']] },
+    madarao: { id: 'madarao', name: '斑尾高原', summary: '-4–1°C 降雪', url: 'https://www.snow-forecast.com/resorts/Madarao/6day/mid', days: [['今日', '-4–1°C', '降雪'], ['明日', '-6–-1°C', '大雪'], ['後日', '-5–0°C', '多雲時雪']] },
+    zhubei: { id: 'zhubei', name: '新竹竹北', summary: '14–19°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/Town/Town.html?TID=1000401', days: [['今日', '14–19°C', '多雲'], ['明日', '15–20°C', '晴'], ['後日', '14–18°C', '有雨']] },
+    tokyo: { id: 'tokyo', name: '東京', summary: '3–11°C 晴', url: 'https://tenki.jp/forecast/3/16/4410/13101/', days: [['今日', '3–11°C', '晴'], ['明日', '4–12°C', '晴時多雲'], ['後日', '2–10°C', '多雲']] },
+    singapore: { id: 'singapore', name: '新加坡', summary: '26–32°C 雷陣雨', url: 'https://www.weather.gov.sg/weather-forecast-4dayoutlook/', days: [['今日', '26–32°C', '午後雨'], ['明日', '26–31°C', '多雲'], ['後日', '25–32°C', '晴']] },
+    kl: { id: 'kl', name: '吉隆坡', summary: '25–33°C 午後雷雨', url: 'https://www.met.gov.my/', days: [['今日', '25–33°C', '雷陣雨'], ['明日', '24–32°C', '多雲'], ['後日', '25–33°C', '晴']] },
+    osaka: { id: 'osaka', name: '大阪', summary: '4–11°C 多雲', url: 'https://tenki.jp/forecast/6/30/6200/27100/', days: [['今日', '4–11°C', '多雲'], ['明日', '5–12°C', '晴'], ['後日', '4–10°C', '小雨']] }
+  };
+
+  let wxIds = ['taipei', 'madarao'];
+  let wxOpen = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(WX_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length) wxIds = saved;
+  } catch (_) {}
+
+  function saveWx() {
+    try { localStorage.setItem(WX_KEY, JSON.stringify(wxIds)); } catch (_) {}
+  }
+
+  function renderWxHost() {
+    const host = document.getElementById('wxInteractiveHost');
+    if (!host) return;
+    const places = wxIds.map((id) => WX_PRESETS[id]).filter(Boolean);
+    const titleStr = places.map((p) => p.name).join(' / ') || '天氣預報';
+    const subStr = places.map((p) => `${p.name} ${p.summary}`).join(' ｜ ');
+
+    host.innerHTML = `
+      <div class="wx-hd-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer" data-wx-toggle="1">
+        <div>
+          <div style="font-weight:800;font-size:14px">🌤️ ${titleStr} · 天氣預報 <span style="font-size:11.5px;opacity:.75">${wxOpen ? '▲ 收合表格' : '▼ 展開 3 日預報表'}</span></div>
+          <div class="muted" style="font-size:12px;margin-top:2px">${subStr}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap" onclick="event.stopPropagation()">
+          ${places.map((p) => `<a class="btn snow" href="${p.url}" target="_blank" rel="noopener noreferrer">${p.name} ↗</a>`).join('')}
+        </div>
+      </div>
+      ${wxOpen ? `
+        <div class="wx-drawer-body" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)" onclick="event.stopPropagation()">
+          <table class="wx-table">
+            <thead><tr><th>地點</th><th>今日</th><th>明日</th><th>後日</th><th>排序</th></tr></thead>
+            <tbody>
+              ${places.map((p, idx) => `
+                <tr>
+                  <td><a class="wx-cell-link" href="${p.url}" target="_blank" rel="noopener noreferrer"><strong>${p.name} ↗</strong></a></td>
+                  ${p.days.map((d) => `<td><a class="wx-cell-link" href="${p.url}" target="_blank" rel="noopener noreferrer">${d[1]}<br><small>${d[2]}</small></a></td>`).join('')}
+                  <td style="white-space:nowrap">
+                    <button type="button" class="wx-ord-btn" data-wx-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                    <button type="button" class="wx-ord-btn" data-wx-dn="${idx}" ${idx === places.length - 1 ? 'disabled' : ''}>↓</button>
+                    ${places.length > 1 ? `<button type="button" class="wx-ord-btn" data-wx-del="${p.id}">✕</button>` : ''}
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+          <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
+            <select id="wxAddSel" class="fx-val-input" style="text-align:left;max-width:180px">
+              ${Object.values(WX_PRESETS).map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}
+            </select>
+            <button type="button" id="wxAddBtn" class="btn primary">＋ 新增地點</button>
+          </div>
+        </div>` : ''}
+    `;
+
+    host.querySelector('[data-wx-toggle]')?.addEventListener('click', () => {
+      wxOpen = !wxOpen;
+      renderWxHost();
+    });
+    host.querySelectorAll('[data-wx-up]').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.dataset.wxUp);
+      if (i > 0) { [wxIds[i - 1], wxIds[i]] = [wxIds[i], wxIds[i - 1]]; saveWx(); renderWxHost(); }
+    }));
+    host.querySelectorAll('[data-wx-dn]').forEach((b) => b.addEventListener('click', () => {
+      const i = Number(b.dataset.wxDn);
+      if (i < wxIds.length - 1) { [wxIds[i + 1], wxIds[i]] = [wxIds[i], wxIds[i + 1]]; saveWx(); renderWxHost(); }
+    }));
+    host.querySelectorAll('[data-wx-del]').forEach((b) => b.addEventListener('click', () => {
+      wxIds = wxIds.filter((x) => x !== b.dataset.wxDel);
+      saveWx();
+      renderWxHost();
+    }));
+    host.querySelector('#wxAddBtn')?.addEventListener('click', () => {
+      const id = host.querySelector('#wxAddSel')?.value;
+      if (id && !wxIds.includes(id)) {
+        wxIds.push(id);
+        saveWx();
+        renderWxHost();
+      }
+    });
+  }
+
+  const wxObs = new MutationObserver(() => {
+    const h = document.getElementById('wxInteractiveHost');
+    if (h && !h.innerHTML.trim()) renderWxHost();
+  });
+  wxObs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(renderWxHost, 300);
 })();
