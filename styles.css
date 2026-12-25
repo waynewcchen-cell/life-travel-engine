@@ -528,36 +528,56 @@ html[data-sky="night"] .tag-cal-personal { background: rgba(192, 132, 252, 0.18)
 
 .btn-sem:hover { filter: brightness(1.06); }
 
-.btn-map-nav, .btn-sem.map-nav {
-  background: linear-gradient(135deg, #d1fae5, #a7f3d0);
-  color: #065f46;
-  border-color: rgba(16, 185, 129, 0.35);
+.btn-map-nav, .btn-sem.map-nav, .map-nav {
+  background: linear-gradient(135deg, #15803d, #0f766e);
+  color: #ffffff;
+  border-color: rgba(15, 118, 110, 0.45);
 }
-.btn-booking, .btn-sem.booking {
-  background: linear-gradient(135deg, #fef3c7, #fde68a);
-  color: #92400e;
-  border-color: rgba(245, 158, 11, 0.38);
+.btn-booking, .btn-sem.booking, .booking {
+  background: linear-gradient(135deg, #b45309, #d97706);
+  color: #ffffff;
+  border-color: rgba(180, 83, 9, 0.45);
 }
-.btn-snow, .btn-sem.snow {
-  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
-  color: #1e40af;
-  border-color: rgba(59, 130, 246, 0.35);
-}
-.btn-ice, .btn-sem.ice {
-  background: linear-gradient(135deg, #cffafe, #a5f3fc);
-  color: #155e75;
-  border-color: rgba(6, 182, 212, 0.35);
+.btn-snow, .btn-sem.snow, .snow,
+.btn-ice, .btn-sem.ice, .ice {
+  background: linear-gradient(135deg, #0284c7, #1d4ed8);
+  color: #ffffff;
+  border-color: rgba(2, 132, 199, 0.45);
 }
 .btn-ghost { background: var(--grey-soft); color: var(--ink-2); border-color: var(--line); }
 
 html[data-sky="night"] .btn-sem,
 html[data-sky="night"] .btn-ghost,
+html[data-sky="night"] .inspector-rotate-btn,
+html[data-sky="night"] .pill,
+html[data-sky="night"] .chip {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
 html[data-sky="night"] .btn-map-nav,
 html[data-sky="night"] .btn-sem.map-nav,
-html[data-sky="night"] .inspector-rotate-btn {
-  background: #334155;
-  color: #F8FAFC;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+html[data-sky="night"] .map-nav {
+  background: #0f766e;
+  color: #ecfdf5;
+  border-color: rgba(16, 185, 129, 0.4);
+}
+html[data-sky="night"] .btn-booking,
+html[data-sky="night"] .btn-sem.booking,
+html[data-sky="night"] .booking {
+  background: #78350f;
+  color: #fef3c7;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+html[data-sky="night"] .btn-snow,
+html[data-sky="night"] .btn-sem.snow,
+html[data-sky="night"] .snow,
+html[data-sky="night"] .btn-ice,
+html[data-sky="night"] .btn-sem.ice,
+html[data-sky="night"] .ice {
+  background: #0369a1;
+  color: #e0f2fe;
+  border-color: rgba(56, 189, 248, 0.4);
 }
 html[data-sky="night"] .btn-primary {
   background: #38BDF8;
@@ -868,47 +888,76 @@ html[data-sky="night"] .settings-head {
   cursor: pointer;
 }
 
-/* v25: Bright Pastel Category Cards (Preserved in Night Mode with Dark High-Contrast Text) */
-.p-node[data-type="flight"], .puzzle-card.ev-flight,
-html[data-sky="night"] .p-node[data-type="flight"], html[data-sky="night"] .puzzle-card.ev-flight {
-  background: linear-gradient(135deg, #e0f2fe, #bae6fd) !important;
-  color: #0f172a !important;
+/* Light Mode Pastel Category Cards */
+.p-node[data-type="flight"], .puzzle-card.ev-flight {
+  background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+  color: #0f172a;
 }
-.p-node[data-type="transport"], .puzzle-card.ev-transport,
-html[data-sky="night"] .p-node[data-type="transport"], html[data-sky="night"] .puzzle-card.ev-transport {
-  background: linear-gradient(135deg, #ccfbf1, #99f6e4) !important;
-  color: #0f172a !important;
+.p-node[data-type="transport"], .puzzle-card.ev-transport {
+  background: linear-gradient(135deg, #ccfbf1, #99f6e4);
+  color: #0f172a;
 }
-.p-node[data-type="hotel"], .puzzle-card.ev-hotel,
-html[data-sky="night"] .p-node[data-type="hotel"], html[data-sky="night"] .puzzle-card.ev-hotel {
-  background: linear-gradient(135deg, #dcfce7, #bbf7d0) !important;
-  color: #0f172a !important;
+.p-node[data-type="hotel"], .puzzle-card.ev-hotel {
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  color: #0f172a;
 }
-.p-node[data-type="food"], .puzzle-card.ev-food,
-html[data-sky="night"] .p-node[data-type="food"], html[data-sky="night"] .puzzle-card.ev-food {
-  background: linear-gradient(135deg, #ffedd5, #fed7aa) !important;
-  color: #0f172a !important;
+.p-node[data-type="food"], .puzzle-card.ev-food {
+  background: linear-gradient(135deg, #ffedd5, #fed7aa);
+  color: #0f172a;
 }
-.p-node[data-type="ski"], .puzzle-card.ev-ski,
-html[data-sky="night"] .p-node[data-type="ski"], html[data-sky="night"] .puzzle-card.ev-ski {
-  background: linear-gradient(135deg, #e0e7ff, #c7d2fe) !important;
-  color: #0f172a !important;
+.p-node[data-type="ski"], .puzzle-card.ev-ski {
+  background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
+  color: #0f172a;
 }
-.p-node[data-type="family"], .puzzle-card.cal-type-family,
-html[data-sky="night"] .p-node[data-type="family"], html[data-sky="night"] .puzzle-card.cal-type-family {
-  background: linear-gradient(135deg, #fef9c3, #fde68a) !important;
-  color: #0f172a !important;
+.p-node[data-type="family"], .puzzle-card.cal-type-family {
+  background: linear-gradient(135deg, #fef9c3, #fde68a);
+  color: #0f172a;
 }
-.p-node[data-type="medical"], .puzzle-card.ev-medical,
-html[data-sky="night"] .p-node[data-type="medical"], html[data-sky="night"] .puzzle-card.ev-medical {
-  background: linear-gradient(135deg, #fee2e2, #fecaca) !important;
-  color: #0f172a !important;
+.p-node[data-type="medical"], .puzzle-card.ev-medical {
+  background: linear-gradient(135deg, #fee2e2, #fecaca);
+  color: #0f172a;
 }
 
+/* Night Mode Unified Dark Cards (No Bright Pastel / No White-Mist Washout) */
+html[data-sky="night"] .puzzle-card,
+html[data-sky="night"] .p-node,
+html[data-sky="night"] .trip-card {
+  background: #121E36;
+  color: #F8FAFC;
+  border-color: rgba(148, 163, 184, 0.24);
+}
 html[data-sky="night"] .puzzle-card .trip-title,
+html[data-sky="night"] .p-node .trip-title {
+  color: #F8FAFC;
+}
 html[data-sky="night"] .puzzle-card .trip-note,
-html[data-sky="night"] .puzzle-card .trip-time {
-  color: #0f172a !important;
+html[data-sky="night"] .puzzle-card .trip-time,
+html[data-sky="night"] .p-node .trip-note,
+html[data-sky="night"] .p-node .trip-time {
+  color: #CBD5E1;
+}
+html[data-sky="night"] .puzzle-card.cal-type-personal,
+html[data-sky="night"] .puzzle-card.card-private,
+html[data-sky="night"] .p-node[data-visibility="private"] {
+  background: #161D36;
+  border-color: rgba(129, 140, 248, 0.28);
+}
+html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title,
+html[data-sky="night"] .puzzle-card.card-private .trip-title {
+  color: #E0E7FF;
+}
+html[data-sky="night"] .puzzle-card.cal-type-family,
+html[data-sky="night"] .puzzle-card.card-family,
+html[data-sky="night"] .p-node[data-type="family"] {
+  background: #241D15;
+  border-color: rgba(251, 191, 36, 0.28);
+}
+html[data-sky="night"] .puzzle-card.cal-type-family .trip-title,
+html[data-sky="night"] .puzzle-card.card-family .trip-title {
+  color: #FEF3C7;
+}
+html[data-sky="night"] .puzzle-card.is-open::after {
+  opacity: 0.12;
 }
 
 /* Right-side Feathered Banner (.p-bg-img) */
@@ -1337,4 +1386,18 @@ textarea {
 .cards-grid,
 .puzzle-grid {
   align-items: start;
+}
+
+/* ===== ny2027-c8k4m7 Parity: cardDraw & Explore Stacking ===== */
+@keyframes cardDraw {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.exp-item {
+  border-radius: 22px !important;
+}
+
+.exp-item.is-open {
+  z-index: 8;
 }
