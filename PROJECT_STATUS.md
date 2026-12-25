@@ -19,3 +19,9 @@
 ## life-travel-engine 未來修訂事項（2027/01/09 後）
 1. 區間設定改名為「行事曆」，支援固定週數選擇（如 1 週 / 2 週 / 4 週）及自訂起始與到期日。
 2. 將設定與分頁中的「假期卡包（掛載）」統一更名為「旅遊行程」。
+
+## v18.5 實機驗收與 GitHub 備份紀錄（2026/12/25）
+- `life-travel-engine` v18.5 實機驗收通過，已建立 GitHub 倉庫 `https://github.com/waynewcchen-cell/life-travel-engine` 並推送至 `main` 分支（基準 commit `c007958c05f897b6a57572a481b7230279128ffd`，含 `ui-modules.js` 的 `enabledIds` `Set` 防呆修復）。
+
+## 2027/01/09 回國後啟動待辦清單
+- 微調「探索與地圖」分頁深色模式下 Google Maps 連結文字對比度。
