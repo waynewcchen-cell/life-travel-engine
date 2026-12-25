@@ -156,19 +156,10 @@ function renderCard(item, showMap, showQr) {
   const scopeTag = item.scope === 'private' ? '<span class="tag tag-private">私人</span>' : '<span class="tag tag-shared">共用</span>';
 
   const visualLabel = pickCardVisual(item);
-  const hasPass = Boolean(item.qrUrl || (item.note && /代碼|BR\d+|確認|[A-Z0-9]{5,}/.test(item.note)));
-  const bgImg = (() => {
-    if (item.imageUrl || item.bannerUrl) return item.imageUrl || item.bannerUrl;
-    const text = `${item.title || ''} ${item.category || ''} ${item.location || ''} ${item.type || ''}`.toLowerCase();
-    if (/flight|eva|長榮|航班|機票/.test(text)) return './img/banner-eva.jpg';
-    if (/shinkansen|新幹線/.test(text)) return './img/banner-shinkansen.jpg';
-    if (/willer|bus|巴士|客運/.test(text)) return './img/pass-willer.jpg';
-    if (/van|接送|包車|機場接送/.test(text)) return './img/banner-van.jpg';
-    if (/ski|madarao|滑雪|斑尾|雪具/.test(text)) return './img/pass-madarao.jpg';
-    if (/hotel|mimaru|stay|住宿|飯店|民宿/.test(text)) return './img/pass-mimaru.jpg';
-    if (/food|dining|ramen|sushi|餐|食|拉麵|燒肉|壽司/.test(text)) return /台灣|新竹|台北|竹北/.test(text) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
-    return calType === 'personal' ? './img/default-visit.jpg' : './img/default-family.jpg';
-  })();
+  const hasPass = Boolean(item.qrUrl || item.bookingRef || item.code || (item.note && /代碼|BR\d+|確認|[A-Z0-9]{5,}/.test(item.note)));
+  const bgImg = (typeof window.resolveEventBanner === 'function')
+    ? window.resolveEventBanner(item, calType)
+    : './img/default-family.jpg';
 
   return `
     <article class="puzzle-card cal-type-${calType}" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">

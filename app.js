@@ -844,23 +844,26 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     const time = card.querySelector('.trip-time')?.textContent?.trim() || '';
     const loc = card.dataset.loc || title;
     const media = typeof window.selectEventMedia === 'function' ? window.selectEventMedia({ id: evId, title, type: card.dataset.type || '' }) : { mode: 'gradient' };
-    const heroImg = media.url || './img/default-family.jpg';
+    const heroImg = (typeof window.resolveEventBanner === 'function')
+      ? window.resolveEventBanner({ title, location: loc, type: card.dataset.type || '' }, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
+      : (media.url || './img/default-family.jpg');
     const notes = loadJson(NOTES_KEY, {});
     const gears = loadJson(GEAR_KEY, {});
     const gearList = Array.isArray(gears[evId]) ? gears[evId] : [];
+    const hasLoc = Boolean(card.dataset.loc && card.dataset.loc.trim());
+    const isSki = /ski|madarao|滑雪|斑尾/i.test(`${title} ${loc} ${card.dataset.type || ''}`);
     const gMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`;
-    const aMap = `https://maps.apple.com/?q=${encodeURIComponent(loc)}`;
 
     insp.innerHTML = `
       <div class="inspector-hero">
-        <img src="${heroImg}" alt="${title}" onerror="this.src='./img/default-family.jpg'" />
+        <img src="${heroImg}" alt="${title}" loading="lazy" decoding="async" onerror="this.src='./img/default-family.jpg'" />
         <button type="button" class="inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
       </div>
       <div style="font-size:1.05rem;font-weight:700;margin-bottom:0.2rem">${title}</div>
-      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.65rem">${time} · 📍 ${loc}</div>
+      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.65rem">${time}${hasLoc ? ` · 📍 ${loc}` : ''}</div>
       <div class="card-actions" style="margin-bottom:0.75rem">
-        <a class="btn-sem map-nav" href="${gMap}" target="_blank" rel="noopener">📍 Google 地圖</a>
-        <a class="btn-sem map-nav" href="${aMap}" target="_blank" rel="noopener">🗺️ Apple 地圖</a>
+        ${hasLoc ? `<a class="btn-sem map-nav" href="${gMap}" target="_blank" rel="noopener">📍 Google 地圖</a>` : ''}
+        ${isSki ? `<a class="btn-sem snow" href="https://www.snow-forecast.com/resorts/Madarao/6day/mid" target="_blank" rel="noopener">❄️ 雪況</a>` : ''}
         <button type="button" class="btn-sem v18-copy-code" data-copy-code="${loc}">📋 複製代碼</button>
       </div>
       <div style="margin-bottom:0.75rem">
