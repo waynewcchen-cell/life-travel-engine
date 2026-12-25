@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant" data-sky="day" data-tab="daily">
 <head>
-  <style>html,body{background:#071022;color:#e6eef8;margin:0;}</style>
+  <style>html,body{background:#d8e8f6;color:#1f1b18;margin:0;}</style>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" id="themeColorMeta" content="#d8e8f6" />
@@ -13,22 +13,30 @@
   <link rel="manifest" href="./manifest.json" />
   <script>
     (function () {
+      var SKY_BG = { dawn: '#f5e4e1', day: '#d8e8f6', dusk: '#e8cfc0', night: '#071022' };
+      var SKY_INK = { dawn: '#1f1b18', day: '#1f1b18', dusk: '#1f1b18', night: '#f8fafc' };
       try {
-        var sky = localStorage.getItem('life_sky_mode');
-        if (!sky) {
+        var mode = localStorage.getItem('life_sky_mode') || 'auto';
+        var sky = mode;
+        if (mode === 'auto' || !SKY_BG[mode]) {
           var h = new Date().getHours();
-          if (h >= 19 || h < 5 || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            sky = 'night';
-          }
+          if (h >= 5 && h < 7) sky = 'dawn';
+          else if (h >= 7 && h < 16) sky = 'day';
+          else if (h >= 16 && h < 19) sky = 'dusk';
+          else sky = 'night';
         }
-        if (sky === 'night') {
-          document.documentElement.setAttribute('data-sky', 'night');
-          document.documentElement.style.backgroundColor = '#071022';
-          var m = document.getElementById('themeColorMeta');
-          if (m) m.setAttribute('content', '#071022');
-        } else {
-          document.documentElement.style.backgroundColor = '#d8e8f6';
-        }
+        var root = document.documentElement;
+        root.setAttribute('data-sky', sky);
+        root.setAttribute('data-sky-mode', mode);
+        root.style.backgroundColor = SKY_BG[sky];
+        root.style.color = SKY_INK[sky];
+        var m = document.getElementById('themeColorMeta');
+        if (m) m.setAttribute('content', SKY_BG[sky]);
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            root.classList.add('sky-ready');
+          });
+        });
       } catch (e) {}
     })();
   </script>
@@ -42,10 +50,11 @@
     <div class="header-left">
       <span id="brandLogo" class="brand-logo" aria-hidden="true"></span>
       <h1 class="app-title">Life Travel Engine</h1>
-      <span id="appVerBadge" class="mono" style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--grey-soft);color:var(--muted)">v23.1 · 12/25</span>
+      <span id="appVerBadge" class="mono" style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--grey-soft);color:var(--muted)">v24 · 12/25</span>
       <span id="user-pill" class="user-pill">wayne</span>
     </div>
     <div class="header-right">
+      <button id="skyToggleBtn" class="icon-btn" type="button" aria-label="切換光線模式" title="光線：自動 (auto / dawn / day / dusk / night)">🌗</button>
       <button id="roleToggleBtn" class="icon-btn" type="button" aria-label="切換視角" title="決策者 / 同行者">👤</button>
       <span id="status-badge" class="status-badge status-offline decider-only">Offline · Cached</span>
       <button id="manual-sync-btn" class="icon-btn decider-only" type="button" aria-label="立即探測 NAS" title="立即探測 NAS">↻</button>
@@ -54,7 +63,7 @@
   </header>
 
   <main id="tabMountPoint" class="wrap main-stage" aria-live="polite"></main>
-  <footer class="app-ver" style="text-align:center;padding:8px 0 84px;font-size:11px;color:var(--muted)"><span id="appVerText" class="mono">v23.1 · 12/25</span> · <span id="syncPill" class="sync-pill offline">離線快取</span></footer>
+  <footer class="app-ver" style="text-align:center;padding:8px 0 84px;font-size:11px;color:var(--muted)"><span id="appVerText" class="mono">v24 · 12/25</span> · <span id="syncPill" class="sync-pill offline">離線快取</span></footer>
 
   <button id="shareFab" class="share-fab" type="button" aria-label="分享行程摘要" title="分享行程摘要">↗</button>
 
@@ -64,10 +73,10 @@
   <aside id="settingsDrawer" class="settings-drawer hidden" aria-label="階層式設定抽屜"></aside>
 
   <script>
-    if (!localStorage.getItem('life_sw_purged_v20')) {
-      localStorage.setItem('life_sw_purged_v20', '1');
+    if (!localStorage.getItem('life_sw_purged_v24')) {
+      localStorage.setItem('life_sw_purged_v24', '1');
       if ('caches' in window) {
-        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'life-engine-v23.1-static' && k !== 'dynamic-media-cache-v23.1').map((k) => caches.delete(k)))).catch(() => {});
+        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'life-engine-v24-static' && k !== 'dynamic-media-cache-v24').map((k) => caches.delete(k)))).catch(() => {});
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.update()))).catch(() => {});

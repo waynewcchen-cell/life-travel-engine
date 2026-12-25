@@ -1,0 +1,7 @@
+Life Travel Engine — Project Status
+Current Version: v24 (2026-12-25)
+- 4-mode sky (dawn/day/dusk/night + auto) with zero-flash preload & skyToggleBtn
+- puzzle-stack, walletSheen, grid-template-rows 0fr->1fr, click-outside-to-collapse
+- 9 event-type left borders, semantic button gradients, 3D ceramic share-fab, liquid glass bnav
+- Hexagonal snow + night stars canvas with visibilitychange & saveData pause
+- Strict 3-tier image selection, rotateEventMedia, life-engine-v24-static & dynamic-media-cache-v24 (limit 25)

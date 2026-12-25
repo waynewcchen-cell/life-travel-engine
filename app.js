@@ -38,45 +38,115 @@ const tabScrollMap = {};
 let searchKeyword = '';
 
 function applySkyMode() {
-  const mode = currentSettings?.skyMode || 'auto';
+  const mode = localStorage.getItem('life_sky_mode') || currentSettings?.skyMode || 'auto';
   const h = new Date().getHours();
   const sky = mode !== 'auto' ? mode : h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'dusk' : 'night';
   document.documentElement.setAttribute('data-sky', sky);
+  document.documentElement.setAttribute('data-sky-mode', mode);
   const bgMap = { dawn: '#f5e4e1', day: '#d8e8f6', dusk: '#e8cfc0', night: '#071022' };
   const meta = document.getElementById('themeColorMeta');
   if (meta) meta.content = bgMap[sky] || '#d8e8f6';
+  const btn = document.getElementById('skyToggleBtn');
+  if (btn) {
+    const iconMap = { auto: '🌗', dawn: '🌅', day: '☀️', dusk: '🌇', night: '🌙' };
+    btn.textContent = iconMap[mode] || '🌗';
+    btn.title = `光線模式：${mode}（點擊切換）`;
+  }
 }
+
+(() => {
+  const skyBtn = document.getElementById('skyToggleBtn');
+  if (!skyBtn) return;
+  const order = ['auto', 'dawn', 'day', 'dusk', 'night'];
+  skyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cur = localStorage.getItem('life_sky_mode') || 'auto';
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    localStorage.setItem('life_sky_mode', next);
+    applySkyMode();
+  });
+})();
 
 function startAmbientSnow() {
   const canvas = document.getElementById('ambientCanvas');
   if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (navigator.connection && navigator.connection.saveData) return;
   const ctx = canvas.getContext('2d');
   let w = (canvas.width = window.innerWidth);
   let h = (canvas.height = window.innerHeight);
-  const flakes = Array.from({ length: 24 }, () => ({
+  let rafId = 0;
+
+  const flakes = Array.from({ length: 22 }, () => ({
     x: Math.random() * w,
     y: Math.random() * h,
-    r: 1 + Math.random() * 2,
-    s: 0.35 + Math.random() * 0.65
+    r: 2.2 + Math.random() * 2.4,
+    s: 0.3 + Math.random() * 0.55,
+    a: Math.random() * Math.PI * 2
   }));
+
+  const stars = Array.from({ length: 36 }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h * 0.65,
+    r: 0.8 + Math.random() * 1.4,
+    p: Math.random() * Math.PI * 2
+  }));
+
   window.addEventListener('resize', () => {
     w = canvas.width = window.innerWidth;
     h = canvas.height = window.innerHeight;
   });
-  function tick() {
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+
+  function drawHexFlake(x, y, r, rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
     ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const ang = (Math.PI / 3) * i;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function tick(ts) {
+    if (document.hidden || (navigator.connection && navigator.connection.saveData)) {
+      rafId = 0;
+      return;
+    }
+    ctx.clearRect(0, 0, w, h);
+    const isNight = document.documentElement.getAttribute('data-sky') === 'night';
+
+    if (isNight) {
+      stars.forEach((st) => {
+        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(ts * 0.0015 + st.p));
+        ctx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    ctx.strokeStyle = isNight ? 'rgba(224, 242, 254, 0.48)' : 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1.1;
     flakes.forEach((f) => {
       f.y += f.s;
-      if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
-      ctx.moveTo(f.x, f.y);
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      f.a += 0.008;
+      if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+      drawHexFlake(f.x, f.y, f.r, f.a);
     });
-    ctx.fill();
-    requestAnimationFrame(tick);
+
+    rafId = requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !rafId && !(navigator.connection && navigator.connection.saveData)) {
+      rafId = requestAnimationFrame(tick);
+    }
+  });
+
+  rafId = requestAnimationFrame(tick);
 }
 
 function setStatusBadge(state) {
@@ -520,3 +590,98 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     }
   });
 });
+
+/* v24: Card expand/collapse, click-outside-to-collapse, and strict 3-tier media selection */
+(() => {
+  const MEDIA_ROTATE_KEY = 'life_media_rotate_v24';
+  const ZH_EN_MAP = {
+    '滑雪': 'skiing', '雪場': 'ski resort', '雪具': 'ski gear', '纜車': 'gondola',
+    '飯店': 'hotel', '住宿': 'hotel', '溫泉': 'onsen', '拉麵': 'ramen',
+    '燒肉': 'yakiniku', '壽司': 'sushi', '咖啡': 'cafe', '機場': 'airport',
+    '車站': 'train station', '購物': 'shopping', '百貨': 'department store',
+    '神社': 'shrine', '公園': 'park', '醫院': 'hospital', '藥妝': 'pharmacy'
+  };
+
+  function getRotateMap() {
+    try { return JSON.parse(localStorage.getItem(MEDIA_ROTATE_KEY) || '{}'); } catch (_) { return {}; }
+  }
+
+  function toEnKeyword(text = '') {
+    for (const [zh, en] of Object.entries(ZH_EN_MAP)) {
+      if (text.includes(zh)) return en;
+    }
+    return text.trim();
+  }
+
+  // Strict 3-tier image selection: 1) location/venue -> 2) activity theme (shopping/ski-gear never falls back to hotel) -> 3) generic fallback
+  window.selectEventMedia = function selectEventMedia(ev = {}) {
+    const isSaveData = Boolean(navigator.connection && navigator.connection.saveData);
+    if (!navigator.onLine || isSaveData) {
+      return { mode: 'gradient', url: '', label: '離線／省流漸層' };
+    }
+    const rotateMap = getRotateMap();
+    const idx = rotateMap[ev.id] || 0;
+    const type = (ev.type || ev.category || '').toLowerCase();
+    const venue = ev.venue || ev.location || ev.title || '';
+    const isShopOrGear = /shop|shopping|gear|rental|購物|雪具|租借/.test(`${type} ${ev.title || ''}`);
+
+    // Tier 1: Location / Venue
+    const tier1 = Array.isArray(ev.venueImages) ? ev.venueImages : [];
+    if (tier1.length > 0) {
+      return { mode: 'image', url: tier1[idx % tier1.length], tier: 1 };
+    }
+
+    // Tier 2: Activity Theme (strictly forbid shopping/ski-gear falling back to hotel)
+    const kw = toEnKeyword(ev.theme || ev.title || type);
+    if (ev.domain) {
+      const fav = `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(ev.domain)}`;
+      return { mode: 'image', url: fav, tier: 2 };
+    }
+    if (!isShopOrGear && /hotel|stay|住宿|飯店/.test(`${type} ${ev.title || ''}`)) {
+      return { mode: 'wikimedia', query: kw || 'hotel', tier: 2 };
+    }
+    if (kw) {
+      return { mode: 'wikimedia', query: kw, tier: 2 };
+    }
+
+    // Tier 3: Generic fallback
+    return { mode: 'gradient', url: '', tier: 3 };
+  };
+
+  window.rotateEventMedia = function rotateEventMedia(eventId) {
+    if (!eventId) return 0;
+    const map = getRotateMap();
+    map[eventId] = (map[eventId] || 0) + 1;
+    try { localStorage.setItem(MEDIA_ROTATE_KEY, JSON.stringify(map)); } catch (_) {}
+    return map[eventId];
+  };
+
+  window.releaseVoucherTempRef = function releaseVoucherTempRef(imgEl) {
+    if (imgEl && imgEl.src && imgEl.src.startsWith('blob:')) {
+      try { URL.revokeObjectURL(imgEl.src); } catch (_) {}
+      imgEl.removeAttribute('src');
+    }
+  };
+
+  // Global click-outside-to-collapse & card expand with smooth scroll-to-top
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button, a, input, textarea, select, .trip-note, .qr-drawer')) {
+      return;
+    }
+    const card = e.target.closest('.puzzle-card');
+    if (!card) {
+      document.querySelectorAll('.puzzle-card.is-open').forEach((c) => c.classList.remove('is-open'));
+      return;
+    }
+    const wasOpen = card.classList.contains('is-open');
+    document.querySelectorAll('.puzzle-card.is-open').forEach((c) => {
+      if (c !== card) c.classList.remove('is-open');
+    });
+    card.classList.toggle('is-open', !wasOpen);
+    if (!wasOpen) {
+      setTimeout(() => {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+  });
+})();

@@ -68,7 +68,42 @@ html, body {
   font-size: 15px;
   line-height: 1.45;
   overflow-x: clip;
+}
+
+html.sky-ready, html.sky-ready body {
   transition: background-color 0.55s ease, color 0.4s ease;
+}
+
+/* Tab Gradient Backgrounds & Japanese Wave Pattern (Fallback to gradient if no local image) */
+html[data-tab="daily"] body {
+  background-image:
+    radial-gradient(ellipse at 18% 0%, rgba(255, 255, 255, 0.42), transparent 58%),
+    radial-gradient(ellipse at 85% 92%, rgba(14, 116, 144, 0.12), transparent 52%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32c16 0 16-16 32-16s16 16 32 16M-32 32c16 0 16-16 32-16s16 16 32 16M32 32c16 0 16-16 32-16s16 16 32 16' fill='none' stroke='%231e4e79' stroke-opacity='0.045' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
+html[data-tab="explore"] body {
+  background-image:
+    radial-gradient(ellipse at 80% 8%, rgba(29, 107, 71, 0.14), transparent 55%),
+    radial-gradient(ellipse at 15% 88%, rgba(30, 78, 121, 0.12), transparent 50%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32c16 0 16-16 32-16s16 16 32 16M-32 32c16 0 16-16 32-16s16 16 32 16M32 32c16 0 16-16 32-16s16 16 32 16' fill='none' stroke='%231d6b47' stroke-opacity='0.045' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
+@media (max-width: 768px) {
+  html[data-tab="daily"] body,
+  html[data-tab="explore"] body {
+    background-size: auto, auto, 48px 24px;
+  }
+}
+
+html[data-sky="night"][data-tab="daily"] body,
+html[data-sky="night"][data-tab="explore"] body {
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+    radial-gradient(ellipse at 85% 95%, rgba(15, 23, 42, 0.7), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32c16 0 16-16 32-16s16 16 32 16M-32 32c16 0 16-16 32-16s16 16 32 16M32 32c16 0 16-16 32-16s16 16 32 16' fill='none' stroke='%237dd3fc' stroke-opacity='0.05' stroke-width='1.2'/%3E%3C/svg%3E");
 }
 
 body {
@@ -248,6 +283,52 @@ body {
 }
 
 .puzzle-card:first-child { margin-top: 0; }
+.puzzle-card {
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+.puzzle-card.is-open {
+  z-index: 4;
+  box-shadow: var(--shadow-lg);
+}
+.puzzle-card.is-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.34) 48%, transparent 76%);
+  transform: translateX(-120%);
+  animation: walletSheen 0.68s ease forwards;
+}
+@keyframes walletSheen {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+.puzzle-expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.puzzle-card.is-open .puzzle-expand {
+  grid-template-rows: 1fr;
+}
+.puzzle-expand-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* 9 Event Type Left Borders */
+.puzzle-card.ev-flight, .trip-card.ev-flight { border-left: 4px solid #0284c7; }
+.puzzle-card.ev-hotel, .trip-card.ev-hotel { border-left: 4px solid #7c3aed; }
+.puzzle-card.ev-transport, .trip-card.ev-transport { border-left: 4px solid #0d9488; }
+.puzzle-card.ev-food, .trip-card.ev-food { border-left: 4px solid #ea580c; }
+.puzzle-card.ev-ski, .trip-card.ev-ski { border-left: 4px solid #06b6d4; }
+.puzzle-card.ev-shop, .trip-card.ev-shop { border-left: 4px solid #db2777; }
+.puzzle-card.ev-sight, .trip-card.ev-sight { border-left: 4px solid #16a34a; }
+.puzzle-card.ev-medical, .trip-card.ev-medical { border-left: 4px solid #dc2626; }
+.puzzle-card.ev-note, .trip-card.ev-note { border-left: 4px solid #64748b; }
+
 .puzzle-card.cal-type-family { border-left: 4px solid #0ea5e9; }
 .puzzle-card.cal-type-personal { border-left: 4px solid #a855f7; }
 
@@ -348,9 +429,26 @@ html[data-sky="night"] .tag-cal-personal { background: rgba(192, 132, 252, 0.18)
 
 .btn-sem:hover { filter: brightness(1.06); }
 
-.btn-map-nav { background: var(--green-soft); color: var(--green); border-color: rgba(29, 107, 71, 0.25); }
-.btn-booking { background: var(--amber-soft); color: var(--amber); border-color: rgba(150, 86, 0, 0.25); }
-.btn-snow { background: var(--ice-soft); color: var(--ice); border-color: rgba(14, 116, 144, 0.25); }
+.btn-map-nav, .btn-sem.map-nav {
+  background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+  color: #065f46;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.btn-booking, .btn-sem.booking {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #92400e;
+  border-color: rgba(245, 158, 11, 0.38);
+}
+.btn-snow, .btn-sem.snow {
+  background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+  color: #1e40af;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.btn-ice, .btn-sem.ice {
+  background: linear-gradient(135deg, #cffafe, #a5f3fc);
+  color: #155e75;
+  border-color: rgba(6, 182, 212, 0.35);
+}
 .btn-ghost { background: var(--grey-soft); color: var(--ink-2); border-color: var(--line); }
 
 html[data-sky="night"] .btn-sem {
@@ -358,18 +456,27 @@ html[data-sky="night"] .btn-sem {
   color: #7dd3fc;
   border-color: rgba(125, 211, 252, 0.36);
 }
-html[data-sky="night"] .btn-map-nav {
-  background: rgba(56, 189, 248, 0.2);
-  color: #7dd3fc;
-  border-color: rgba(125, 211, 252, 0.42);
+html[data-sky="night"] .btn-map-nav,
+html[data-sky="night"] .btn-sem.map-nav {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.22));
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.42);
 }
-html[data-sky="night"] .btn-snow {
-  background: rgba(34, 211, 238, 0.18);
+html[data-sky="night"] .btn-snow,
+html[data-sky="night"] .btn-sem.snow {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), rgba(37, 99, 235, 0.22));
+  color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.4);
+}
+html[data-sky="night"] .btn-ice,
+html[data-sky="night"] .btn-sem.ice {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.26), rgba(8, 145, 178, 0.22));
   color: #67e8f9;
   border-color: rgba(103, 232, 249, 0.38);
 }
-html[data-sky="night"] .btn-booking {
-  background: rgba(245, 158, 11, 0.2);
+html[data-sky="night"] .btn-booking,
+html[data-sky="night"] .btn-sem.booking {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.22));
   color: #fcd34d;
   border-color: rgba(252, 211, 77, 0.38);
 }
@@ -415,35 +522,55 @@ html[data-sky="night"] .btn-booking {
   color: var(--ink);
 }
 
-/* .share-fab & Compact .bnav */
+/* .share-fab (3D Ceramic) & Liquid Glass Capsule .bnav */
 .share-fab {
   position: fixed;
   right: 16px;
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   z-index: 28;
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   border-radius: 999px;
-  border: none;
-  background: var(--blue);
-  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: linear-gradient(145deg, #ffffff, #e6eef8);
+  color: var(--blue);
   font-size: 1.15rem;
-  box-shadow: var(--shadow-lg);
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18), inset 0 2px 3px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(30, 78, 121, 0.12);
   cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.share-fab:active {
+  transform: scale(0.94);
+}
+html[data-sky="night"] .share-fab {
+  background: linear-gradient(145deg, #334155, #1e293b);
+  color: #7dd3fc;
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.18);
 }
 
 .bnav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 28px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   z-index: 30;
   display: flex;
   justify-content: space-around;
-  padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(16px);
-  border-top: 1px solid var(--line);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+html[data-sky="night"] .bnav {
+  border-color: rgba(148, 163, 184, 0.25);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
 }
 
 .bnav button {
@@ -451,7 +578,7 @@ html[data-sky="night"] .btn-booking {
   min-height: 44px;
   background: transparent;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -459,6 +586,7 @@ html[data-sky="night"] .btn-booking {
   gap: 0.1rem;
   color: var(--muted);
   cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .bnav button[aria-selected="true"] {
