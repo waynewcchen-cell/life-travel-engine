@@ -554,7 +554,11 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       try { await navigator.clipboard.writeText(code); } catch (_) {}
       const orig = copyBtn.textContent;
       copyBtn.textContent = '✓ 已複製';
-      setTimeout(() => { copyBtn.textContent = orig; }, 1200);
+      copyBtn.classList.add('is-copied');
+      setTimeout(() => {
+        copyBtn.textContent = orig;
+        copyBtn.classList.remove('is-copied');
+      }, 1400);
       return;
     }
     const clearBtn = e.target.closest('#v17ClearDraftBtn');
@@ -684,9 +688,15 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     });
     card.classList.toggle('is-open', !wasOpen);
     if (!wasOpen) {
-      setTimeout(() => {
-        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 120);
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          const rect = card.getBoundingClientRect();
+          const overflow = rect.bottom - (window.innerHeight - 16);
+          if (overflow > 0) {
+            window.scrollBy({ top: Math.min(overflow + 20, 220), behavior: 'smooth' });
+          }
+        }, 290);
+      });
     }
     if (typeof window.__syncDeskInspector === 'function') {
       window.__syncDeskInspector(card);
@@ -813,7 +823,7 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       <div style="margin-bottom:0.75rem">
         <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.35rem">🎒 必帶物品</div>
         <div style="display:flex;gap:0.35rem;margin-bottom:0.4rem">
-          <input id="v25GearInput" type="text" placeholder="新增必帶物品…" style="flex:1;padding:0.35rem 0.5rem;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)" />
+          <input id="v25GearInput" type="text" placeholder="新增必帶物品…" style="flex:1;padding:0.35rem 0.75rem;border-radius:9999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)" />
           <button type="button" id="v25AddGearBtn" class="btn-sem">＋</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
@@ -822,7 +832,7 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       </div>
       <div>
         <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.35rem">📝 家庭筆記</div>
-        <textarea id="v25NoteInput" rows="3" style="width:100%;padding:0.45rem;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);margin-bottom:0.4rem">${notes[evId] || ''}</textarea>
+        <textarea id="v25NoteInput" rows="3" style="width:100%;padding:0.55rem 0.75rem;border-radius:16px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);margin-bottom:0.4rem">${notes[evId] || ''}</textarea>
         <button type="button" id="v25SaveNoteBtn" class="btn-sem booking">💾 儲存筆記</button>
       </div>`;
 

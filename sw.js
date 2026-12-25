@@ -1,6 +1,6 @@
-const CACHE_VERSION = 'life-engine-v27';
+const CACHE_VERSION = 'life-engine-v28';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
-const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v27';
+const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
 
 const STATIC_ASSETS = [
