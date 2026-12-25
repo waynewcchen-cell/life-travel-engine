@@ -1771,3 +1771,27 @@ html[data-sky="night"] .hero-bg {
   height: auto !important;
   overflow: visible !important;
 }
+
+/* ===== v29.1: Transparent Outer Container + True 2-Column Ski-App Layout ===== */
+#dailyMount > .card,
+.daily-split {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  max-height: none !important;
+}
+
+@media (min-width: 860px) {
+  .daily-split {
+    display: grid !important;
+    grid-template-columns: 1.35fr 0.85fr !important;
+    gap: 16px !important;
+    align-items: start !important;
+  }
+  .desk-inspector {
+    position: sticky;
+    top: 72px;
+  }
+}
