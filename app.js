@@ -1182,6 +1182,21 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       });
     });
 
+    host.addEventListener('focusin', (e) => {
+      const inp = e.target.closest('[data-fx-input]');
+      if (!inp) return;
+      inp.dataset.prevVal = inp.value;
+      inp.value = '';
+    });
+
+    host.addEventListener('focusout', (e) => {
+      const inp = e.target.closest('[data-fx-input]');
+      if (!inp) return;
+      if (!inp.value.trim() && inp.dataset.prevVal !== undefined) {
+        inp.value = inp.dataset.prevVal;
+      }
+    });
+
     host.addEventListener('input', (e) => {
       const inp = e.target.closest('[data-fx-input]');
       if (!inp) return;
