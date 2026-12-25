@@ -140,8 +140,7 @@ function renderCard(item, showMap, showQr) {
   const query = item.coords ? `${item.coords.lat},${item.coords.lng}` : item.location;
   const mapHtml =
     showMap && query
-      ? `<a class="btn-sem btn-map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">📍 Google Maps</a>
-         <a class="btn-sem btn-snow" href="https://maps.apple.com/?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">🗺️ Apple Maps</a>`
+      ? `<a class="btn-sem btn-map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">📍 Google Maps</a>`
       : '';
 
   const qrHtml =
@@ -707,7 +706,7 @@ export async function renderTripTab(mountEl, cacheData, settings, keyword = '') 
                   ${ev.location ? `<span class="tag">📍 ${esc(ev.location)}</span>` : ''}
                   ${refCode ? `<button type="button" class="tag mono" data-copy-code="${esc(refCode)}" style="cursor:pointer;border:none">📋 ${esc(refCode)}</button>` : ''}
                 </div>
-                ${ev.note ? `<details style="margin-top:0.35rem"><summary class="muted" style="cursor:pointer;font-size:0.8rem">展開備註與地圖</summary><p class="trip-note" style="margin-top:0.3rem;margin-bottom:0.4rem">${esc(ev.note)}</p><div class="card-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Google Maps</a><a href="https://maps.apple.com/?q=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Apple 地圖</a></div></details>` : `<div class="card-actions" style="margin-top:0.35rem"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Google Maps</a><a href="https://maps.apple.com/?q=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Apple 地圖</a></div>`}
+                ${ev.note ? `<details style="margin-top:0.35rem"><summary class="muted" style="cursor:pointer;font-size:0.8rem">展開備註與地圖</summary><p class="trip-note" style="margin-top:0.3rem;margin-bottom:0.4rem">${esc(ev.note)}</p><div class="card-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav" style="text-decoration:none">📍 Google Maps</a></div></details>` : (ev.location ? `<div class="card-actions" style="margin-top:0.35rem"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location)}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav" style="text-decoration:none">📍 Google Maps</a></div>` : '')}
               </article>
             `;
           }).join('')}
@@ -886,7 +885,7 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
                     ${it.backupLocation ? `<div class="trip-note" style="margin:6px 0 4px">備案：${esc(it.backupLocation)}</div>` : ''}
                     <div class="card-actions" style="margin-top:8px">
                       <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google Maps</a>
-                      <a href="${aUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-snow">🗺️ Apple 地圖</a>
+                      <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google 地圖</a>
                     </div>
                   </div>
                 </div>
