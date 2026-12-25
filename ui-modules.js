@@ -306,7 +306,7 @@ function syncViewModeClasses(mountEl, viewMode) {
 }
 
 function renderWeatherWidget() {
-  return `<div id="wxInteractiveHost" class="card weather-widget" style="margin-bottom:10px;padding:10px 14px"></div>`;
+  return `<div id="wxInteractiveHost" class="card weather-widget" data-block-id="weather" data-block-label="天氣預報" style="margin-bottom:10px;padding:10px 14px"></div>`;
 }
 
 function renderPinnedReminderBanner(events, reminders) {
@@ -316,7 +316,7 @@ function renderPinnedReminderBanner(events, reminders) {
   const text = nextImportant
     ? `📌 近期重點：${nextImportant.date || ''} ${nextImportant.time || ''} ${nextImportant.title}`
     : `🔔 提醒：${topReminder.text || topReminder.title || ''}`;
-  return `<div class="card pinned-reminder-banner" style="border-left:4px solid #38bdf8;margin-bottom:10px;font-weight:700;font-size:13.5px">${esc(text)}</div>`;
+  return `<div class="card pinned-reminder-banner" data-block-id="reminders" data-block-label="近期重點" style="border-left:4px solid #38bdf8;margin-bottom:10px;font-weight:700;font-size:13.5px">${esc(text)}</div>`;
 }
 
 export function renderPlaceholderSlotTab(mountEl, title, desc) {
@@ -378,7 +378,8 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       <button type="button" class="sr-btn chip ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
       <button type="button" class="sr-btn chip ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
       <button type="button" class="sr-btn chip ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
-      <span style="margin-left:auto;display:inline-flex;gap:6px">
+      <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap">
+        <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
         <button type="button" class="sr-btn chip ${viewMode === 'compact' ? 'active' : ''}" data-view-mode="compact">日常精簡</button>
         <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">旅遊票證大字卡</button>
       </span>
@@ -390,9 +391,11 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         </div>
       ` : ''}
     </div>
+    <div id="hiddenBlocksBar" class="hidden-blocks-bar"></div>
 
     <div class="map-layout">
-      <div class="map-list-col">
+      <div class="map-list-col" data-layout-col="left">
+        <div data-block-id="timeline" data-block-label="行程列表">
         ${isMicroVisible(settings, 'daily', 'keywords') ? `
           <div class="search-wrap" style="margin-bottom:0.65rem">
             <input id="tab-search-input" class="search-bar" type="text" inputmode="search" autocomplete="off" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" />
@@ -428,8 +431,9 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
                })() : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}`
             : ''
         }
+        </div>
         ${isMicroVisible(settings, 'daily', 'routeMap') ? `
-          <section class="card trip-route-card" aria-label="行程路線與地點地圖">
+          <section class="card trip-route-card" data-block-id="routeMap" data-block-label="路線地圖" aria-label="行程路線與地點地圖">
             <div class="trip-route-hd">
               <div>
                 <h3 style="margin:0;font-size:15px">🗺️ 行程路線與地點地圖</h3>
@@ -443,9 +447,9 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           </section>
         ` : ''}
       </div>
-      <aside class="desk-inspector-col">
-        <div id="v25DeskInspector" class="desk-inspector-card card"></div>
-        <div class="card" style="padding:12px 14px">
+      <aside class="desk-inspector-col" data-layout-col="right">
+        <div id="v25DeskInspector" class="desk-inspector-card card" data-block-id="inspector" data-block-label="行程檢視器"></div>
+        <div class="card" data-block-id="fx" data-block-label="多幣別速算" style="padding:12px 14px">
           <h3 style="margin-bottom:8px">💱 多幣別即時速算</h3>
           <div id="fxMultiList" class="fx-multi-list"></div>
           <div class="fx-add-row">
@@ -460,12 +464,12 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             <button id="fxAddCurrencyBtn" type="button" class="btn primary">＋ 新增</button>
           </div>
         </div>
-        <div class="card" style="padding:12px 14px">
+        <div class="card" data-block-id="packing" data-block-label="必帶物品" style="padding:12px 14px">
           <h3>🎒 必帶物品抓取</h3>
           <p class="muted" style="margin-top:0.35rem">${packing.length ? packing.map(esc).join('、') : '尚無必帶物品'}</p>
           ${trashCount ? `<button id="restore-trash-btn" class="btn-sem btn-ghost" type="button" style="margin-top:0.6rem">♻️ 回收桶復原 (${trashCount})</button>` : ''}
         </div>
-        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
+        <div class="card" data-block-id="share" data-block-label="行程摘要分享" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
           <div>
             <strong style="font-size:13.5px">行程摘要分享</strong>
             <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
