@@ -1141,3 +1141,36 @@ html[data-sky="night"] .exp-item .trip-note {
   background: var(--surface-solid);
   color: var(--ink);
 }
+
+/* === v27: Dark Mode Card & Button Contrast Calibration === */
+html[data-sky="night"] .puzzle-card {
+  color: #f8fafc;
+}
+html[data-sky="night"] .puzzle-card .muted,
+html[data-sky="night"] .puzzle-card .trip-note {
+  color: #cbd5e1;
+}
+html[data-sky="night"] .btn-map-nav {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+html[data-sky="night"] .btn-snow {
+  background: #1e3a5f;
+  color: #e0f2fe;
+  border-color: #38bdf8;
+}
+html[data-sky="night"] .btn-sem.btn-ghost {
+  background: rgba(30, 41, 59, 0.9);
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.4);
+}
+html[data-sky="night"] .exp-item .btn-map-nav {
+  background: #0284c7;
+  color: #ffffff;
+}
+html[data-sky="night"] .exp-item .btn-snow {
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border-color: #7dd3fc;
+}

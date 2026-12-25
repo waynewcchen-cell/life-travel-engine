@@ -10,3 +10,9 @@ Current Version: v25 (2026-12-25)
 - Trip route map (#tripRouteMap, IntersectionObserver lazy-load, dynamic region zoom, polyline)
 - 3D ceramic share button, JPY/multi-currency FX calculator, outside-click collapse, night pastel contrast
 - Bumped to v26 (index.html, sw.js life-engine-v26 / dynamic-media-cache-v26)
+
+[v27 - 2026-12-26]
+- Fixed openSettingsDrawer null guard (modCfg?.micro ?? {})
+- Silenced NAS profile/rules 403/offline errors; stabilized media fallback
+- Calibrated dark-mode card & Maps button contrast
+- Bumped to v27 (index.html, sw.js life-engine-v27 / dynamic-media-cache-v27)

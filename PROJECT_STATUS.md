@@ -11,3 +11,9 @@
 - 移植「行程總覽」下方 `#tripRouteMap` 互動式路線與地點地圖（`IntersectionObserver` 懶載入 Leaflet、動態區域縮放按鈕、編號標記與虛線路徑、離線降級提示）。
 - 補齊 3D 陶瓷質感「📤 分享」按鈕、日幣／多幣別速算小工具、卡片展開點擊空白處自動收合與暗模式粉彩高對比保留。
 - 升版至 v26（`index.html`、`sw.js` `life-engine-v26` / `dynamic-media-cache-v26`）。
+
+## v27 (2026-12-26)
+- 修復 `openSettingsDrawer` 空值保護（`modCfg?.micro ?? {}`），確保設定抽屜可正常開啟無 `TypeError`。
+- 靜默處理 NAS `profile` / `rules` 離線或 403 讀取失敗，維持 `dynamic-media-cache-v27` 上限 25 張與漸層保底。
+- 修正暗模式（`html[data-sky="night"]`）卡片文字與 Maps 按鈕對比度。
+- 升版至 v27。

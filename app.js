@@ -215,13 +215,14 @@ function renderActiveTab() {
 
 function openSettingsDrawer() {
   const treeHtml = MODULE_REGISTRY.map((tab) => {
-    const modCfg = currentSettings.modules[tab.id];
-    const microHtml = tab.microModules
+    const modCfg = currentSettings?.modules?.[tab.id] || { mounted: true, micro: {} };
+    const microCfg = modCfg?.micro ?? {};
+    const microHtml = (tab.microModules || [])
       .map(
         (m) => `
         <label class="toggle-row">
           <span>${m.label}</span>
-          <input type="checkbox" data-micro="${tab.id}.${m.id}" ${modCfg.micro[m.id] !== false ? 'checked' : ''} />
+          <input type="checkbox" data-micro="${tab.id}.${m.id}" ${microCfg[m.id] !== false ? 'checked' : ''} />
         </label>`
       )
       .join('');
@@ -234,7 +235,7 @@ function openSettingsDrawer() {
         <div class="micro-indent ${modCfg.mounted === false ? 'hidden' : ''}">
           <label class="toggle-row" style="font-size:12px;color:#0284c7;font-weight:700">
             <span>全選子模塊</span>
-            <input type="checkbox" data-select-all="${tab.id}" ${tab.microModules.every((m) => modCfg.micro[m.id] !== false) ? 'checked' : ''} />
+            <input type="checkbox" data-select-all="${tab.id}" ${(tab.microModules || []).every((m) => microCfg[m.id] !== false) ? 'checked' : ''} />
           </label>
           ${microHtml}
         </div>

@@ -13,6 +13,8 @@ async function fetchWithTimeout(url, timeoutMs = PROBE_TIMEOUT_MS) {
       return null;
     }
     return await response.json();
+  } catch (_) {
+    return null;
   } finally {
     clearTimeout(timer);
   }
