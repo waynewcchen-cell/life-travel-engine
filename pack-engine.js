@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v22';
+export const APP_VERSION = 'v23';
 export const APP_BUILD_DATE = '12/25';
 const VALID_TYPES = new Set(['transit', 'stay', 'dining', 'ticket', 'task']);
 const VALID_VIS = new Set(['private', 'shared']);

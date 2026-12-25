@@ -98,6 +98,15 @@ function openFullscreenPreview({ title, code, imgUrl }) {
 if (typeof document !== 'undefined' && !window.__lteV22Bound) {
   window.__lteV22Bound = true;
   document.addEventListener('click', (e) => {
+    const vmBtn = e.target.closest('[data-view-mode]');
+    if (vmBtn) {
+      setViewMode(vmBtn.dataset.viewMode);
+      const mount = document.getElementById('tabMountPoint');
+      if (mount) {
+        window.dispatchEvent(new CustomEvent('lte-rerender-tab'));
+      }
+      return;
+    }
     const swapBtn = e.target.closest('.action-swap-visual-btn');
     if (swapBtn) {
       const id = swapBtn.dataset.id;
@@ -232,6 +241,60 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
   });
   const events = filterEventsByRange(combined, calRange);
+function getViewMode() {
+  try {
+    return localStorage.getItem('life_view_mode') === 'compact' ? 'compact' : 'detail';
+  } catch { return 'detail'; }
+}
+
+function setViewMode(mode) {
+  try { localStorage.setItem('life_view_mode', mode === 'compact' ? 'compact' : 'detail'); } catch {}
+}
+
+function renderWeatherWidget() {
+  return `
+    <div class="card weather-widget" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <div>
+        <div style="font-weight:800;font-size:14px">🌤️ 台北 / 斑尾高原 · 天氣預報</div>
+        <div class="muted" style="font-size:12px">台北 16–21°C 多雲 ｜ 斑尾 -4–1°C 降雪</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="btn-sem btn-snow" href="https://www.cwa.gov.tw/V8/C/W/County/County.html?CID=63" target="_blank" rel="noopener noreferrer">台北預報</a>
+        <a class="btn-sem btn-snow" href="https://tenki.jp/forecast/3/23/4810/20211/" target="_blank" rel="noopener noreferrer">斑尾雪況</a>
+      </div>
+    </div>
+  `;
+}
+
+function renderPinnedReminderBanner(events, reminders) {
+  const nextImportant = events.find((e) => /br\d+|送機|接機|班機|入住|雪/i.test(`${e.title} ${e.note || ''}`));
+  const topReminder = reminders[0];
+  if (!nextImportant && !topReminder) return '';
+  const text = nextImportant
+    ? `📌 近期重點：${nextImportant.date || ''} ${nextImportant.time || ''} ${nextImportant.title}`
+    : `🔔 提醒：${topReminder.text || topReminder.title || ''}`;
+  return `<div class="card pinned-reminder-banner" style="border-left:4px solid #38bdf8;margin-bottom:10px;font-weight:700;font-size:13.5px">${esc(text)}</div>`;
+}
+
+export function renderPlaceholderSlotTab(mountEl, title, desc) {
+  mountEl.innerHTML = `
+    <section class="hero-banner">
+      <div class="p-bg-img" style="background:${getZeroAiBackdrop(1)}"></div>
+      <div class="hero-mask-1"></div>
+      <div class="hero-mask-2"></div>
+      <div class="hero-content">
+        <h2>${esc(title)}</h2>
+        <p class="muted" style="color:rgba(255,255,255,0.85)">可插拔擴充模組插槽</p>
+      </div>
+    </section>
+    <div class="card" style="margin-top:12px">
+      <p style="margin:0 0 8px;font-weight:700">${esc(title)}模組已掛載</p>
+      <p class="muted" style="margin:0">${esc(desc)}</p>
+    </div>
+  `;
+}
+
+  const viewMode = getViewMode();
   const rangeLabel = calRange.mode === 'custom'
     ? `${calRange.startDate || '不限'} ~ ${calRange.endDate || '不限'}`
     : `未來 ${calRange.mode} 天`;
@@ -245,16 +308,23 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       <div class="hero-mask-1"></div>
       <div class="hero-mask-2"></div>
       <div class="hero-content">
-        <h2>行事曆 · ${rangeLabel}</h2>
-        <p class="muted" style="color:rgba(255,255,255,0.85)">0ms 本機快取 · 個人 / 家庭共用行事曆</p>
+        <h2>行程總覽 · ${rangeLabel}</h2>
+        <p class="muted" style="color:rgba(255,255,255,0.85)">0ms 本機快取 · ${viewMode === 'compact' ? '日常精簡模式' : '旅遊票證大字卡模式'}</p>
       </div>
     </section>
+
+    ${isMicroVisible(settings, 'daily', 'reminders') ? renderPinnedReminderBanner(events, reminders) : ''}
+    ${isMicroVisible(settings, 'daily', 'weather') ? renderWeatherWidget() : ''}
 
     <div class="cal-range-bar">
       <button type="button" class="sr-btn ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
       <button type="button" class="sr-btn ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
       <button type="button" class="sr-btn ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
       <button type="button" class="sr-btn ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+      <span style="margin-left:auto;display:inline-flex;gap:6px">
+        <button type="button" class="sr-btn ${viewMode === 'compact' ? 'active' : ''}" data-view-mode="compact">日常精簡</button>
+        <button type="button" class="sr-btn ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">旅遊票證大字卡</button>
+      </span>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs">
           <input type="date" id="calStartDate" value="${esc(calRange.startDate || '')}" aria-label="起始日" />
@@ -270,7 +340,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         ${
           isMicroVisible(settings, 'daily', 'timeline')
             ? `<div class="day-gutter">📅 ${rangeLabel}（${events.length} 筆）</div>
-               <div class="puzzle-stack">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), true)).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
+               <div class="puzzle-stack">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
             : ''
         }
       </div>

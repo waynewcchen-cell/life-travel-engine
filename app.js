@@ -15,6 +15,7 @@ import {
   renderTripTab,
   renderExploreTab,
   renderSystemTab,
+  renderPlaceholderSlotTab,
   setupMediaMemoryManager
 } from './ui-modules.js';
 
@@ -116,8 +117,9 @@ function renderActiveTab() {
   // 卸載分頁不建立任何 DOM
   el.tabMountPoint.innerHTML = '';
   if (activeTab === 'daily') renderDailyTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
-  else if (activeTab === 'trip') renderTripTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
   else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
+  else if (activeTab === 'coupons') renderPlaceholderSlotTab(el.tabMountPoint, '折價券', '預留折價券與折扣碼管理插槽，可於未來版本掛載資料來源。');
+  else if (activeTab === 'finance') renderPlaceholderSlotTab(el.tabMountPoint, '財務與匯率', '預留旅費記帳與即時匯率換算插槽，可於未來版本掛載資料來源。');
   else if (activeTab === 'system') renderSystemTab(el.tabMountPoint, currentCache, currentSettings);
 
   const searchInput = document.getElementById('tab-search-input');

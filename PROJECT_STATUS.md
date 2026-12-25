@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md
 
 ## 目前狀態
-- **版本**：`life-engine-v22`
+- **版本**：`life-engine-v23`
 - **架構**：原生 HTML / CSS / Vanilla JS Modules + IndexedDB + Service Worker
 - **已實作功能**：
   - `manifest.json` 與 `sw.js`（靜態殼與動態資料快取分離，`dynamic-media-cache` 上限 25 筆）
@@ -22,6 +22,13 @@
 
 ## v18.5 實機驗收與 GitHub 備份紀錄（2026/12/25）
 - `life-travel-engine` v18.5 實機驗收通過，已建立 GitHub 倉庫 `https://github.com/waynewcchen-cell/life-travel-engine` 並推送至 `main` 分支（基準 commit `c007958c05f897b6a57572a481b7230279128ffd`，含 `ui-modules.js` 的 `enabledIds` `Set` 防呆修復）。
+
+## v23 架構收斂雙分頁、可插拔擴充插槽與天氣／提醒移植（2026/12/25）
+- 合併「行事曆」與「旅遊行程」為單一主分頁「行程總覽」，底部導覽列預設僅顯示「行程總覽」與「探索與地圖」。
+- 於「行程總覽」控制列新增檢視模式切換（「日常精簡」vs.「旅遊票證大字卡」，存入 `localStorage` 的 `life_view_mode`）。
+- 於 `module-registry.js` 預留 `coupons`（折價券）與 `finance`（財務與匯率）可插拔擴充插槽（預設未掛載）。
+- 移植 `ny2027-c8k4m7` 頂部天氣方塊（台北 / 斑尾高原與外部預報連結）及近期重要行程置頂提醒橫幅。
+- 更新版號為 `v23`（`APP_VERSION`、`index.html`、`sw.js` 快取名稱 `life-engine-v23`）。
 
 ## v22 深色卡片對比修正、25 張媒體快取、全螢幕憑證與三層零額度換圖（2026/12/25）
 - 修正深色模式（`html[data-sky="night"]` 與 `@media (prefers-color-scheme: dark)`）下 `.trip-card`、`.puzzle-card`、`.cal-range-bar` 的深色半透明底色（`rgba(15, 28, 52, 0.88)`）與淺色文字、高對比按鈕。

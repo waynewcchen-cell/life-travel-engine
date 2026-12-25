@@ -1,21 +1,8 @@
 export const MODULE_REGISTRY = [
   {
     id: 'daily',
-    label: '行事曆',
+    label: '行程總覽',
     icon: 'calendar',
-    defaultMounted: true,
-    microModules: [
-      { id: 'reminders', label: '近期提醒' },
-      { id: 'weather', label: '天氣方塊' },
-      { id: 'keywords', label: '地區 / 分類篩選' },
-      { id: 'timeline', label: '交錯行程卡片' },
-      { id: 'routeMap', label: '路線地圖' }
-    ]
-  },
-  {
-    id: 'trip',
-    label: '旅遊行程',
-    icon: 'ticket',
     defaultMounted: true,
     microModules: [
       { id: 'reminders', label: '近期提醒' },
@@ -38,6 +25,24 @@ export const MODULE_REGISTRY = [
     ]
   },
   {
+    id: 'coupons',
+    label: '折價券',
+    icon: 'ticket',
+    defaultMounted: false,
+    microModules: [
+      { id: 'couponList', label: '優惠券與折扣碼（預留插槽）' }
+    ]
+  },
+  {
+    id: 'finance',
+    label: '財務與匯率',
+    icon: 'diag',
+    defaultMounted: false,
+    microModules: [
+      { id: 'fxRate', label: '旅費記帳與匯率（預留插槽）' }
+    ]
+  },
+  {
     id: 'system',
     label: '系統診斷',
     icon: 'diag',
@@ -49,7 +54,10 @@ export const MODULE_REGISTRY = [
 ];
 
 export function getMountedTabs(settings) {
-  return MODULE_REGISTRY.filter((tab) => settings.modules?.[tab.id]?.mounted !== false);
+  return MODULE_REGISTRY.filter((tab) => {
+    const val = settings.modules?.[tab.id]?.mounted;
+    return val === undefined ? tab.defaultMounted : val !== false;
+  });
 }
 
 export function isMicroVisible(settings, tabId, microId) {
