@@ -168,7 +168,8 @@ export async function renderTripTab(mountEl, cacheData, settings, keyword = '') 
     const companion = isCompanionRole(settings);
     const micro = getMicroModules();
     const registry = await loadPackRegistry();
-    const enabledIds = getEnabledPackIds(registry);
+    const rawEnabled = getEnabledPackIds(registry);
+    const enabledIds = rawEnabled instanceof Set ? rawEnabled : new Set(Array.isArray(rawEnabled) ? rawEnabled : []);
     const l3Packs = (registry.packs || []).filter((p) => p.id !== 'daily' && enabledIds.has(p.id));
 
   if (l3Packs.length === 0) {
@@ -312,7 +313,8 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
     const companion = isCompanionRole(settings);
     const micro = getMicroModules();
     const registry = await loadPackRegistry();
-    const enabledIds = getEnabledPackIds(registry);
+    const rawEnabled = getEnabledPackIds(registry);
+    const enabledIds = rawEnabled instanceof Set ? rawEnabled : new Set(Array.isArray(rawEnabled) ? rawEnabled : []);
     const activePacks = (registry.packs || []).filter((p) => enabledIds.has(p.id));
 
   const collected = [];
