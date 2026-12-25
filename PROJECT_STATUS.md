@@ -1,9 +1,7 @@
 # Life Travel Engine — Project Status
 
-- **Current Version**: `v24` (2026-12-25)
-- **Architecture**: 2-tab convergence (`行程總覽` + `探索與地圖`), pluggable module slots, offline-first PWA (`life-engine-v24-static`, `dynamic-media-cache-v24` capped at 25 items).
-- **v24 Visual & Media Port**:
-  - 4-mode sky (`dawn` / `day` / `dusk` / `night` + `auto`) with zero-flash inline preload (`life_sky_mode`, `sky-ready` after 2 rAFs) and top-bar `#skyToggleBtn`.
-  - `.puzzle-stack` staggered cards, `walletSheen` expand sheen, `grid-template-rows: 0fr -> 1fr` smooth expand, scroll-to-top on open, global click-outside-to-collapse, 9 event-type left borders, semantic button gradients (`.map-nav`, `.booking`, `.snow`, `.ice`), 3D ceramic `.share-fab`, and liquid glass `.bnav`.
-  - Tab gradient backgrounds + Japanese wave pattern with gradient fallback, hexagonal snow + night stars canvas with `visibilitychange` and `saveData` rAF pause.
-  - Strict 3-tier image selection (`selectEventMedia`), `rotateEventMedia` (`localStorage`), keyless Wikimedia/Favicon fallback, and `releaseVoucherTempRef`.
+- **Current Version**: `v25` (2026-12-25)
+- **Architecture**: 2-tab convergence (`行程總覽` + `探索與地圖`), pluggable module slots, offline-first PWA (`life-engine-v25-static`, `dynamic-media-cache-v25` capped at 25 items).
+- **v25 Whitelist Asset & Core Parity**:
+  - Whitelist-copied `img/` (`bg-ski.jpg`, `bg-wave-desk.jpg`, `bg-wave-mob.jpg`, `mask-hero-land.png`, `mask-hero-skiers.png`, `default-*.jpg`, `img/auto/`) and `core/` (`auto-media.js`, `ui-interactions.js`, `sw-cache-template.js`); excluded `.env`, `docs/*.pdf`, `data.js`, and `.git`.
+  - Desktop/mobile Japanese wave background (`bg-wave-desk.jpg` / `bg-wave-mob.jpg`) with gradient fallback, plus dark-mode colorful category card gradients (`ev-flight`, `ev-hotel`, `ev-transport`, `ev-food`, `ev-ski`, `ev-shop`, `ev-sight`, `ev-medical`, `cal-type-*`) with high-contrast text.

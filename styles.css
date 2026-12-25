@@ -79,7 +79,9 @@ html[data-tab="daily"] body {
   background-image:
     radial-gradient(ellipse at 18% 0%, rgba(255, 255, 255, 0.42), transparent 58%),
     radial-gradient(ellipse at 85% 92%, rgba(14, 116, 144, 0.12), transparent 52%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32c16 0 16-16 32-16s16 16 32 16M-32 32c16 0 16-16 32-16s16 16 32 16M32 32c16 0 16-16 32-16s16 16 32 16' fill='none' stroke='%231e4e79' stroke-opacity='0.045' stroke-width='1.2'/%3E%3C/svg%3E");
+    url("./img/bg-wave-desk.jpg");
+  background-size: auto, auto, cover;
+  background-position: center;
   background-attachment: fixed;
 }
 
@@ -87,14 +89,20 @@ html[data-tab="explore"] body {
   background-image:
     radial-gradient(ellipse at 80% 8%, rgba(29, 107, 71, 0.14), transparent 55%),
     radial-gradient(ellipse at 15% 88%, rgba(30, 78, 121, 0.12), transparent 50%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cpath d='M0 32c16 0 16-16 32-16s16 16 32 16M-32 32c16 0 16-16 32-16s16 16 32 16M32 32c16 0 16-16 32-16s16 16 32 16' fill='none' stroke='%231d6b47' stroke-opacity='0.045' stroke-width='1.2'/%3E%3C/svg%3E");
+    url("./img/bg-wave-desk.jpg");
+  background-size: auto, auto, cover;
+  background-position: center;
   background-attachment: fixed;
 }
 
 @media (max-width: 768px) {
   html[data-tab="daily"] body,
   html[data-tab="explore"] body {
-    background-size: auto, auto, 48px 24px;
+    background-image:
+      radial-gradient(ellipse at 18% 0%, rgba(255, 255, 255, 0.36), transparent 58%),
+      radial-gradient(ellipse at 85% 92%, rgba(14, 116, 144, 0.12), transparent 52%),
+      url("./img/bg-wave-mob.jpg");
+    background-size: auto, auto, cover;
   }
 }
 
@@ -318,7 +326,7 @@ body {
   min-height: 0;
 }
 
-/* 9 Event Type Left Borders */
+/* 9 Event Type Left Borders + Dark Mode Colorful Card Gradients */
 .puzzle-card.ev-flight, .trip-card.ev-flight { border-left: 4px solid #0284c7; }
 .puzzle-card.ev-hotel, .trip-card.ev-hotel { border-left: 4px solid #7c3aed; }
 .puzzle-card.ev-transport, .trip-card.ev-transport { border-left: 4px solid #0d9488; }
@@ -328,6 +336,17 @@ body {
 .puzzle-card.ev-sight, .trip-card.ev-sight { border-left: 4px solid #16a34a; }
 .puzzle-card.ev-medical, .trip-card.ev-medical { border-left: 4px solid #dc2626; }
 .puzzle-card.ev-note, .trip-card.ev-note { border-left: 4px solid #64748b; }
+
+html[data-sky="night"] .puzzle-card.ev-flight, html[data-sky="night"] .trip-card.ev-flight { background: linear-gradient(135deg, rgba(2, 132, 199, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-hotel, html[data-sky="night"] .trip-card.ev-hotel { background: linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-transport, html[data-sky="night"] .trip-card.ev-transport { background: linear-gradient(135deg, rgba(13, 148, 136, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-food, html[data-sky="night"] .trip-card.ev-food { background: linear-gradient(135deg, rgba(234, 88, 12, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-ski, html[data-sky="night"] .trip-card.ev-ski { background: linear-gradient(135deg, rgba(6, 182, 212, 0.24), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-shop, html[data-sky="night"] .trip-card.ev-shop { background: linear-gradient(135deg, rgba(219, 39, 119, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-sight, html[data-sky="night"] .trip-card.ev-sight { background: linear-gradient(135deg, rgba(22, 163, 74, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-medical, html[data-sky="night"] .trip-card.ev-medical { background: linear-gradient(135deg, rgba(220, 38, 38, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.cal-type-family { background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.cal-type-personal { background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(30, 41, 59, 0.94)); }
 
 .puzzle-card.cal-type-family { border-left: 4px solid #0ea5e9; }
 .puzzle-card.cal-type-personal { border-left: 4px solid #a855f7; }

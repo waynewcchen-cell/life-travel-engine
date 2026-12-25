@@ -1,0 +1,46 @@
+{
+  "ev-kh-household": {
+    "path": "img/auto/ev-kh-household.jpg",
+    "title": "鼓山戶政事務所申請戶籍謄本",
+    "source": "unsplash",
+    "author": "Wesley Tingey",
+    "link": "https://unsplash.com/photos/stacks-of-paper-documents-and-file-folders-snNHKZ-mGfE",
+    "description": "stacks of paper documents and file folders",
+    "query": "government office service counter documents application"
+  },
+  "ev-1224-errand": {
+    "path": "img/auto/ev-1224-errand.jpg",
+    "title": "日本駕照、機車報廢",
+    "source": "unsplash",
+    "author": "Raymond Yeung",
+    "link": "https://unsplash.com/photos/a-person-walks-past-parked-scooters-W-k5m6hPbVQ",
+    "description": "A person walks past parked scooters",
+    "query": "scooters parked in a row taiwan street"
+  },
+  "costco-hsinchu": {
+    "path": "img/auto/costco-hsinchu.jpg",
+    "title": "好市多購物（新竹好市多）",
+    "source": "unsplash",
+    "author": "SeenHow",
+    "link": "https://unsplash.com/photos/costco-wholesale-sign-at-night-aL05xpge6IM",
+    "description": "The Costco Wholesale sign on a corrugated metal wall at night under bright lights",
+    "query": "costco wholesale sign"
+  },
+  "hotel-royal-hsinchu": {
+    "path": "img/auto/hotel-royal-hsinchu.jpg",
+    "title": "新竹老爺下午茶w/小阿姨（下午茶主題意象）",
+    "source": "unsplash",
+    "author": "Andreas Andreas Conrad",
+    "link": "https://unsplash.com/photos/afternoon-tea-service-with-sandwiches-and-pastries-sS4vWi86xTs",
+    "description": "A tiered serving tray with sandwiches and pastries beside a floral teapot and tea cups",
+    "query": "afternoon tea cake pastries tea set close up"
+  },
+  "kanda-ski-gear": {
+    "path": "img/auto/kanda-ski-gear.jpg",
+    "query": "ski shop snowboards jackets winter sports gear store",
+    "source": "unsplash",
+    "author": "Alex Lange",
+    "link": "https://unsplash.com/photos/person-in-red-jacket-and-black-pants-riding-on-snow-board-during-daytime-KXZPJRkBZPQ",
+    "description": "person in red jacket and black pants riding on snow board during daytime"
+  }
+}
