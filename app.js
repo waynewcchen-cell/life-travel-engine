@@ -857,19 +857,82 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     const loc = card.dataset.loc || '';
     const noteText = card.dataset.note || '';
     const catType = card.dataset.type || '';
-    const heroImg = (typeof window.resolveEventBanner === 'function')
-      ? window.resolveEventBanner({ title, location: loc, type: catType }, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
-      : './img/default-family.jpg';
+    const itemUrl = card.dataset.url || '';
+    const itemTel = card.dataset.tel || '';
+    const heroImg = card.dataset.hydratedImg || ((typeof window.resolveEventBanner === 'function')
+      ? window.resolveEventBanner({ id: evId, title, location: loc, type: catType }, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
+      : './img/default-family.jpg');
     const iconSvg = (typeof window.getCategoryIconSvg === 'function')
       ? window.getCategoryIconSvg({ title, type: catType })
       : '';
     const notes = loadJson(NOTES_KEY, {});
     const gears = loadJson(GEAR_KEY, {});
     const gearList = Array.isArray(gears[evId]) ? gears[evId] : [];
-    const hasLoc = Boolean(loc && loc.trim());
-    const isSki = /ski|madarao|滑雪|斑尾/i.test(`${title} ${loc} ${catType}`);
-    const gMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc || title)}`;
     const badgeTime = [dateStr ? dateStr.slice(5).replace('-', '/') : '', timeStr].filter(Boolean).join(' · ');
+
+    // Tiered Smart Action Resolver (Flighty / Apple Wallet / Wanderlog style)
+    const combined = `${title} ${loc} ${noteText}`;
+    const codeMatch = noteText.match(/代碼[：:]\s*([A-Z0-9-]+)/i) || title.match(/\b(BR\d+|WK\d+)\b/i);
+    const copyCode = codeMatch ? codeMatch[1] : '';
+
+    // Parse origin -> destination from title or location
+    let origLoc = '';
+    let destLoc = '';
+    const routeSrc = loc.includes('→') ? loc : (title.includes('→') ? title : '');
+    if (routeSrc) {
+      const parts = routeSrc.split('→').map((s) => s.replace(/^.*?(?:航空|新幹線|巴士)\s*/, '').trim());
+      origLoc = parts[0] || '';
+      destLoc = parts[1] || '';
+    }
+    const mapUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+    const primaryBtns = [];
+    const secBtns = [];
+    let infoNote = '';
+
+    if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
+      const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
+      infoNote = isFromTpe
+        ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號（銀卡 18 號專屬）'
+        : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳（長榮航空櫃台）';
+      primaryBtns.push(`<a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>`);
+      if (/nrt|東京|成田|日本/i.test(combined)) {
+        primaryBtns.push(`<a class="btn primary" href="https://vjw-lp.digital.go.jp/zh-hant/" target="_blank" rel="noopener">🇯🇵 Visit Japan Web</a>`);
+      }
+      const origQ = origLoc === 'TPE' ? 'Taoyuan International Airport Terminal 2' : (origLoc === 'NRT' ? 'Narita International Airport Terminal 1' : origLoc);
+      const destQ = destLoc === 'NRT' ? 'Narita International Airport Terminal 1' : (destLoc === 'TPE' ? 'Taoyuan International Airport Terminal 2' : destLoc);
+      if (origQ) secBtns.push(`<a class="btn-sec-pill" href="${mapUrl(origQ)}" target="_blank" rel="noopener">🛫 出發地圖</a>`);
+      if (destQ) secBtns.push(`<a class="btn-sec-pill" href="${mapUrl(destQ)}" target="_blank" rel="noopener">🏁 目的地圖</a>`);
+      const floorUrl = isFromTpe
+        ? 'https://www.taoyuan-airport.com/map_t2'
+        : 'https://www.narita-airport.jp/zh-tw/map/';
+      secBtns.push(`<a class="btn-sec-pill" href="${floorUrl}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>`);
+    } else if (catType === 'stay') {
+      if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 飯店地圖</a>`);
+      primaryBtns.push(`<button type="button" class="btn booking" data-big-card-title="${title}" data-big-card-loc="${loc || title}">🚕 司機大字卡</button>`);
+    } else if (catType === 'transfer') {
+      if (origLoc && destLoc) {
+        primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(origLoc)}" target="_blank" rel="noopener">🛫 出發地圖</a>`);
+        primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(destLoc)}" target="_blank" rel="noopener">🏁 目的地圖</a>`);
+      } else if (loc) {
+        primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 站牌地圖</a>`);
+      }
+      if (/willer/i.test(combined)) {
+        secBtns.push(`<a class="btn-sec-pill" href="https://willer-travel.com/en/" target="_blank" rel="noopener">🌐 WILLER 官網</a>`);
+      }
+      if (/新幹線|shinkansen/i.test(combined)) {
+        secBtns.push(`<a class="btn-sec-pill" href="https://traininfo.jreast.co.jp/train_info/e/shinkansen.aspx" target="_blank" rel="noopener">🚄 JR 運行時刻</a>`);
+      }
+    } else if (catType === 'ski') {
+      primaryBtns.push(`<a class="btn snow" href="https://www.snow-forecast.com/resorts/Madarao/6day/mid" target="_blank" rel="noopener">❄️ 斑尾雪況</a>`);
+      if (loc) secBtns.push(`<a class="btn-sec-pill" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 雪場地圖</a>`);
+      secBtns.push(`<a class="btn-sec-pill" href="https://www.madarao.jp/ski" target="_blank" rel="noopener">🌐 雪場官網</a>`);
+    } else if (catType === 'option') {
+      // Pure gear/checklist: intentionally zero map buttons
+    } else {
+      if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 Google 地圖</a>`);
+    }
+    if (itemUrl) secBtns.push(`<a class="btn-sec-pill" href="${itemUrl}" target="_blank" rel="noopener">🌐 官網</a>`);
+    if (itemTel) secBtns.push(`<a class="btn-sec-pill" href="tel:${itemTel}">📞 電話</a>`);
 
     insp.innerHTML = `
       <div class="insp-photo">
@@ -881,13 +944,11 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       </div>
       <div class="insp-body-clean">
         <div style="display:flex;align-items:center;gap:8px;font-size:1.1rem;font-weight:900;color:#1e235c;margin-bottom:4px">${iconSvg}<span>${title}</span></div>
-        ${hasLoc ? `<div style="font-size:0.84rem;color:#3d3630;margin-bottom:8px">📍 ${loc}</div>` : ''}
-        ${noteText ? `<div style="font-size:0.82rem;color:#0f766e;background:rgba(13,148,136,0.12);padding:5px 10px;border-radius:10px;margin-bottom:10px;font-weight:700">${noteText}</div>` : ''}
-        <div class="btn-row" style="margin-bottom:12px">
-          ${hasLoc ? `<a class="btn map-nav" href="${gMap}" target="_blank" rel="noopener">📍 Google 地圖</a>` : ''}
-          ${isSki ? `<a class="btn snow" href="https://www.snow-forecast.com/resorts/Madarao/6day/mid" target="_blank" rel="noopener">❄️ 斑尾雪況</a>` : ''}
-          ${noteText ? `<button type="button" class="btn booking v18-copy-code" data-copy-code="${noteText.replace(/^代碼：/, '')}">📋 複製代碼</button>` : ''}
-        </div>
+        ${loc ? `<div style="font-size:0.84rem;color:#3d3630;margin-bottom:6px">📍 ${loc}</div>` : ''}
+        ${infoNote ? `<div class="insp-info-note">${infoNote}</div>` : ''}
+        ${noteText ? `<div style="margin-bottom:10px">${copyCode ? `<button type="button" class="code-copy-pill v18-copy-code" data-copy-code="${copyCode}">📋 ${noteText}</button>` : `<div class="insp-info-note">${noteText}</div>`}</div>` : ''}
+        ${primaryBtns.length ? `<div class="btn-row" style="margin-bottom:8px">${primaryBtns.join('')}</div>` : ''}
+        ${secBtns.length ? `<div class="btn-row" style="margin-bottom:12px">${secBtns.join('')}</div>` : ''}
         <div style="margin-bottom:10px">
           <div style="font-size:0.82rem;font-weight:800;color:#1f1b18;margin-bottom:4px">🎒 必帶 / 準備物品</div>
           <div style="display:flex;gap:6px;margin-bottom:6px">
@@ -1682,3 +1743,26 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   layoutObs.observe(document.body, { childList: true, subtree: true });
   setTimeout(applyLayoutPrefs, 380);
 })();
+
+/* v29.9: Full-Screen Taxi / Hotel Front-Desk Big Card Modal */
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-big-card-title]');
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  let modal = document.getElementById('v29BigCardModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'v29BigCardModal';
+    modal.className = 'big-card-backdrop';
+    modal.addEventListener('click', () => modal.remove());
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `
+    <div class="big-card-sheet" onclick="event.stopPropagation()">
+      <div style="font-size:0.9rem;font-weight:800;color:#0f766e;margin-bottom:8px">🚕 計程車司機 ／ 🏨 飯店櫃檯大字卡</div>
+      <div style="font-size:1.75rem;font-weight:900;color:#0f172a;line-height:1.25;margin-bottom:10px">${btn.dataset.bigCardTitle}</div>
+      <div style="font-size:1.15rem;font-weight:700;color:#334155;margin-bottom:18px">📍 ${btn.dataset.bigCardLoc}</div>
+      <button type="button" class="btn primary" style="width:100%;justify-content:center" onclick="document.getElementById('v29BigCardModal').remove()">✕ 關閉大字卡</button>
+    </div>`;
+});

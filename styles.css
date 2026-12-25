@@ -2422,3 +2422,70 @@ body.layout-edit-mode [data-block-id] > .block-ctrl-bar {
 .block-ctrl-btn:hover {
   background: rgba(56, 189, 248, 0.28);
 }
+
+/* ===== v29.9: Tiered Action Pills, Clickable Code Copy Pill & Taxi Big-Card Modal ===== */
+.insp-info-note {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f766e;
+  background: rgba(13, 148, 136, 0.12);
+  padding: 6px 10px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.code-copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px dashed rgba(14, 76, 122, 0.42);
+  padding: 5px 12px;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 180ms ease, transform 120ms ease;
+}
+.code-copy-pill:active { transform: scale(0.96); }
+
+.btn-sec-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px !important;
+  min-height: 30px !important;
+  border-radius: 9999px;
+  border: 1px solid rgba(14, 76, 122, 0.24);
+  background: rgba(255, 255, 255, 0.88);
+  color: #1e235c;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn-sec-pill:hover {
+  background: #ffffff;
+  border-color: #0284c7;
+}
+
+.big-card-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.big-card-sheet {
+  width: min(460px, 94vw);
+  background: #ffffff;
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
