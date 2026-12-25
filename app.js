@@ -687,17 +687,6 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       if (c !== card) c.classList.remove('is-open');
     });
     card.classList.toggle('is-open', !wasOpen);
-    if (!wasOpen) {
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          const rect = card.getBoundingClientRect();
-          const overflow = rect.bottom - (window.innerHeight - 16);
-          if (overflow > 0) {
-            window.scrollBy({ top: Math.min(overflow + 20, 220), behavior: 'smooth' });
-          }
-        }, 290);
-      });
-    }
     if (typeof window.__syncDeskInspector === 'function') {
       window.__syncDeskInspector(card);
     }

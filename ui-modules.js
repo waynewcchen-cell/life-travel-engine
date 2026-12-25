@@ -362,7 +362,22 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         ${
           isMicroVisible(settings, 'daily', 'timeline')
             ? `<div class="day-gutter">📅 ${rangeLabel}（${events.length} 筆）</div>
-               <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
+               <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">${events.length ? (() => {
+                 const wk = ['日', '一', '二', '三', '四', '五', '六'];
+                 let lastDate = '';
+                 return events.map((e) => {
+                   const dStr = (e.date || (e.startAt ? e.startAt.slice(0, 10) : '')).slice(0, 10);
+                   let header = '';
+                   if (dStr && dStr !== lastDate) {
+                     lastDate = dStr;
+                     const dt = new Date(dStr + 'T00:00:00');
+                     const mmdd = dStr.slice(5).replace('-', '/');
+                     const w = Number.isNaN(dt.getTime()) ? '' : ` 週${wk[dt.getDay()]}`;
+                     header = `<div class="day-gutter" style="margin-top:8px"><span class="tag">${mmdd}${w}</span></div>`;
+                   }
+                   return header + renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail');
+                 }).join('');
+               })() : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
             : ''
         }
         ${isMicroVisible(settings, 'daily', 'routeMap') ? `
