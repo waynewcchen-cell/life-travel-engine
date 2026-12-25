@@ -1478,3 +1478,162 @@ html[data-sky="night"] .p-bg-img {
     padding: 6px 12px;
   }
 }
+
+/* ===== v28.4: 4-Plane Depth Compositing Hero (ny2027-c8k4m7 Parity) ===== */
+.hero {
+  --hero-pos: 68% 48%;
+  position: relative;
+  height: clamp(138px, 19.5vw, 224px);
+  background: #8aa0b8;
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.hero-sky-base {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #c5dff4 0%, #e2eef9 100%);
+  transition: background 0.65s ease;
+}
+#heroStars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: url(./img/bg-ski.jpg) var(--hero-pos)/cover no-repeat;
+  transition: filter 0.65s ease, opacity 0.65s ease;
+}
+.hero-slope {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: url(./img/bg-ski.jpg) var(--hero-pos)/cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.48) 70%, rgba(0, 0, 0, 0.95) 92%);
+  mask-image: linear-gradient(180deg, transparent 0%, transparent 48%, rgba(0, 0, 0, 0.48) 70%, rgba(0, 0, 0, 0.95) 92%);
+  opacity: 0;
+  transition: opacity 0.65s ease, filter 0.65s ease;
+}
+.hero-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.65s ease, background 0.65s ease;
+}
+.hero-skiers-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  transition: filter 0.65s ease;
+}
+.hero-skiers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url(./img/bg-ski.jpg) var(--hero-pos)/cover no-repeat;
+  -webkit-mask: url(./img/mask-hero-skiers.png) var(--hero-pos)/cover no-repeat;
+  mask: url(./img/mask-hero-skiers.png) var(--hero-pos)/cover no-repeat;
+  opacity: 0.94;
+  transition: opacity 0.55s ease, filter 0.65s ease;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(16, 26, 40, 0) 0%, rgba(16, 26, 40, 0.08) 58%, rgba(18, 22, 30, 0.56) 100%);
+  transition: background 0.65s ease;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 14px;
+  z-index: 7;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--bg));
+  transition: background 0.65s ease;
+}
+.hero .wrap {
+  position: relative;
+  z-index: 8;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px 15px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.trip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(16, 32, 58, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 3px 11px;
+  border-radius: 9999px;
+}
+.sky-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.sky-dot {
+  font-size: 10.5px;
+  opacity: 0.75;
+  padding-left: 5px;
+  border-left: 1px solid var(--line-strong);
+}
+
+html[data-sky="night"] .hero-sky-base {
+  background: linear-gradient(180deg, #071022 0%, #0f1e3a 100%);
+}
+html[data-sky="night"] #heroStars {
+  opacity: 0.85;
+}
+html[data-sky="night"] .hero-bg {
+  filter: brightness(0.62) saturate(0.85);
+}
+html[data-sky="night"] .sky-btn {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+body.calm #heroStars {
+  display: none !important;
+}
