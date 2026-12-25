@@ -1755,3 +1755,19 @@ html[data-sky="night"] .desk-inspector textarea {
   background: #ffffff !important;
   color: #0f172a !important;
 }
+
+/* ===== v29.0: Bright Hero + Zero-Scrollbox Full-Page Flow ===== */
+html[data-sky="night"] .hero::before {
+  background: linear-gradient(180deg, rgba(16, 26, 40, 0) 0%, rgba(18, 22, 30, 0.25) 100%) !important;
+}
+html[data-sky="night"] .hero-bg {
+  opacity: 1 !important;
+}
+.cal-list-wrap,
+#dailyMount,
+#dailyMount > section,
+#dailyMount .card {
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+}

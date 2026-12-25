@@ -996,3 +996,21 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     return orig ? orig(item, calType) : './img/default-family.jpg';
   };
 })();
+
+/* v29.0: Enforce 3-Tier Keyword/Category Priority BEFORE stale imageUrl */
+(() => {
+  window.resolveEventBanner = function resolveEventBanner(item = {}, calType = 'family') {
+    const text = `${item.title || ''} ${item.category || ''} ${item.location || ''} ${item.type || ''}`.toLowerCase();
+    if (/裝備|檢查|打包|行李|gear|packing|option/.test(text)) return './img/pass-madarao.jpg';
+    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(text)) return './img/banner-eva.jpg';
+    if (/shinkansen|新幹線/.test(text)) return './img/banner-shinkansen.jpg';
+    if (/willer|bus|巴士|客運/.test(text)) return './img/pass-willer.jpg';
+    if (/van|接送|包車|機場接送|transfer/.test(text)) return './img/banner-van.jpg';
+    if (/ski|madarao|滑雪|斑尾|雪具/.test(text)) return './img/pass-madarao.jpg';
+    if (/hotel|mimaru|stay|住宿|飯店|民宿|check-in/.test(text)) return './img/pass-mimaru.jpg';
+    if (/medical|clinic|dentist|醫療|診所|牙醫/.test(text)) return /牙|dentist/.test(text) ? './img/scene-dentist.png' : './img/scene-clinic.jpg';
+    if (/food|dining|ramen|sushi|餐|食|拉麵|燒肉|壽司|晚餐|午餐/.test(text)) return /台灣|新竹|台北|竹北/.test(text) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
+    if (item.imageUrl || item.bannerUrl) return item.imageUrl || item.bannerUrl;
+    return calType === 'personal' ? './img/default-visit.jpg' : './img/default-family.jpg';
+  };
+})();
