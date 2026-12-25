@@ -696,6 +696,14 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       }
       return;
     }
+    if (window.innerWidth >= 860) {
+      document.querySelectorAll('.puzzle-card.is-active').forEach((c) => c.classList.remove('is-active'));
+      card.classList.add('is-active');
+      if (typeof window.__syncDeskInspector === 'function') {
+        window.__syncDeskInspector(card);
+      }
+      return;
+    }
     const beforeTop = card.getBoundingClientRect().top;
     const wasOpen = card.classList.contains('is-open');
     document.querySelectorAll('.puzzle-card.is-open').forEach((c) => {
@@ -705,9 +713,6 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     const delta = card.getBoundingClientRect().top - beforeTop;
     if (Math.abs(delta) > 1) {
       window.scrollBy({ top: delta, behavior: 'instant' });
-    }
-    if (window.innerWidth >= 860 && typeof window.__syncDeskInspector === 'function') {
-      window.__syncDeskInspector(card);
     }
   });
 })();
@@ -830,56 +835,61 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
   }
 
   window.__syncDeskInspector = function syncDeskInspector(card) {
-    let insp = document.getElementById('v25DeskInspector');
-    const split = document.querySelector('.daily-split');
-    if (!insp && split) {
-      insp = document.createElement('aside');
-      insp.id = 'v25DeskInspector';
-      insp.className = 'desk-inspector';
-      split.appendChild(insp);
-    }
+    const insp = document.getElementById('v25DeskInspector');
     if (!insp || !card) return;
     const evId = card.dataset.evId || card.querySelector('.trip-title')?.textContent?.trim() || 'event';
     const title = card.querySelector('.trip-title')?.textContent?.trim() || '行程詳情';
-    const time = card.querySelector('.trip-time')?.textContent?.trim() || '';
-    const loc = card.dataset.loc || title;
-    const media = typeof window.selectEventMedia === 'function' ? window.selectEventMedia({ id: evId, title, type: card.dataset.type || '' }) : { mode: 'gradient' };
+    const dateStr = card.dataset.date || '';
+    const timeStr = card.dataset.time || card.querySelector('.c-time')?.textContent?.trim() || '';
+    const loc = card.dataset.loc || '';
+    const noteText = card.dataset.note || '';
+    const catType = card.dataset.type || '';
     const heroImg = (typeof window.resolveEventBanner === 'function')
-      ? window.resolveEventBanner({ title, location: loc, type: card.dataset.type || '' }, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
-      : (media.url || './img/default-family.jpg');
+      ? window.resolveEventBanner({ title, location: loc, type: catType }, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
+      : './img/default-family.jpg';
+    const iconSvg = (typeof window.getCategoryIconSvg === 'function')
+      ? window.getCategoryIconSvg({ title, type: catType })
+      : '';
     const notes = loadJson(NOTES_KEY, {});
     const gears = loadJson(GEAR_KEY, {});
     const gearList = Array.isArray(gears[evId]) ? gears[evId] : [];
-    const hasLoc = Boolean(card.dataset.loc && card.dataset.loc.trim());
-    const isSki = /ski|madarao|滑雪|斑尾/i.test(`${title} ${loc} ${card.dataset.type || ''}`);
-    const gMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`;
+    const hasLoc = Boolean(loc && loc.trim());
+    const isSki = /ski|madarao|滑雪|斑尾/i.test(`${title} ${loc} ${catType}`);
+    const gMap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc || title)}`;
+    const badgeTime = [dateStr ? dateStr.slice(5).replace('-', '/') : '', timeStr].filter(Boolean).join(' · ');
 
     insp.innerHTML = `
-      <div class="inspector-hero">
+      <div class="insp-photo">
         <img src="${heroImg}" alt="${title}" loading="lazy" decoding="async" onerror="this.src='./img/default-family.jpg'" />
-        <button type="button" class="inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
-      </div>
-      <div style="font-size:1.05rem;font-weight:700;margin-bottom:0.2rem">${title}</div>
-      <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.65rem">${time}${hasLoc ? ` · 📍 ${loc}` : ''}</div>
-      <div class="card-actions" style="margin-bottom:0.75rem">
-        ${hasLoc ? `<a class="btn-sem map-nav" href="${gMap}" target="_blank" rel="noopener">📍 Google 地圖</a>` : ''}
-        ${isSki ? `<a class="btn-sem snow" href="https://www.snow-forecast.com/resorts/Madarao/6day/mid" target="_blank" rel="noopener">❄️ 雪況</a>` : ''}
-        <button type="button" class="btn-sem v18-copy-code" data-copy-code="${loc}">📋 複製代碼</button>
-      </div>
-      <div style="margin-bottom:0.75rem">
-        <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.35rem">🎒 必帶物品</div>
-        <div style="display:flex;gap:0.35rem;margin-bottom:0.4rem">
-          <input id="v25GearInput" type="text" placeholder="新增必帶物品…" style="flex:1;padding:0.35rem 0.75rem;border-radius:9999px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink)" />
-          <button type="button" id="v25AddGearBtn" class="btn-sem">＋</button>
+        <div class="insp-tl-row">
+          ${badgeTime ? `<span class="insp-badge tnum">${badgeTime}</span>` : ''}
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:0.3rem">
-          ${gearList.map((g, i) => `<span class="tag">${g} <button type="button" data-del-gear="${i}" style="border:none;background:none;cursor:pointer;color:var(--red)">✕</button></span>`).join('')}
-        </div>
+        <button type="button" class="swap-img-pill inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
       </div>
-      <div>
-        <div style="font-size:0.82rem;font-weight:700;margin-bottom:0.35rem">📝 家庭筆記</div>
-        <textarea id="v25NoteInput" rows="3" style="width:100%;padding:0.55rem 0.75rem;border-radius:16px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);margin-bottom:0.4rem">${notes[evId] || ''}</textarea>
-        <button type="button" id="v25SaveNoteBtn" class="btn-sem booking">💾 儲存筆記</button>
+      <div class="insp-body-clean">
+        <div style="display:flex;align-items:center;gap:8px;font-size:1.1rem;font-weight:900;color:#1e235c;margin-bottom:4px">${iconSvg}<span>${title}</span></div>
+        ${hasLoc ? `<div style="font-size:0.84rem;color:#3d3630;margin-bottom:8px">📍 ${loc}</div>` : ''}
+        ${noteText ? `<div style="font-size:0.82rem;color:#0f766e;background:rgba(13,148,136,0.12);padding:5px 10px;border-radius:10px;margin-bottom:10px;font-weight:700">${noteText}</div>` : ''}
+        <div class="btn-row" style="margin-bottom:12px">
+          ${hasLoc ? `<a class="btn map-nav" href="${gMap}" target="_blank" rel="noopener">📍 Google 地圖</a>` : ''}
+          ${isSki ? `<a class="btn snow" href="https://www.snow-forecast.com/resorts/Madarao/6day/mid" target="_blank" rel="noopener">❄️ 斑尾雪況</a>` : ''}
+          ${noteText ? `<button type="button" class="btn booking v18-copy-code" data-copy-code="${noteText.replace(/^代碼：/, '')}">📋 複製代碼</button>` : ''}
+        </div>
+        <div style="margin-bottom:10px">
+          <div style="font-size:0.82rem;font-weight:800;color:#1f1b18;margin-bottom:4px">🎒 必帶 / 準備物品</div>
+          <div style="display:flex;gap:6px;margin-bottom:6px">
+            <input id="v25GearInput" type="text" placeholder="手動新增必帶物品（如：行動電源、雨傘）" style="flex:1;padding:6px 12px;border-radius:9999px;border:1px solid rgba(14,76,122,0.22);background:#fff;color:#0f172a" />
+            <button type="button" id="v25AddGearBtn" class="btn primary">＋ 新增</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px">
+            ${gearList.map((g, i) => `<span class="mpill blue">${g} <button type="button" data-del-gear="${i}" style="border:none;background:none;cursor:pointer;color:#dc2626;font-weight:800">✕</button></span>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div style="font-size:0.82rem;font-weight:800;color:#1f1b18;margin-bottom:4px">📝 家庭筆記</div>
+          <textarea id="v25NoteInput" rows="3" placeholder="輸入臨時備忘、已取票、集合點或餐廳筆記..." style="width:100%;padding:8px 10px;border-radius:12px;border:1px solid rgba(14,76,122,0.22);background:#fff;color:#0f172a;margin-bottom:6px">${notes[evId] || ''}</textarea>
+          <button type="button" id="v25SaveNoteBtn" class="btn booking">💾 儲存筆記</button>
+        </div>
       </div>`;
 
     insp.querySelector('[data-rotate-id]')?.addEventListener('click', () => {
@@ -924,14 +934,10 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       btn.addEventListener('click', () => document.getElementById('v25AddModalBackdrop').classList.remove('hidden'));
       bar.prepend(btn);
     }
-    const stack = document.querySelector('.puzzle-stack');
-    if (stack && !stack.closest('.daily-split')) {
-      const split = document.createElement('div');
-      split.className = 'daily-split';
-      stack.parentNode.insertBefore(split, stack);
-      split.appendChild(stack);
-      const first = stack.querySelector('.puzzle-card');
-      if (first) window.__syncDeskInspector(first);
+    const first = document.querySelector('.puzzle-card');
+    if (first && typeof window.__syncDeskInspector === 'function') {
+      first.classList.add('is-active');
+      window.__syncDeskInspector(first);
     }
     renderCustomEvents();
   }

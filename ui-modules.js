@@ -159,17 +159,36 @@ function renderCard(item, showMap, showQr) {
   const bgImg = (typeof window.resolveEventBanner === 'function')
     ? window.resolveEventBanner(item, calType)
     : './img/default-family.jpg';
+  const catType = (() => {
+    const t = `${item.type || ''} ${item.category || ''} ${item.title || ''}`.toLowerCase();
+    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) return 'flight';
+    if (/transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
+    if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) return 'stay';
+    if (/dining|food|ramen|sushi|餐|食|拉麵|燒肉|壽司|晚餐|午餐/.test(t)) return 'dining';
+    if (/ski|madarao|滑雪|斑尾|雪具/.test(t)) return 'ski';
+    if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) return 'medical';
+    if (/civic|戶政|公證|銀行|公務|證件/.test(t)) return 'civic';
+    if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
+    return calType === 'personal' ? 'civic' : 'family';
+  })();
+  const timeLabel = item.time || '全天';
 
   return `
-    <article class="puzzle-card cal-type-${calType}" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
-      <div class="p-bg-img" style="background-image:url('${esc(bgImg)}')"></div>
-      <div class="trip-card-top">
-        <h3 class="trip-title" style="display:flex;align-items:center;gap:6px">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}${esc(item.title)}</h3>
-        ${item.date ? `<span class="trip-time">${esc(item.date)}${item.time ? ` · ${esc(item.time)}` : ''}</span>` : ''}
+    <article class="puzzle-card p-node cal-type-${calType}" data-type="${catType}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(item.note || '')}" data-bg-index="${item.bgIndex || 0}">
+      <div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>
+      <div class="p-hd">
+        <span class="c-ico-clean">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}</span>
+        <div class="c-main">
+          <div class="c-top">
+            <span class="c-time tnum">${esc(timeLabel)}</span>
+            <h3 class="c-title trip-title">${esc(item.title)}</h3>
+          </div>
+          ${item.note ? `<div class="c-pills"><span class="mpill">${esc(item.note)}</span></div>` : ''}
+        </div>
       </div>
-      <div class="puzzle-expand">
-        <div class="puzzle-expand-inner">
-          <div class="trip-meta" style="margin-top:8px">
+      <div class="puzzle-expand p-det">
+        <div class="puzzle-expand-inner p-det-inner">
+          <div class="trip-meta" style="margin-top:6px">
             ${calBadge}
             ${scopeTag}
             <span class="tag card-visual-badge">${esc(visualLabel)}</span>
@@ -177,7 +196,7 @@ function renderCard(item, showMap, showQr) {
             ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
           </div>
           ${item.note ? `<p class="trip-note">${esc(item.note)}</p>` : ''}
-          <div class="card-actions">
+          <div class="card-actions btn-row">
             ${mapHtml}
         ${qrHtml}
         ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
@@ -330,27 +349,17 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const trashCount = (cacheData.trash || []).length;
 
   mountEl.innerHTML = `
-    <section class="hero-banner">
-      <div class="p-bg-img" style="background:${getZeroAiBackdrop(0)}"></div>
-      <div class="hero-mask-1"></div>
-      <div class="hero-mask-2"></div>
-      <div class="hero-content">
-        <h2>行程總覽 · ${rangeLabel}</h2>
-        <p class="muted" style="color:rgba(255,255,255,0.85)">0ms 本機快取 · ${viewMode === 'compact' ? '日常精簡模式' : '旅遊票證大字卡模式'}</p>
-      </div>
-    </section>
-
-    ${isMicroVisible(settings, 'daily', 'reminders') ? renderPinnedReminderBanner(events, reminders) : ''}
     ${isMicroVisible(settings, 'daily', 'weather') ? renderWeatherWidget() : ''}
+    ${isMicroVisible(settings, 'daily', 'reminders') ? renderPinnedReminderBanner(events, reminders) : ''}
 
-    <div class="cal-range-bar">
-      <button type="button" class="sr-btn ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
-      <button type="button" class="sr-btn ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
-      <button type="button" class="sr-btn ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
-      <button type="button" class="sr-btn ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+    <div class="cal-range-bar chips">
+      <button type="button" class="sr-btn chip ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
+      <button type="button" class="sr-btn chip ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
+      <button type="button" class="sr-btn chip ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
+      <button type="button" class="sr-btn chip ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
       <span style="margin-left:auto;display:inline-flex;gap:6px">
-        <button type="button" class="sr-btn ${viewMode === 'compact' ? 'active' : ''}" data-view-mode="compact">日常精簡</button>
-        <button type="button" class="sr-btn ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">旅遊票證大字卡</button>
+        <button type="button" class="sr-btn chip ${viewMode === 'compact' ? 'active' : ''}" data-view-mode="compact">日常精簡</button>
+        <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">旅遊票證大字卡</button>
       </span>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs">
@@ -361,13 +370,12 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       ` : ''}
     </div>
 
-    <div class="desk-inspector">
-      <div>
-        ${isMicroVisible(settings, 'daily', 'keywords') ? `<input id="tab-search-input" class="search-bar" type="search" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" style="margin-bottom:0.75rem" />` : ''}
+    <div class="map-layout">
+      <div class="map-list-col">
+        ${isMicroVisible(settings, 'daily', 'keywords') ? `<input id="tab-search-input" class="search-bar" type="search" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" style="margin-bottom:0.65rem" />` : ''}
         ${
           isMicroVisible(settings, 'daily', 'timeline')
-            ? `<div class="day-gutter">📅 ${rangeLabel}（${events.length} 筆）</div>
-               ${events.length ? (() => {
+            ? `${events.length ? (() => {
                  const wkEn = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
                  const todayStr = new Date().toISOString().slice(0, 10);
                  const groups = new Map();
@@ -382,10 +390,10 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
                    const w = dt && !Number.isNaN(dt.getTime()) ? wkEn[dt.getDay()] : '';
                    const isToday = dStr === todayStr;
                    return `<div class="day-block">
-                     <aside class="day-gutter">
-                       <span class="day-mmdd">${mmdd}</span>
-                       ${w ? `<span class="day-wk">${w}</span>` : ''}
-                       ${isToday ? `<span class="tag day-today-badge">TODAY</span>` : ''}
+                     <aside class="day-gutter${isToday ? ' is-today' : ''}">
+                       <span class="dg-md tnum">${mmdd}</span>
+                       ${w ? `<span class="dg-wk">${w}</span>` : ''}
+                       ${isToday ? `<span class="dg-tag">TODAY</span>` : ''}
                      </aside>
                      <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">
                        ${list.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('')}
@@ -410,18 +418,17 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           </section>
         ` : ''}
       </div>
-      <aside class="main-stage">
-        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <aside class="desk-inspector-col">
+        <div id="v25DeskInspector" class="desk-inspector-card card"></div>
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
           <div>
             <strong style="font-size:13.5px">📤 行程摘要分享</strong>
             <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
           </div>
           <button id="inspectorShareBtn" type="button" class="btn-share-ceramic">📤 分享</button>
         </div>
-        ${isMicroVisible(settings, 'daily', 'weather') ? `<div class="weather-tile"><span>⛅ 目的地天氣</span><strong>14°C · 舒適</strong></div>` : ''}
-        ${isMicroVisible(settings, 'daily', 'reminders') ? `<div class="reminder-box"><strong>📌 近期提醒與家庭筆記</strong><div>${reminders.map(esc).join(' · ')}</div></div>` : ''}
-        <div class="card">
-          <h3>💱 日幣／多幣別速算</h3>
+        <div class="card" style="padding:12px 14px">
+          <h3 style="margin-bottom:8px">💱 日幣／多幣別速算</h3>
           <div class="fx-calc-box">
             <div class="fx-calc-row">
               <input id="fxAmountIn" class="fx-calc-input" type="number" inputmode="decimal" value="1000" min="0" aria-label="外幣金額" />
