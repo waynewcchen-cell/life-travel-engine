@@ -10,6 +10,24 @@
   <title>Life Travel Engine</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230284c7'%3E%3Cpath d='M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z'/%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.json" />
+  <script>
+    (function () {
+      try {
+        var sky = localStorage.getItem('life_sky_mode');
+        if (!sky) {
+          var h = new Date().getHours();
+          if (h >= 19 || h < 5 || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            sky = 'night';
+          }
+        }
+        if (sky === 'night') {
+          document.documentElement.setAttribute('data-sky', 'night');
+          var m = document.getElementById('themeColorMeta');
+          if (m) m.setAttribute('content', '#071022');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -20,7 +38,7 @@
     <div class="header-left">
       <span id="brandLogo" class="brand-logo" aria-hidden="true"></span>
       <h1 class="app-title">Life Travel Engine</h1>
-      <span id="appVerBadge" class="mono" style="font-size:11px;padding:2px 6px;border-radius:6px;background:rgba(15,23,42,.08);color:#334155">v18.5 · 12/25</span>
+      <span id="appVerBadge" class="mono" style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--grey-soft);color:var(--muted)">v19 · 12/25</span>
       <span id="user-pill" class="user-pill">wayne</span>
     </div>
     <div class="header-right">
@@ -32,7 +50,7 @@
   </header>
 
   <main id="tabMountPoint" class="wrap main-stage" aria-live="polite"></main>
-  <footer class="app-ver" style="text-align:center;padding:8px 0 84px;font-size:11px;color:var(--muted)"><span id="appVerText" class="mono">v18.5 · 12/25</span> · <span id="syncPill" class="sync-pill offline">離線快取</span></footer>
+  <footer class="app-ver" style="text-align:center;padding:8px 0 84px;font-size:11px;color:var(--muted)"><span id="appVerText" class="mono">v19 · 12/25</span> · <span id="syncPill" class="sync-pill offline">離線快取</span></footer>
 
   <button id="shareFab" class="share-fab" type="button" aria-label="分享行程摘要" title="分享行程摘要">↗</button>
 
@@ -42,10 +60,10 @@
   <aside id="settingsDrawer" class="settings-drawer hidden" aria-label="階層式設定抽屜"></aside>
 
   <script>
-    if (!localStorage.getItem('life_sw_purged_v18_5')) {
-      localStorage.setItem('life_sw_purged_v18_5', '1');
+    if (!localStorage.getItem('life_sw_purged_v19')) {
+      localStorage.setItem('life_sw_purged_v19', '1');
       if ('caches' in window) {
-        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'life-engine-v18.5-static' && k !== 'dynamic-media-cache').map((k) => caches.delete(k)))).catch(() => {});
+        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'life-engine-v19-static' && k !== 'dynamic-media-cache').map((k) => caches.delete(k)))).catch(() => {});
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.update()))).catch(() => {});

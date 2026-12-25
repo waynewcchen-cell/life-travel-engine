@@ -45,6 +45,12 @@ html[data-sky="night"] {
   --green: #6ee7b7;
   --amber-soft: rgba(245, 158, 11, 0.16);
   --amber: #fcd34d;
+  --ice-soft: rgba(34, 211, 238, 0.18);
+  --ice: #67e8f9;
+  --red-soft: rgba(239, 68, 68, 0.18);
+  --red: #fca5a5;
+  --gold-soft: rgba(234, 179, 8, 0.16);
+  --gold: #fde047;
   --grey-soft: rgba(51, 65, 85, 0.55);
 }
 
@@ -293,7 +299,7 @@ body {
 
 .btn-sem {
   min-height: 36px;
-  padding: 0.32rem 0.68rem;
+  padding: 0.34rem 0.72rem;
   border-radius: 10px;
   font-size: 0.78rem;
   font-weight: 700;
@@ -302,13 +308,39 @@ body {
   gap: 0.3rem;
   text-decoration: none;
   cursor: pointer;
-  border: 1px solid transparent;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid rgba(30, 78, 121, 0.22);
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
+
+.btn-sem:hover { filter: brightness(1.06); }
 
 .btn-map-nav { background: var(--green-soft); color: var(--green); border-color: rgba(29, 107, 71, 0.25); }
 .btn-booking { background: var(--amber-soft); color: var(--amber); border-color: rgba(150, 86, 0, 0.25); }
 .btn-snow { background: var(--ice-soft); color: var(--ice); border-color: rgba(14, 116, 144, 0.25); }
 .btn-ghost { background: var(--grey-soft); color: var(--ink-2); border-color: var(--line); }
+
+html[data-sky="night"] .btn-sem {
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.36);
+}
+html[data-sky="night"] .btn-map-nav {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.42);
+}
+html[data-sky="night"] .btn-snow {
+  background: rgba(34, 211, 238, 0.18);
+  color: #67e8f9;
+  border-color: rgba(103, 232, 249, 0.38);
+}
+html[data-sky="night"] .btn-booking {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+  border-color: rgba(252, 211, 77, 0.38);
+}
 
 .qr-drawer {
   margin-top: 0.65rem;

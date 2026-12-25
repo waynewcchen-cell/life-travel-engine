@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md
 
 ## 目前狀態
-- **版本**：`life-engine-v5`
+- **版本**：`life-engine-v19`
 - **架構**：原生 HTML / CSS / Vanilla JS Modules + IndexedDB + Service Worker
 - **已實作功能**：
   - `manifest.json` 與 `sw.js`（靜態殼與動態資料快取分離，`dynamic-media-cache` 上限 25 筆）
@@ -23,5 +23,7 @@
 ## v18.5 實機驗收與 GitHub 備份紀錄（2026/12/25）
 - `life-travel-engine` v18.5 實機驗收通過，已建立 GitHub 倉庫 `https://github.com/waynewcchen-cell/life-travel-engine` 並推送至 `main` 分支（基準 commit `c007958c05f897b6a57572a481b7230279128ffd`，含 `ui-modules.js` 的 `enabledIds` `Set` 防呆修復）。
 
-## 2027/01/09 回國後啟動待辦清單
-- 微調「探索與地圖」分頁深色模式下 Google Maps 連結文字對比度。
+## v19 視覺對齊與深色對比度修正（2026/12/25）
+- 修正深色模式（`data-sky="night"`）下「探索與地圖」與首頁卡片中 Google Maps、Apple 地圖外部連結的按鈕層級與對比度。
+- 新增 `index.html` 預載入深色背景防閃白腳本與 `appVerBadge` 深色模式適配，並更新版號為 `v19`（`APP_VERSION`、`index.html`、`sw.js` 快取名稱 `life-engine-v19`）。
+- 完成 `data/seed/daily-30d.json`、`BUILTIN_L3_FALLBACK`（`L3-202701-madarao-ski`、`L3-202702-kl-bbcc`）與 `BUILTIN_EXPLORE_SPOTS` 資料欄位檢核。

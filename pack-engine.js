@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v18.5';
+export const APP_VERSION = 'v19';
 export const APP_BUILD_DATE = '12/25';
 const VALID_TYPES = new Set(['transit', 'stay', 'dining', 'ticket', 'task']);
 const VALID_VIS = new Set(['private', 'shared']);
@@ -190,7 +190,7 @@ export function renderSettingsDrawerV7(drawerEl, state, onChange) {
   const { registry, enabledIds, dayRange, micro } = state;
   drawerEl.innerHTML = `
     <div class="settings-head" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(15,23,42,.1)">
-      <strong style="font-size:14px">⚙️ 階層式設定 v18.5</strong>
+      <strong style="font-size:14px">⚙️ 階層式設定 v19</strong>
       <button type="button" id="closeSettingsV7" class="icon-btn" aria-label="關閉設定">✕</button>
     </div>
     <div style="padding:12px 14px;display:grid;gap:14px">

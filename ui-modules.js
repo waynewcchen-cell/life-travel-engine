@@ -407,8 +407,8 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
                   </div>
                   ${it.backupLocation ? `<div class="trip-note" style="margin-bottom:0.35rem">備案：${esc(it.backupLocation)}</div>` : ''}
                   <div class="card-actions">
-                    <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Google Maps</a>
-                    <a href="${aUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem" style="text-decoration:none">Apple 地圖</a>
+                    <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google Maps</a>
+                    <a href="${aUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-snow">🗺️ Apple 地圖</a>
                   </div>
                 </div>
               </div>
