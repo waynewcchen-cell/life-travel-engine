@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v20';
+export const APP_VERSION = 'v21';
 export const APP_BUILD_DATE = '12/25';
 const VALID_TYPES = new Set(['transit', 'stay', 'dining', 'ticket', 'task']);
 const VALID_VIS = new Set(['private', 'shared']);
@@ -121,8 +121,31 @@ export async function loadAndMergeTimeline() {
 
   let daily = [];
   try {
-    const r = await fetch('./data/seed/daily-30d.json');
+    const r = await fetch('./data/seed/daily-30d.json', { cache: 'no-store' });
     if (r.ok) daily = await r.json();
+  } catch (_) {}
+
+  let cachedDaily = [];
+  try {
+    const raw = localStorage.getItem('life_daily_cache');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) cachedDaily = parsed;
+    }
+  } catch (_) {}
+
+  const dailyMap = new Map();
+  for (const ev of cachedDaily) {
+    const key = ev && (ev.eventId || ev.id);
+    if (key) dailyMap.set(key, ev);
+  }
+  for (const ev of (Array.isArray(daily) ? daily : [])) {
+    const key = ev && (ev.eventId || ev.id);
+    if (key) dailyMap.set(key, ev);
+  }
+  const mergedDaily = [...dailyMap.values()];
+  try {
+    if (mergedDaily.length > 0) localStorage.setItem('life_daily_cache', JSON.stringify(mergedDaily));
   } catch (_) {}
 
   const packEvents = [];
@@ -141,7 +164,7 @@ export async function loadAndMergeTimeline() {
     if (Array.isArray(list)) packEvents.push(...list);
   }
 
-  const merged = [...(Array.isArray(daily) ? daily : []), ...packEvents, ...getDraftQueue()]
+  const merged = [...mergedDaily, ...packEvents, ...getDraftQueue()]
     .filter(validateL3Event)
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
 

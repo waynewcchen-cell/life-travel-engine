@@ -1,7 +1,7 @@
 export const MODULE_REGISTRY = [
   {
     id: 'daily',
-    label: '日常 30 天',
+    label: '行事曆',
     icon: 'calendar',
     defaultMounted: true,
     microModules: [

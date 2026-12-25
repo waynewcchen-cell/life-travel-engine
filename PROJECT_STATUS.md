@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md
 
 ## 目前狀態
-- **版本**：`life-engine-v20`
+- **版本**：`life-engine-v21`
 - **架構**：原生 HTML / CSS / Vanilla JS Modules + IndexedDB + Service Worker
 - **已實作功能**：
   - `manifest.json` 與 `sw.js`（靜態殼與動態資料快取分離，`dynamic-media-cache` 上限 25 筆）
@@ -22,6 +22,12 @@
 
 ## v18.5 實機驗收與 GitHub 備份紀錄（2026/12/25）
 - `life-travel-engine` v18.5 實機驗收通過，已建立 GitHub 倉庫 `https://github.com/waynewcchen-cell/life-travel-engine` 並推送至 `main` 分支（基準 commit `c007958c05f897b6a57572a481b7230279128ffd`，含 `ui-modules.js` 的 `enabledIds` `Set` 防呆修復）。
+
+## v21 重整防閃白、daily-30d 快取聯集合併與分頁命名統一（2026/12/25）
+- 徹底消除重整閃白：在 `index.html` `<head>` 最上方加入內聯深色底色 `<style>`，並於預載入腳本依 `life_sky_mode` 立即設定 `document.documentElement.style.backgroundColor`。
+- 修正舊快取遮蔽新版 `daily-30d.json`：於 `pack-engine.js` 將本機 fetch 到的 `daily-30d.json` 與 `localStorage` 快取依 `eventId`/`id` 進行聯集合併，確保保留 `ev-transfer-tpe-br198`、`ev-transfer-tpe-br195`、`ev-transfer-tpe-br215`。
+- 統一分頁命名：於 `module-registry.js` 將第一個分頁標籤由「日常 30 天」更名為「行事曆」。
+- 更新版號為 `v21`（`APP_VERSION`、`index.html`、`sw.js` 快取名稱 `life-engine-v21`）。
 
 ## v20 行事曆區間、命名統一與真實行程擴充（2026/12/25）
 - 統一介面命名：將「區間設定」更名為「行事曆」，「假期卡包（掛載）」更名為「旅遊行程」。

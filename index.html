@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant" data-sky="day" data-tab="daily">
 <head>
+  <style>html,body{background:#071022;color:#e6eef8;margin:0;}</style>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" id="themeColorMeta" content="#d8e8f6" />
@@ -22,8 +23,11 @@
         }
         if (sky === 'night') {
           document.documentElement.setAttribute('data-sky', 'night');
+          document.documentElement.style.backgroundColor = '#071022';
           var m = document.getElementById('themeColorMeta');
           if (m) m.setAttribute('content', '#071022');
+        } else {
+          document.documentElement.style.backgroundColor = '#d8e8f6';
         }
       } catch (e) {}
     })();
@@ -38,7 +42,7 @@
     <div class="header-left">
       <span id="brandLogo" class="brand-logo" aria-hidden="true"></span>
       <h1 class="app-title">Life Travel Engine</h1>
-      <span id="appVerBadge" class="mono" style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--grey-soft);color:var(--muted)">v20 · 12/25</span>
+      <span id="appVerBadge" class="mono" style="font-size:11px;padding:2px 6px;border-radius:6px;background:var(--grey-soft);color:var(--muted)">v21 · 12/25</span>
       <span id="user-pill" class="user-pill">wayne</span>
     </div>
     <div class="header-right">
@@ -50,7 +54,7 @@
   </header>
 
   <main id="tabMountPoint" class="wrap main-stage" aria-live="polite"></main>
-  <footer class="app-ver" style="text-align:center;padding:8px 0 84px;font-size:11px;color:var(--muted)"><span id="appVerText" class="mono">v20 · 12/25</span> · <span id="syncPill" class="sync-pill offline">離線快取</span></footer>
+  <footer class="app-ver" style="text-align:center;padding:8px 0 84px;font-size:11px;color:var(--muted)"><span id="appVerText" class="mono">v21 · 12/25</span> · <span id="syncPill" class="sync-pill offline">離線快取</span></footer>
 
   <button id="shareFab" class="share-fab" type="button" aria-label="分享行程摘要" title="分享行程摘要">↗</button>
 
@@ -63,7 +67,7 @@
     if (!localStorage.getItem('life_sw_purged_v20')) {
       localStorage.setItem('life_sw_purged_v20', '1');
       if ('caches' in window) {
-        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'life-engine-v20-static' && k !== 'dynamic-media-cache').map((k) => caches.delete(k)))).catch(() => {});
+        caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== 'life-engine-v21-static' && k !== 'dynamic-media-cache').map((k) => caches.delete(k)))).catch(() => {});
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.update()))).catch(() => {});
