@@ -1715,3 +1715,25 @@ html[data-sky="night"] .hero::before {
 html[data-sky="night"] .p-bg-img {
   opacity: 0.34;
 }
+
+/* ===== v28.10: Fix Light-Mode Card Contrast & Container Clipping ===== */
+html:not([data-sky="night"]) .puzzle-card {
+  background: var(--surface-solid, #fffdfa);
+  color: #1f1b18;
+}
+html:not([data-sky="night"]) .puzzle-card .trip-title {
+  color: #1f1b18 !important;
+}
+html:not([data-sky="night"]) .puzzle-card .trip-time,
+html:not([data-sky="night"]) .puzzle-card .trip-note {
+  color: #3d3630 !important;
+}
+
+.daily-split,
+.day-block,
+.puzzle-stack,
+#dailyMount,
+.tab-panel {
+  overflow: visible !important;
+  max-height: none !important;
+}
