@@ -2349,3 +2349,12 @@ html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) .muted {
   min-height: 24px !important;
 }
 .wx-ord-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* ===== v29.7: Focus-Safe Search Bar ===== */
+#tab-search-input {
+  position: relative;
+  z-index: 6;
+  pointer-events: auto !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}

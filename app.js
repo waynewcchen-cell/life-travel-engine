@@ -1461,3 +1461,84 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   wxObs.observe(document.body, { childList: true, subtree: true });
   setTimeout(renderWxHost, 300);
 })();
+
+/* ===== v29.7: Delegated Live Search (Never Loses Focus) + Dynamic Quick-Filter Chips ===== */
+(() => {
+  function applyDailySearchFilter(rawVal = '') {
+    const kw = String(rawVal || '').trim().toLowerCase();
+    document.querySelectorAll('.day-block').forEach((block) => {
+      let vis = 0;
+      block.querySelectorAll('.puzzle-card').forEach((card) => {
+        const hay = `${card.textContent || ''} ${card.dataset.loc || ''} ${card.dataset.note || ''} ${card.dataset.catLabel || ''}`.toLowerCase();
+        const ok = !kw || hay.includes(kw);
+        card.style.display = ok ? '' : 'none';
+        if (ok) vis++;
+      });
+      block.style.display = vis > 0 ? '' : 'none';
+    });
+    document.querySelectorAll('#quickFilterChips [data-qf]').forEach((btn) => {
+      const q = (btn.dataset.qf || '').toLowerCase();
+      btn.classList.toggle('active', (!kw && !q) || (kw && q === kw));
+    });
+  }
+
+  document.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'tab-search-input') {
+      applyDailySearchFilter(e.target.value);
+    }
+  });
+
+  ['mousedown', 'pointerdown', 'click'].forEach((evt) => {
+    document.addEventListener(evt, (e) => {
+      if (e.target && e.target.id === 'tab-search-input') {
+        e.stopPropagation();
+      }
+    }, true);
+  });
+
+  function renderQuickFilterChips() {
+    const host = document.getElementById('quickFilterChips');
+    if (!host || host.dataset.built === '1') return;
+    const cards = Array.from(document.querySelectorAll('.day-block .puzzle-card'));
+    if (!cards.length) return;
+    host.dataset.built = '1';
+
+    const suggestions = [];
+    const seen = new Set();
+    const pushSug = (label, query) => {
+      const key = query.toLowerCase();
+      if (!label || !query || seen.has(key)) return;
+      seen.add(key);
+      suggestions.push({ label, query });
+    };
+
+    cards.forEach((c) => {
+      const cat = c.dataset.catLabel || '';
+      if (cat) pushSug(cat, cat);
+    });
+    cards.forEach((c) => {
+      const loc = (c.dataset.loc || '').split(/[→/｜]/)[0].trim();
+      if (loc && loc.length <= 10) pushSug(`📍 ${loc}`, loc);
+    });
+
+    const curKw = (document.getElementById('tab-search-input')?.value || '').trim().toLowerCase();
+    host.innerHTML = [
+      `<button type="button" class="chip ${!curKw ? 'active' : ''}" data-qf="">全部 (${cards.length})</button>`,
+      ...suggestions.slice(0, 8).map((s) => `<button type="button" class="chip ${curKw === s.query.toLowerCase() ? 'active' : ''}" data-qf="${s.query}">${s.label}</button>`)
+    ].join('');
+
+    host.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-qf]');
+      if (!btn) return;
+      e.stopPropagation();
+      const q = btn.dataset.qf || '';
+      const inp = document.getElementById('tab-search-input');
+      if (inp) inp.value = q;
+      applyDailySearchFilter(q);
+    });
+  }
+
+  const qfObs = new MutationObserver(renderQuickFilterChips);
+  qfObs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(renderQuickFilterChips, 350);
+})();

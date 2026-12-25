@@ -393,7 +393,11 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
 
     <div class="map-layout">
       <div class="map-list-col">
-        ${isMicroVisible(settings, 'daily', 'keywords') ? `<input id="tab-search-input" class="search-bar" type="search" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" style="margin-bottom:0.65rem" />` : ''}
+        ${isMicroVisible(settings, 'daily', 'keywords') ? `
+          <div class="search-wrap" style="margin-bottom:0.65rem">
+            <input id="tab-search-input" class="search-bar" type="text" inputmode="search" autocomplete="off" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" />
+            <div id="quickFilterChips" class="chips" style="margin-top:6px"></div>
+          </div>` : ''}
         ${
           isMicroVisible(settings, 'daily', 'timeline')
             ? `${events.length ? (() => {
