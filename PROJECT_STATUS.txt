@@ -16,3 +16,8 @@ Current Version: v25 (2026-12-25)
 - Silenced NAS profile/rules 403/offline errors; stabilized media fallback
 - Calibrated dark-mode card & Maps button contrast
 - Bumped to v27 (index.html, sw.js life-engine-v27 / dynamic-media-cache-v27)
+
+[v27.1 - 2026-12-26]
+- Fixed night-mode private/base .puzzle-card title contrast (#f8fafc on dark slate)
+- Disabled automatic startup NAS fetch by default (local cache first, zero 403)
+- Bumped to v27.1

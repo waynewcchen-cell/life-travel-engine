@@ -333,7 +333,11 @@ function openSettingsDrawer() {
   };
 }
 
-async function runBackgroundSync() {
+async function runBackgroundSync(force = false) {
+  if (!force && localStorage.getItem('life_nas_auto_sync') !== '1') {
+    setStatusBadge('offline');
+    return;
+  }
   setStatusBadge('syncing');
   const result = await probeNas(currentSettings.nasUrl, currentSettings.user);
   if (result.familyRules) currentCache.familyRules = result.familyRules;

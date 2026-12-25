@@ -1174,3 +1174,14 @@ html[data-sky="night"] .exp-item .btn-snow {
   color: #0c4a6e;
   border-color: #7dd3fc;
 }
+
+/* === v27.1: Ensure base/private .puzzle-card in night mode has dark surface + crisp white title === */
+html[data-sky="night"] .puzzle-card {
+  background: rgba(30, 41, 59, 0.94);
+  color: #f8fafc;
+}
+html[data-sky="night"] .puzzle-card .trip-title,
+html[data-sky="night"] .puzzle-card h3,
+html[data-sky="night"] .puzzle-card strong {
+  color: #f8fafc;
+}
