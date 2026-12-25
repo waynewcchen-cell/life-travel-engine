@@ -28,3 +28,8 @@
 - 落實全域「零銳角（Zero-Sharp-Corner）」幾何規範（卡片/抽屜 `22px`、手機底抽屜頂部 `26px`、圖片橫幅與 Sticky 標頭 `16px`、代碼/備註框 `12px`、按鈕/標籤/輸入框 `9999px`、多行 `textarea` `16px`、內縮懸浮膠囊識別條）。
 - 導入手風琴 CSS Grid 展開/收合動畫（`280ms`）、`requestAnimationFrame` + `290ms` 捲動視角補償、`align-items: start`、`.btn-tactile` 按鍵微互動與複製按鈕翡翠綠 `#10B981` 狀態回饋（`1400ms` 復原）。
 - 統一卡片內距 `16px`、圖片橫幅固定高度 `128px`，並升版至 `v28`；維持 NAS 雙向同步與新分頁延後至 `2027/01/09` 後之規劃。
+
+## v28.3 (2026-12-26)
+- 實作 `beforeTop` 視覺錨點原地鎖定展開／閉合（`app.js`），徹底根治點按行程或點空白處閉合時跳回表頭的問題，並於桌機版（`>= 860px`）同步右側 `.desk-inspector`。
+- 複製 `ny2027-c8k4m7` 本機圖庫（19 張）至 `img/` 並納入 `sw.js` `STATIC_ASSETS`（`life-engine-v28.3-static`），於 `ui-modules.js` 與 `styles.css` 實作關鍵字配圖對應與 `.p-bg-img` 右側羽化橫幅。
+- 對齊 `.day-block` 與立體圓角 `.day-gutter`（`MM/DD`、英文星期 `SUN`–`SAT`、`TODAY` 徽章），維持暗模式深色高對比與零銳角規範。

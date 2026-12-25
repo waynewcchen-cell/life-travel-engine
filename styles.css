@@ -1401,3 +1401,80 @@ textarea {
 .exp-item.is-open {
   z-index: 8;
 }
+
+/* ===== v28.3: Feathered .p-bg-img & .day-block / .day-gutter ===== */
+.puzzle-card > *:not(.p-bg-img) {
+  position: relative;
+  z-index: 1;
+}
+
+.p-bg-img {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 58%;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.34;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.38) 48%, #000 82%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.38) 48%, #000 82%);
+}
+
+html[data-sky="night"] .p-bg-img {
+  opacity: 0.24;
+}
+
+.day-block {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+.day-block > .day-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 9999px;
+  text-align: center;
+  margin-bottom: 0;
+}
+
+.day-mmdd {
+  font-size: 0.86rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-wk {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.82;
+}
+
+.day-today-badge {
+  font-size: 0.62rem;
+  padding: 1px 6px;
+  background: #0284c7;
+  color: #ffffff;
+}
+
+@media (max-width: 640px) {
+  .day-block {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .day-block > .day-gutter {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 6px 12px;
+  }
+}

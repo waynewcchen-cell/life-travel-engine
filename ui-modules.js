@@ -157,9 +157,22 @@ function renderCard(item, showMap, showQr) {
 
   const visualLabel = pickCardVisual(item);
   const hasPass = Boolean(item.qrUrl || (item.note && /代碼|BR\d+|確認|[A-Z0-9]{5,}/.test(item.note)));
+  const bgImg = (() => {
+    if (item.imageUrl || item.bannerUrl) return item.imageUrl || item.bannerUrl;
+    const text = `${item.title || ''} ${item.category || ''} ${item.location || ''} ${item.type || ''}`.toLowerCase();
+    if (/flight|eva|長榮|航班|機票/.test(text)) return './img/banner-eva.jpg';
+    if (/shinkansen|新幹線/.test(text)) return './img/banner-shinkansen.jpg';
+    if (/willer|bus|巴士|客運/.test(text)) return './img/pass-willer.jpg';
+    if (/van|接送|包車|機場接送/.test(text)) return './img/banner-van.jpg';
+    if (/ski|madarao|滑雪|斑尾|雪具/.test(text)) return './img/pass-madarao.jpg';
+    if (/hotel|mimaru|stay|住宿|飯店|民宿/.test(text)) return './img/pass-mimaru.jpg';
+    if (/food|dining|ramen|sushi|餐|食|拉麵|燒肉|壽司/.test(text)) return /台灣|新竹|台北|竹北/.test(text) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
+    return calType === 'personal' ? './img/default-visit.jpg' : './img/default-family.jpg';
+  })();
 
   return `
     <article class="puzzle-card cal-type-${calType}" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
+      <div class="p-bg-img" style="background-image:url('${esc(bgImg)}')"></div>
       <div class="trip-card-top">
         <h3 class="trip-title">${esc(item.title)}</h3>
         ${item.date ? `<span class="trip-time">${esc(item.date)}${item.time ? ` · ${esc(item.time)}` : ''}</span>` : ''}
@@ -362,22 +375,32 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         ${
           isMicroVisible(settings, 'daily', 'timeline')
             ? `<div class="day-gutter">📅 ${rangeLabel}（${events.length} 筆）</div>
-               <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">${events.length ? (() => {
-                 const wk = ['日', '一', '二', '三', '四', '五', '六'];
-                 let lastDate = '';
-                 return events.map((e) => {
-                   const dStr = (e.date || (e.startAt ? e.startAt.slice(0, 10) : '')).slice(0, 10);
-                   let header = '';
-                   if (dStr && dStr !== lastDate) {
-                     lastDate = dStr;
-                     const dt = new Date(dStr + 'T00:00:00');
-                     const mmdd = dStr.slice(5).replace('-', '/');
-                     const w = Number.isNaN(dt.getTime()) ? '' : ` 週${wk[dt.getDay()]}`;
-                     header = `<div class="day-gutter" style="margin-top:8px"><span class="tag">${mmdd}${w}</span></div>`;
-                   }
-                   return header + renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail');
+               ${events.length ? (() => {
+                 const wkEn = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+                 const todayStr = new Date().toISOString().slice(0, 10);
+                 const groups = new Map();
+                 events.forEach((e) => {
+                   const dStr = (e.date || (e.startAt ? e.startAt.slice(0, 10) : '')).slice(0, 10) || '未定日期';
+                   if (!groups.has(dStr)) groups.set(dStr, []);
+                   groups.get(dStr).push(e);
+                 });
+                 return Array.from(groups.entries()).map(([dStr, list]) => {
+                   const dt = dStr !== '未定日期' ? new Date(dStr + 'T00:00:00') : null;
+                   const mmdd = dStr !== '未定日期' ? dStr.slice(5).replace('-', '/') : 'TBD';
+                   const w = dt && !Number.isNaN(dt.getTime()) ? wkEn[dt.getDay()] : '';
+                   const isToday = dStr === todayStr;
+                   return `<div class="day-block">
+                     <aside class="day-gutter">
+                       <span class="day-mmdd">${mmdd}</span>
+                       ${w ? `<span class="day-wk">${w}</span>` : ''}
+                       ${isToday ? `<span class="tag day-today-badge">TODAY</span>` : ''}
+                     </aside>
+                     <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">
+                       ${list.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('')}
+                     </div>
+                   </div>`;
                  }).join('');
-               })() : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
+               })() : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}`
             : ''
         }
         ${isMicroVisible(settings, 'daily', 'routeMap') ? `

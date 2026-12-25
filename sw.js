@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v28';
+const CACHE_VERSION = 'life-engine-v28.3';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -16,6 +16,25 @@ const STATIC_ASSETS = [
   './core/leaflet-map.js',
   './img/bg-wave-desk.jpg',
   './img/bg-wave-mob.jpg',
+  './img/bg-ski.jpg',
+  './img/pass-eva.jpg',
+  './img/banner-eva.jpg',
+  './img/pass-shinkansen.jpg',
+  './img/banner-shinkansen.jpg',
+  './img/pass-willer.jpg',
+  './img/pass-mimaru.jpg',
+  './img/pass-madarao.jpg',
+  './img/scene-van.jpg',
+  './img/banner-van.jpg',
+  './img/scene-thsr.jpg',
+  './img/scene-nex.jpg',
+  './img/scene-dining-jp.jpg',
+  './img/scene-dining-tw.jpg',
+  './img/scene-dentist.png',
+  './img/scene-clinic.jpg',
+  './img/default-family.jpg',
+  './img/default-visit.jpg',
+  './img/default-business.jpg',
   './db.js',
   './sync.js',
   './pack-engine.js',

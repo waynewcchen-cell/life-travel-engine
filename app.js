@@ -672,22 +672,41 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     }
   };
 
-  // Global click-outside-to-collapse & card expand with smooth scroll-to-top
+  // Global click-outside-to-collapse & card expand with visual-anchor scroll-lock
   document.addEventListener('click', (e) => {
     if (e.target.closest('button, a, input, textarea, select, .trip-note, .qr-drawer')) {
       return;
     }
     const card = e.target.closest('.puzzle-card');
     if (!card) {
-      document.querySelectorAll('.puzzle-card.is-open').forEach((c) => c.classList.remove('is-open'));
+      const openCards = Array.from(document.querySelectorAll('.puzzle-card.is-open'));
+      if (openCards.length) {
+        const refCard = openCards.find((c) => {
+          const r = c.getBoundingClientRect();
+          return r.bottom > 0 && r.top < window.innerHeight;
+        }) || openCards[0];
+        const beforeTop = refCard ? refCard.getBoundingClientRect().top : 0;
+        openCards.forEach((c) => c.classList.remove('is-open'));
+        if (refCard) {
+          const delta = refCard.getBoundingClientRect().top - beforeTop;
+          if (Math.abs(delta) > 1) {
+            window.scrollBy({ top: delta, behavior: 'instant' });
+          }
+        }
+      }
       return;
     }
+    const beforeTop = card.getBoundingClientRect().top;
     const wasOpen = card.classList.contains('is-open');
     document.querySelectorAll('.puzzle-card.is-open').forEach((c) => {
       if (c !== card) c.classList.remove('is-open');
     });
     card.classList.toggle('is-open', !wasOpen);
-    if (typeof window.__syncDeskInspector === 'function') {
+    const delta = card.getBoundingClientRect().top - beforeTop;
+    if (Math.abs(delta) > 1) {
+      window.scrollBy({ top: delta, behavior: 'instant' });
+    }
+    if (window.innerWidth >= 860 && typeof window.__syncDeskInspector === 'function') {
       window.__syncDeskInspector(card);
     }
   });
