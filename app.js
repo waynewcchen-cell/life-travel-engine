@@ -1404,7 +1404,182 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     return calType === 'personal' ? './img/default-visit.jpg' : './img/default-family.jpg';
   };
 
-  // Persist user's "🔄 換圖" selection into learning memory (by event ID + title + location)
+  // Open Interactive Swap-Image Modal (Keyword Search + Next Batch + Local Gallery + Learning Memory + Reset)
+  const SWAP_ZH_DICT = [
+    [/露營|營地|帳篷/, 'campsite tent pine forest landscape'],
+    [/山林|登山|步道|健行/, 'green mountain forest trail'],
+    [/雪山|滑雪|斑尾|雪具/, 'ski resort snow mountain'],
+    [/長榮|飛機|航班|機場/, 'passenger airplane airport runway'],
+    [/新幹線|火車|高鐵/, 'japan shinkansen bullet train'],
+    [/巴士|客運|公車/, 'coach bus highway japan'],
+    [/飯店|住宿|民宿|旅館/, 'modern hotel room interior'],
+    [/拉麵|燒肉|壽司|晚餐|餐廳|美食/, 'japanese restaurant food dish'],
+    [/溫泉|泡湯/, 'japanese onsen hot spring'],
+    [/咖啡|下午茶/, 'afternoon tea coffee cafe'],
+    [/診所|醫院|牙醫/, 'modern medical clinic'],
+    [/公園|海邊|沙灘/, 'scenic nature park beach']
+  ];
+  const LOCAL_GALLERY_META = [
+    { url: './img/pass-madarao.jpg', label: '斑尾滑雪' },
+    { url: './img/bg-ski.jpg', label: '雪山景觀' },
+    { url: './img/banner-eva.jpg', label: '長榮航班' },
+    { url: './img/banner-shinkansen.jpg', label: '北陸新幹線' },
+    { url: './img/pass-willer.jpg', label: 'WILLER 巴士' },
+    { url: './img/banner-van.jpg', label: '機場接送' },
+    { url: './img/pass-mimaru.jpg', label: '住宿飯店' },
+    { url: './img/scene-dining-jp.jpg', label: '日式餐飲' },
+    { url: './img/scene-dining-tw.jpg', label: '台式聚餐' },
+    { url: './img/scene-clinic.jpg', label: '醫療診所' },
+    { url: './img/default-family.jpg', label: '家庭通用' },
+    { url: './img/default-visit.jpg', label: '戶外／拜訪' }
+  ];
+
+  async function searchSwapCandidates(keyword, offset = 0) {
+    const kw = String(keyword || '').trim();
+    const localHits = LOCAL_GALLERY_META.filter((it) => !kw || it.label.includes(kw) || it.url.toLowerCase().includes(kw.toLowerCase()));
+    const onlineHits = [];
+    if (kw && navigator.onLine && !navigator.connection?.saveData) {
+      let enQ = kw;
+      for (const [re, en] of SWAP_ZH_DICT) {
+        if (re.test(kw)) { enQ = en; break; }
+      }
+      try {
+        const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=12&gsroffset=${offset}&gsrsearch=${encodeURIComponent(enQ)}&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
+        const res = await fetch(apiUrl);
+        if (res.ok) {
+          const data = await res.json();
+          const pages = Object.values(data?.query?.pages || {});
+          pages.forEach((p) => {
+            const t = p.title || '';
+            const u = p.imageinfo?.[0]?.thumburl || '';
+            if (u && !/\.svg$|\.tif$|\.pdf$|\b18\d\d\b|\b19[0-7]\d\b|vintage|historic|b&w|black.?and.?white|army|military|soldiers|war/i.test(t)) {
+              onlineHits.push({ url: u, label: t.replace(/^File:/i, '').replace(/\.[^.]+$/, '').slice(0, 20), isOnline: true });
+            }
+          });
+        }
+      } catch (_) {}
+    }
+    return { localHits, onlineHits: onlineHits.slice(0, 9) };
+  }
+
+  function openSwapImgModal(activeCard, evId) {
+    const title = activeCard?.querySelector('.trip-title')?.textContent?.trim() || '';
+    const loc = activeCard?.dataset.loc || '';
+    const inspImg = document.querySelector('#v25DeskInspector .insp-photo img');
+    let curSrc = inspImg?.getAttribute('src') || '';
+    let searchOffset = 0;
+
+    let modal = document.getElementById('v30SwapImgModal');
+    if (modal) modal.remove();
+    modal = document.createElement('div');
+    modal.id = 'v30SwapImgModal';
+    modal.className = 'big-card-backdrop';
+    modal.innerHTML = `
+      <div class="swap-modal-card" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <strong style="font-size:1rem;color:#0f172a">🔄 換圖挑選（${title || '行程圖片'}）</strong>
+          <button type="button" id="swapCloseBtn" class="btn-sec-pill">✕ 關閉</button>
+        </div>
+        <div class="swap-preview">
+          <img id="swapPreviewImg" src="${curSrc}" alt="目前圖片" />
+          <span id="swapTierTag" class="swap-tier-tag">${curSrc.startsWith('http') ? 'Wikimedia 線上' : '本地精選'}</span>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">
+          <input id="swapKwInput" type="text" value="${title}" placeholder="輸入中／英文關鍵字（例：露營、雪山、ramen）" style="flex:1;min-width:160px;padding:6px 12px;border-radius:9999px;border:1px solid rgba(14,76,122,0.28);background:#fff;color:#0f172a" />
+          <button type="button" id="swapSearchBtn" class="btn primary">🔍 搜尋</button>
+          <button type="button" id="swapNextBatchBtn" class="btn snow">🔄 換一批</button>
+          <button type="button" id="swapResetBtn" class="btn-sec-pill">↩️ 還原預設</button>
+        </div>
+        <div class="swap-kw-chips">
+          ${['露營', '雪山', '長榮', '新幹線', '巴士', '飯店', '拉麵', '溫泉'].map((k) => `<button type="button" class="swap-kw-chip" data-swap-kw="${k}">${k}</button>`).join('')}
+        </div>
+        <div id="swapStatusMsg" style="font-size:12px;color:#475569;margin-top:8px">載入候選圖片中…</div>
+        <div id="swapGridHost" class="swap-grid"></div>
+      </div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', () => modal.remove());
+    modal.querySelector('#swapCloseBtn').addEventListener('click', () => modal.remove());
+
+    const kwInput = modal.querySelector('#swapKwInput');
+    const gridHost = modal.querySelector('#swapGridHost');
+    const statusMsg = modal.querySelector('#swapStatusMsg');
+    const previewImg = modal.querySelector('#swapPreviewImg');
+    const tierTag = modal.querySelector('#swapTierTag');
+
+    function applyChosenUrl(url) {
+      curSrc = url;
+      previewImg.src = url;
+      tierTag.textContent = url.startsWith('http') ? '學習記憶 · 線上' : '學習記憶 · 本地';
+      const learned = loadMediaLearning();
+      if (evId) learned[`id:${evId}`] = url;
+      if (title) learned[`title:${title}`] = url;
+      if (loc) learned[`loc:${loc}`] = url;
+      saveMediaLearning(learned);
+      if (inspImg) inspImg.src = url;
+      if (activeCard) {
+        const bg = activeCard.querySelector('.p-bg-img');
+        if (bg) bg.style.backgroundImage = `url('${url}')`;
+        activeCard.dataset.hydratedImg = url;
+        activeCard.dataset.needsMedia = '0';
+      }
+      gridHost.querySelectorAll('.swap-thumb').forEach((b) => b.classList.toggle('is-cur', b.dataset.pickUrl === url));
+    }
+
+    async function runSearch(resetOffset = true) {
+      if (resetOffset) searchOffset = 0;
+      const kw = kwInput.value.trim();
+      statusMsg.textContent = `正在搜尋「${kw || '全部本地圖庫'}」…`;
+      const { localHits, onlineHits } = await searchSwapCandidates(kw, searchOffset);
+      const all = [...onlineHits, ...localHits];
+      statusMsg.textContent = all.length
+        ? `找到 ${onlineHits.length} 張線上彩色圖 ＋ ${localHits.length} 張本地精選（點擊縮圖立即套用並記住偏好）`
+        : '無符合結果，請換個關鍵字或點選下方快選詞';
+      gridHost.innerHTML = all.map((it) => `
+        <button type="button" class="swap-thumb ${curSrc === it.url ? 'is-cur' : ''}" data-pick-url="${it.url}">
+          <img src="${it.url}" alt="${it.label}" loading="lazy" decoding="async" />
+          <span>${it.isOnline ? '🌐 ' : '📁 '}${it.label}</span>
+        </button>`).join('');
+    }
+
+    gridHost.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-pick-url]');
+      if (!b) return;
+      applyChosenUrl(b.dataset.pickUrl);
+    });
+    modal.querySelector('#swapSearchBtn').addEventListener('click', () => runSearch(true));
+    kwInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); runSearch(true); } });
+    modal.querySelector('#swapNextBatchBtn').addEventListener('click', () => {
+      searchOffset += 8;
+      runSearch(false);
+    });
+    modal.querySelectorAll('[data-swap-kw]').forEach((b) => {
+      b.addEventListener('click', () => {
+        kwInput.value = b.dataset.swapKw;
+        runSearch(true);
+      });
+    });
+    modal.querySelector('#swapResetBtn').addEventListener('click', () => {
+      const learned = loadMediaLearning();
+      if (evId) delete learned[`id:${evId}`];
+      if (title) delete learned[`title:${title}`];
+      if (loc) delete learned[`loc:${loc}`];
+      saveMediaLearning(learned);
+      const fallback = window.resolveEventBanner({ id: evId, title, location: loc, type: activeCard?.dataset.type || '' }, activeCard?.classList.contains('cal-type-personal') ? 'personal' : 'family');
+      curSrc = fallback;
+      previewImg.src = fallback;
+      tierTag.textContent = '已還原自動選圖';
+      if (inspImg) inspImg.src = fallback;
+      if (activeCard) {
+        const bg = activeCard.querySelector('.p-bg-img');
+        if (bg) bg.style.backgroundImage = `url('${fallback}')`;
+        delete activeCard.dataset.hydratedImg;
+      }
+      statusMsg.textContent = '已清除此事件的手動選圖記憶，還原為自動 3 層選圖。';
+    });
+
+    runSearch(true);
+  }
+
   document.addEventListener('click', (e) => {
     const rotBtn = e.target.closest('.inspector-rotate-btn');
     if (!rotBtn) return;
@@ -1412,25 +1587,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     e.stopPropagation();
     const activeCard = document.querySelector('.puzzle-card.is-active') || document.querySelector('.puzzle-card.is-open');
     const evId = rotBtn.dataset.rotateId || activeCard?.dataset.evId || '';
-    const title = activeCard?.querySelector('.trip-title')?.textContent?.trim() || '';
-    const loc = activeCard?.dataset.loc || '';
-    const inspImg = document.querySelector('#v25DeskInspector .insp-photo img');
-    const curSrc = inspImg?.getAttribute('src') || '';
-    const curIdx = LOCAL_GALLERY.findIndex((p) => curSrc.endsWith(p.replace('./', '')));
-    const nextImg = LOCAL_GALLERY[(curIdx + 1) % LOCAL_GALLERY.length];
-
-    const learned = loadMediaLearning();
-    if (evId) learned[`id:${evId}`] = nextImg;
-    if (title) learned[`title:${title}`] = nextImg;
-    if (loc) learned[`loc:${loc}`] = nextImg;
-    saveMediaLearning(learned);
-
-    if (inspImg) inspImg.src = nextImg;
-    if (activeCard) {
-      const bg = activeCard.querySelector('.p-bg-img');
-      if (bg) bg.style.backgroundImage = `url('${nextImg}')`;
-      activeCard.dataset.needsMedia = '0';
-    }
+    openSwapImgModal(activeCard, evId);
   });
 
   // FX inputs are already rendered as type="text" inputmode="decimal" directly in renderRows
