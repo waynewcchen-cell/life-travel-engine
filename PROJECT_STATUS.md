@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md
 
 ## 目前狀態
-- **版本**：`life-engine-v19`
+- **版本**：`life-engine-v20`
 - **架構**：原生 HTML / CSS / Vanilla JS Modules + IndexedDB + Service Worker
 - **已實作功能**：
   - `manifest.json` 與 `sw.js`（靜態殼與動態資料快取分離，`dynamic-media-cache` 上限 25 筆）
@@ -22,6 +22,13 @@
 
 ## v18.5 實機驗收與 GitHub 備份紀錄（2026/12/25）
 - `life-travel-engine` v18.5 實機驗收通過，已建立 GitHub 倉庫 `https://github.com/waynewcchen-cell/life-travel-engine` 並推送至 `main` 分支（基準 commit `c007958c05f897b6a57572a481b7230279128ffd`，含 `ui-modules.js` 的 `enabledIds` `Set` 防呆修復）。
+
+## v20 行事曆區間、命名統一與真實行程擴充（2026/12/25）
+- 統一介面命名：將「區間設定」更名為「行事曆」，「假期卡包（掛載）」更名為「旅遊行程」。
+- 首頁新增行事曆區間切換列（1 週 7 天、2 週 14 天、4 週 30 天、自訂起訖日），狀態保存於 `localStorage`（`life_cal_range`），即時過濾日常與已掛載旅遊行程。
+- 支援 `calendarType`（`personal` 個人 / `family` 家庭共用）色彩徽章與左邊框語意，並依角色過濾私人行程。
+- 擴充 `data/seed/daily-30d.json`，補入 2026-12-30（BR198 送機）、2027-01-08（BR195 接機）與 2027-01-10（BR215 返新加坡）真實行程測試資料。
+- 更新版號為 `v20`（`APP_VERSION`、`index.html`、`sw.js` 快取名稱 `life-engine-v20`）。
 
 ## v19 視覺對齊與深色對比度修正（2026/12/25）
 - 修正深色模式（`data-sky="night"`）下「探索與地圖」與首頁卡片中 Google Maps、Apple 地圖外部連結的按鈕層級與對比度。

@@ -14,7 +14,7 @@ export const MODULE_REGISTRY = [
   },
   {
     id: 'trip',
-    label: '假期卡包 L3',
+    label: '旅遊行程',
     icon: 'ticket',
     defaultMounted: true,
     microModules: [

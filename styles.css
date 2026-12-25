@@ -248,6 +248,38 @@ body {
 }
 
 .puzzle-card:first-child { margin-top: 0; }
+.puzzle-card.cal-type-family { border-left: 4px solid #0ea5e9; }
+.puzzle-card.cal-type-personal { border-left: 4px solid #a855f7; }
+
+.tag-cal-family { background: var(--blue-soft); color: var(--blue); }
+.tag-cal-personal { background: rgba(168, 85, 247, 0.14); color: #7e22ce; }
+html[data-sky="night"] .tag-cal-personal { background: rgba(192, 132, 252, 0.18); color: #d8b4fe; }
+
+.cal-range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.cal-date-inputs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.cal-date-inputs input[type="date"] {
+  padding: 0.28rem 0.45rem;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+  color: var(--ink);
+  font-size: 0.78rem;
+}
 
 .card {
   background: var(--surface);

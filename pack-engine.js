@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v19';
+export const APP_VERSION = 'v20';
 export const APP_BUILD_DATE = '12/25';
 const VALID_TYPES = new Set(['transit', 'stay', 'dining', 'ticket', 'task']);
 const VALID_VIS = new Set(['private', 'shared']);
@@ -190,19 +190,20 @@ export function renderSettingsDrawerV7(drawerEl, state, onChange) {
   const { registry, enabledIds, dayRange, micro } = state;
   drawerEl.innerHTML = `
     <div class="settings-head" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid rgba(15,23,42,.1)">
-      <strong style="font-size:14px">⚙️ 階層式設定 v19</strong>
+      <strong style="font-size:14px">⚙️ 階層式設定 v20</strong>
       <button type="button" id="closeSettingsV7" class="icon-btn" aria-label="關閉設定">✕</button>
     </div>
     <div style="padding:12px 14px;display:grid;gap:14px">
       <div>
-        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px">📅 區間設定</div>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="sr-btn ${dayRange === 14 ? 'active' : ''}" data-days="14">14 天</button>
-          <button type="button" class="sr-btn ${dayRange === 30 ? 'active' : ''}" data-days="30">30 天</button>
+        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px">📅 行事曆</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="sr-btn ${dayRange === 7 ? 'active' : ''}" data-days="7">1 週 (7 天)</button>
+          <button type="button" class="sr-btn ${dayRange === 14 ? 'active' : ''}" data-days="14">2 週 (14 天)</button>
+          <button type="button" class="sr-btn ${dayRange === 30 ? 'active' : ''}" data-days="30">4 週 (30 天)</button>
         </div>
       </div>
       <div>
-        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px">🎒 L3 假期包掛載</div>
+        <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:6px">🎒 旅遊行程</div>
         <div style="display:grid;gap:8px">
           ${(registry.packs || []).map((p) => `
             <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid rgba(15,23,42,.1);border-radius:10px;cursor:pointer">

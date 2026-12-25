@@ -8,6 +8,7 @@
     "endAt": "2026-12-28T21:00:00+08:00",
     "code": "CHK-01",
     "visibility": "private",
+    "calendarType": "personal",
     "updatedAt": "2026-12-25T08:00:00+08:00",
     "updatedBy": "wayne"
   },
@@ -20,7 +21,53 @@
     "endAt": "2026-12-29T20:30:00+08:00",
     "code": "DIN-1229",
     "visibility": "shared",
+    "calendarType": "family",
     "updatedAt": "2026-12-25T08:00:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-transfer-tpe-br198",
+    "eventId": "ev-transfer-tpe-br198",
+    "packId": "daily",
+    "type": "transit",
+    "title": "竹北 → 桃園機場第2航站（BR198 送機）",
+    "location": "桃園國際機場第二航廈",
+    "startAt": "2026-12-30T06:30:00+08:00",
+    "endAt": "2026-12-30T07:30:00+08:00",
+    "code": "BR198",
+    "visibility": "shared",
+    "calendarType": "family",
+    "updatedAt": "2026-12-25T22:40:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-transfer-tpe-br195",
+    "eventId": "ev-transfer-tpe-br195",
+    "packId": "daily",
+    "type": "transit",
+    "title": "桃園機場第2航站 → 竹北（BR195 接機）",
+    "location": "桃園國際機場第二航廈",
+    "startAt": "2027-01-08T23:25:00+08:00",
+    "endAt": "2027-01-09T00:30:00+08:00",
+    "code": "BR195",
+    "visibility": "shared",
+    "calendarType": "family",
+    "updatedAt": "2026-12-25T22:40:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-transfer-tpe-br215",
+    "eventId": "ev-transfer-tpe-br215",
+    "packId": "daily",
+    "type": "transit",
+    "title": "竹北 → 桃園機場第2航站（BR215 返新加坡）",
+    "location": "桃園國際機場第二航廈",
+    "startAt": "2027-01-10T07:00:00+08:00",
+    "endAt": "2027-01-10T08:00:00+08:00",
+    "code": "BR215",
+    "visibility": "private",
+    "calendarType": "personal",
+    "updatedAt": "2026-12-25T22:40:00+08:00",
     "updatedBy": "wayne"
   }
 ]

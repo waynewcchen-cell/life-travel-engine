@@ -43,15 +43,20 @@ function renderCard(item, showMap, showQr) {
       ? `<button class="btn-sem btn-booking qr-toggle-btn" type="button" aria-expanded="false">🎫 票證/大字卡</button>`
       : '';
 
+  const calType = item.calendarType || (item.scope === 'private' || item.visibility === 'private' ? 'personal' : 'family');
+  const calBadge = calType === 'personal'
+    ? '<span class="tag tag-cal-personal">👤 個人</span>'
+    : '<span class="tag tag-cal-family">🏠 家庭共用</span>';
   const scopeTag = item.scope === 'private' ? '<span class="tag tag-private">私人</span>' : '<span class="tag tag-shared">共用</span>';
 
   return `
-    <article class="puzzle-card" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
+    <article class="puzzle-card cal-type-${calType}" data-item-id="${esc(item.id)}" data-bg-index="${item.bgIndex || 0}">
       <div class="trip-card-top">
         <h3 class="trip-title">${esc(item.title)}</h3>
         ${item.date ? `<span class="trip-time">${esc(item.date)}${item.time ? ` · ${esc(item.time)}` : ''}</span>` : ''}
       </div>
       <div class="trip-meta">
+        ${calBadge}
         ${scopeTag}
         ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
         ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
@@ -75,11 +80,64 @@ function renderCard(item, showMap, showQr) {
   `;
 }
 
+function getCalendarRange(defaultDays = 30) {
+  try {
+    const raw = localStorage.getItem('life_cal_range');
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  const today = new Date().toISOString().slice(0, 10);
+  const end = new Date(Date.now() + (defaultDays - 1) * 86400000).toISOString().slice(0, 10);
+  return { mode: String(defaultDays), startDate: today, endDate: end };
+}
+
+function saveCalendarRange(range) {
+  try { localStorage.setItem('life_cal_range', JSON.stringify(range)); } catch {}
+}
+
+function filterEventsByRange(list, range) {
+  let start = range.startDate;
+  let end = range.endDate;
+  if (range.mode !== 'custom') {
+    const days = Number(range.mode) || 30;
+    const base = new Date();
+    start = base.toISOString().slice(0, 10);
+    end = new Date(base.getTime() + days * 86400000).toISOString().slice(0, 10);
+  }
+  return list.filter((e) => {
+    const d = (e.date || (e.startAt ? e.startAt.slice(0, 10) : '')).slice(0, 10);
+    if (!d) return true;
+    if (start && d < start) return false;
+    if (end && d > end) return false;
+    return true;
+  });
+}
+
 export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
-  const events = adaptDailyEvents(cacheData).filter((e) => {
+  const calRange = getCalendarRange(settings.rollingDays || 30);
+  const companion = isCompanionRole(settings);
+  const dailyList = adaptDailyEvents(cacheData);
+  const mountedL3 = Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
+    arr.map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      date: ev.startAt ? ev.startAt.slice(0, 10) : '',
+      time: ev.startAt ? ev.startAt.slice(11, 16) : '',
+      location: ev.location || '',
+      note: ev.code ? `代碼：${ev.code}` : '',
+      scope: ev.visibility === 'private' ? 'private' : 'shared',
+      calendarType: ev.calendarType || (ev.visibility === 'private' ? 'personal' : 'family'),
+      category: packId
+    }))
+  );
+  const combined = [...dailyList, ...mountedL3].filter((e) => {
+    if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
     if (!keyword) return true;
     return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
   });
+  const events = filterEventsByRange(combined, calRange);
+  const rangeLabel = calRange.mode === 'custom'
+    ? `${calRange.startDate || '不限'} ~ ${calRange.endDate || '不限'}`
+    : `未來 ${calRange.mode} 天`;
   const reminders = adaptReminders(cacheData);
   const packing = extractPackingItems(events);
   const trashCount = (cacheData.trash || []).length;
@@ -90,18 +148,32 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       <div class="hero-mask-1"></div>
       <div class="hero-mask-2"></div>
       <div class="hero-content">
-        <h2>日常 ${settings.rollingDays} 天滾動行程</h2>
-        <p class="muted" style="color:rgba(255,255,255,0.85)">0ms 本機快取 · 支援私人/共用 scope</p>
+        <h2>行事曆 · ${rangeLabel}</h2>
+        <p class="muted" style="color:rgba(255,255,255,0.85)">0ms 本機快取 · 個人 / 家庭共用行事曆</p>
       </div>
     </section>
+
+    <div class="cal-range-bar">
+      <button type="button" class="sr-btn ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
+      <button type="button" class="sr-btn ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
+      <button type="button" class="sr-btn ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
+      <button type="button" class="sr-btn ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+      ${calRange.mode === 'custom' ? `
+        <div class="cal-date-inputs">
+          <input type="date" id="calStartDate" value="${esc(calRange.startDate || '')}" aria-label="起始日" />
+          <span class="muted">～</span>
+          <input type="date" id="calEndDate" value="${esc(calRange.endDate || '')}" aria-label="結束日" />
+        </div>
+      ` : ''}
+    </div>
 
     <div class="desk-inspector">
       <div>
         ${isMicroVisible(settings, 'daily', 'keywords') ? `<input id="tab-search-input" class="search-bar" type="search" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" style="margin-bottom:0.75rem" />` : ''}
         ${
           isMicroVisible(settings, 'daily', 'timeline')
-            ? `<div class="day-gutter">📅 未來 ${settings.rollingDays} 天</div>
-               <div class="puzzle-stack">${events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), true)).join('')}</div>`
+            ? `<div class="day-gutter">📅 ${rangeLabel}（${events.length} 筆）</div>
+               <div class="puzzle-stack">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), true)).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
             : ''
         }
       </div>
@@ -116,6 +188,22 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       </aside>
     </div>
   `;
+
+  mountEl.querySelectorAll('[data-cal-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = { ...calRange, mode: btn.dataset.calMode };
+      saveCalendarRange(next);
+      renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+    });
+  });
+  mountEl.querySelector('#calStartDate')?.addEventListener('change', (e) => {
+    saveCalendarRange({ ...calRange, mode: 'custom', startDate: e.target.value });
+    renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+  });
+  mountEl.querySelector('#calEndDate')?.addEventListener('change', (e) => {
+    saveCalendarRange({ ...calRange, mode: 'custom', endDate: e.target.value });
+    renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+  });
 }
 
 const BUILTIN_L3_FALLBACK = {
@@ -175,9 +263,9 @@ export async function renderTripTab(mountEl, cacheData, settings, keyword = '') 
   if (l3Packs.length === 0) {
     mountEl.innerHTML = `
       <section class="card" style="text-align:center;padding:2rem 1rem">
-        <h2 style="margin-bottom:0.5rem">🧳 目前未掛載任何假期卡包</h2>
-        <p class="muted" style="margin-bottom:1rem">請前往右側設定抽屜勾選要掛載的 L3 行程卡包。</p>
-        <button type="button" id="l3OpenSettingsBtn" class="btn-primary">開啟設定掛載</button>
+        <h2 style="margin-bottom:0.5rem">🧳 目前未選擇任何旅遊行程</h2>
+        <p class="muted" style="margin-bottom:1rem">請前往右側設定抽屜勾選要顯示的旅遊行程。</p>
+        <button type="button" id="l3OpenSettingsBtn" class="btn-primary">開啟旅遊行程設定</button>
       </section>
     `;
     document.getElementById('l3OpenSettingsBtn')?.addEventListener('click', () => {
