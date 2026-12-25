@@ -27,6 +27,7 @@
 - 修復 `ui-modules.js` 中 `renderPlaceholderSlotTab`、`renderWeatherWidget`、`renderPinnedReminderBanner` 與 `getViewMode` 誤置於 `renderDailyTab` 函式體內導致的 ES Module 語法錯誤，恢復主畫面與底部雙分頁導覽列完整渲染。
 - 於 `app.js` 的 `renderActiveTab()` 加入 `try-catch` 防呆保護，避免單一區塊異常癱瘓整頁與底部導覽列。
 - 更新版號為 `v23.1`（`APP_VERSION`、`index.html`、`sw.js` 快取名稱 `life-engine-v23.1`）。
+- 鎖定 `life_view_mode` 單一來源並互斥切換容器 class（`view-compact` / `view-detail` 與 `data-view-mode`），於 `app.js` 綁定 `lte-rerender-tab` 與 `renderSeq` 渲染權杖消除非同步競態，並將 `sw.js` `self.clients.claim()` 移入 `waitUntil` 確保快取清理完成後才接管頁面；連續重整 4 次實測「行程總覽」與「探索與地圖」版面一致不跳動。
 
 ## v23 架構收斂雙分頁、可插拔擴充插槽與天氣／提醒移植（2026/12/25）
 - 合併「行事曆」與「旅遊行程」為單一主分頁「行程總覽」，底部導覽列預設僅顯示「行程總覽」與「探索與地圖」。

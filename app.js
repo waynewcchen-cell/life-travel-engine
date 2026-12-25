@@ -109,16 +109,20 @@ function renderBnav() {
     .join('');
 }
 
+let renderSeq = 0;
+
 function renderActiveTab() {
+  const token = ++renderSeq;
   document.documentElement.setAttribute('data-tab', activeTab);
   el.userPill.textContent = currentSettings.user;
   renderBnav();
 
   // 卸載分頁不建立任何 DOM
   el.tabMountPoint.innerHTML = '';
+  el.tabMountPoint.dataset.renderToken = String(token);
   try {
     if (activeTab === 'daily') renderDailyTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
-    else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
+    else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword, token);
     else if (activeTab === 'coupons') renderPlaceholderSlotTab(el.tabMountPoint, '折價券', '預留折價券與折扣碼管理插槽，可於未來版本掛載資料來源。');
     else if (activeTab === 'finance') renderPlaceholderSlotTab(el.tabMountPoint, '財務與匯率', '預留旅費記帳與即時匯率換算插槽，可於未來版本掛載資料來源。');
     else if (activeTab === 'system') renderSystemTab(el.tabMountPoint, currentCache, currentSettings);
@@ -355,6 +359,7 @@ function bindGlobalEvents() {
 
   el.manualSyncBtn.addEventListener('click', runBackgroundSync);
   el.settingsDrawerBtn.addEventListener('click', openSettingsDrawer);
+  window.addEventListener('lte-rerender-tab', () => renderActiveTab());
   el.shareFab.addEventListener('click', () => {
     const text = `Life Travel Engine (${currentSettings.user}) - ${activeTab}`;
     if (navigator.share) navigator.share({ title: 'Life Travel Engine', text }).catch(() => {});
@@ -419,13 +424,13 @@ init();
 
 
 /* v8: L3 Pack Registry & Mounter + True DOM Re-render + Tap-outside Settings Drawer */
-import('./pack-engine.js').then(({ loadAndMergeTimeline, renderSettingsDrawerV7, renderTimelineV8 }) => {
+import('./pack-engine.js').then(({ loadAndMergeTimeline, renderSettingsDrawerV7 }) => {
   const refreshV8 = async () => {
     const state = await loadAndMergeTimeline();
     window.__v7State = state;
-    renderTimelineV8(document.getElementById('tabMountPoint'), state);
     const drawer = document.getElementById('settingsDrawer');
     if (drawer) renderSettingsDrawerV7(drawer, state, refreshV8);
+    if (currentSettings && currentCache) renderActiveTab();
   };
   document.getElementById('roleToggleBtn')?.addEventListener('click', () => setTimeout(refreshV8, 0));
   document.addEventListener('click', async (e) => {

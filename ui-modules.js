@@ -225,7 +225,22 @@ function getViewMode() {
 }
 
 function setViewMode(mode) {
-  try { localStorage.setItem('life_view_mode', mode === 'compact' ? 'compact' : 'detail'); } catch {}
+  const normalized = mode === 'compact' ? 'compact' : 'detail';
+  try { localStorage.setItem('life_view_mode', normalized); } catch {}
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-view-mode', normalized);
+  }
+}
+
+function syncViewModeClasses(mountEl, viewMode) {
+  const normalized = viewMode === 'compact' ? 'compact' : 'detail';
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-view-mode', normalized);
+  }
+  if (mountEl) {
+    mountEl.classList.toggle('view-compact', normalized === 'compact');
+    mountEl.classList.toggle('view-detail', normalized === 'detail');
+  }
 }
 
 function renderWeatherWidget() {
@@ -295,6 +310,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   });
   const events = filterEventsByRange(combined, calRange);
   const viewMode = getViewMode();
+  syncViewModeClasses(mountEl, viewMode);
   const rangeLabel = calRange.mode === 'custom'
     ? `${calRange.startDate || '不限'} ~ ${calRange.endDate || '不限'}`
     : `未來 ${calRange.mode} 天`;
@@ -340,7 +356,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         ${
           isMicroVisible(settings, 'daily', 'timeline')
             ? `<div class="day-gutter">📅 ${rangeLabel}（${events.length} 筆）</div>
-               <div class="puzzle-stack">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
+               <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">${events.length ? events.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('') : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}</div>`
             : ''
         }
       </div>
@@ -562,12 +578,13 @@ function normalizeExploreCat(type) {
   return 'spot';
 }
 
-export async function renderExploreTab(mountEl, cacheData, settings, keyword = '') {
+export async function renderExploreTab(mountEl, cacheData, settings, keyword = '', renderToken = null) {
   try {
     mountEl.innerHTML = `<div class="card"><p class="muted">彙整探索地點中…</p></div>`;
     const companion = isCompanionRole(settings);
     const micro = getMicroModules();
     const registry = await loadPackRegistry();
+    if (renderToken !== null && mountEl.dataset.renderToken !== String(renderToken)) return;
     const rawEnabled = getEnabledPackIds(registry);
     const enabledIds = rawEnabled instanceof Set ? rawEnabled : new Set(Array.isArray(rawEnabled) ? rawEnabled : []);
     const activePacks = (registry.packs || []).filter((p) => enabledIds.has(p.id));
@@ -634,6 +651,8 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
     { id: 'dining', label: '餐飲' },
     { id: 'spot', label: '購物／景點' }
   ];
+
+  if (renderToken !== null && mountEl.dataset.renderToken !== String(renderToken)) return;
 
   mountEl.innerHTML = `
     <input id="exploreSearchInput" class="search-bar" type="search" placeholder="搜尋地點名稱、旅程或備案..." value="${esc(keyword)}" />
