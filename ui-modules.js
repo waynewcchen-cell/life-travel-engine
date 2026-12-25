@@ -359,8 +359,16 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     if (!keyword) return true;
     return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
   });
-  const events = filterEventsByRange(combined, calRange);
   const viewMode = getViewMode();
+  const isPassOrStayEvent = (e) => {
+    const t = `${e.title || ''} ${e.type || ''} ${e.location || ''} ${e.note || ''}`.toLowerCase();
+    return Boolean(
+      e.qrUrl || e.bookingRef || e.code ||
+      /代碼|br\d+|wk\d+|flight|eva|長榮|航班|機票|新幹線|shinkansen|willer|巴士|接送|飯店|住宿|check-in|mimaru|hotel|stay/.test(t)
+    );
+  };
+  const rangedEvents = filterEventsByRange(combined, calRange);
+  const events = viewMode === 'detail' ? rangedEvents.filter(isPassOrStayEvent) : rangedEvents;
   syncViewModeClasses(mountEl, viewMode);
   const rangeLabel = calRange.mode === 'custom'
     ? `${calRange.startDate || '不限'} ~ ${calRange.endDate || '不限'}`
@@ -381,7 +389,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap">
         <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
         <button type="button" class="sr-btn chip ${viewMode === 'compact' ? 'active' : ''}" data-view-mode="compact">日常精簡</button>
-        <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">旅遊票證大字卡</button>
+        <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">🎫 旅遊票證大字卡</button>
       </span>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs">

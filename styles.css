@@ -2489,3 +2489,25 @@ body.layout-edit-mode [data-block-id] > .block-ctrl-bar {
   padding: 24px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
+
+/* ===== v30.0: Explore Tab 4-Sky High Contrast & Cross-Device Baseline Parity ===== */
+html[data-sky="night"] .exp-item {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(240, 248, 255, 0.94)) !important;
+  color: #1e235c !important;
+}
+html[data-sky="night"] .exp-item .exp-row-title,
+html[data-sky="night"] .exp-item .trip-title {
+  color: #1e235c !important;
+}
+html[data-sky="night"] .exp-item .muted,
+html[data-sky="night"] .exp-item .exp-det {
+  color: #334155 !important;
+}
+html[data-sky="night"] .exp-map-box {
+  border-color: rgba(125, 211, 252, 0.38) !important;
+  background: rgba(19, 38, 74, 0.92) !important;
+}
+.exp-folder-hd {
+  background: linear-gradient(135deg, #1e3a5f, #0284c7) !important;
+  color: #ffffff !important;
+}

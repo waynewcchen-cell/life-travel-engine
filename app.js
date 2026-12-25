@@ -1781,3 +1781,56 @@ document.addEventListener('click', (e) => {
       <button type="button" class="btn primary" style="width:100%;justify-content:center" onclick="document.getElementById('v29BigCardModal').remove()">✕ 關閉大字卡</button>
     </div>`;
 });
+
+/* ===== v30.0: Cross-Device Parity — Mobile Smart Actions Sync & Auto-Inspector Refresh ===== */
+(() => {
+  // Sync mobile inline .p-det smart buttons when expanding a card on < 860px
+  document.addEventListener('click', (e) => {
+    if (window.innerWidth >= 860) return;
+    const card = e.target.closest('.puzzle-card.p-node');
+    if (!card || e.target.closest('button, a, input, textarea, select')) return;
+    setTimeout(() => {
+      if (!card.classList.contains('is-open')) return;
+      const detInner = card.querySelector('.p-det-inner');
+      if (!detInner || detInner.dataset.smartSynced === '1') return;
+      detInner.dataset.smartSynced = '1';
+      const title = card.querySelector('.trip-title')?.textContent?.trim() || '';
+      const loc = card.dataset.loc || '';
+      const noteText = card.dataset.note || '';
+      const catType = card.dataset.type || '';
+      const combined = `${title} ${loc} ${noteText}`;
+      const mapUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+      const extra = [];
+      if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
+        const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
+        extra.push(`<div class="insp-info-note">${isFromTpe ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號' : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳'}</div>`);
+        extra.push(`<div class="btn-row" style="margin-bottom:6px">
+          <a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>
+          <a class="btn-sec-pill" href="${isFromTpe ? 'https://www.taoyuan-airport.com/map_t2' : 'https://www.narita-airport.jp/zh-tw/map/'}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>
+        </div>`);
+      } else if (catType === 'stay') {
+        extra.push(`<div class="btn-row" style="margin-bottom:6px">
+          <button type="button" class="btn booking" data-big-card-title="${title}" data-big-card-loc="${loc || title}">🚕 司機大字卡</button>
+        </div>`);
+      }
+      if (extra.length) {
+        const box = document.createElement('div');
+        box.innerHTML = extra.join('');
+        detInner.prepend(box);
+      }
+    }, 30);
+  });
+
+  // Auto-refresh right inspector when viewMode or date range re-renders the list
+  const inspSyncObs = new MutationObserver(() => {
+    const insp = document.getElementById('v25DeskInspector');
+    if (insp && !insp.innerHTML.trim()) {
+      const first = document.querySelector('.day-block .puzzle-card');
+      if (first && typeof window.__syncDeskInspector === 'function') {
+        first.classList.add('is-active');
+        window.__syncDeskInspector(first);
+      }
+    }
+  });
+  inspSyncObs.observe(document.body, { childList: true, subtree: true });
+})();
