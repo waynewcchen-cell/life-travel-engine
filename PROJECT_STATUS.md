@@ -34,13 +34,6 @@
 - 複製 `ny2027-c8k4m7` 本機圖庫（19 張）至 `img/` 並納入 `sw.js` `STATIC_ASSETS`（`life-engine-v28.3-static`），於 `ui-modules.js` 與 `styles.css` 實作關鍵字配圖對應與 `.p-bg-img` 右側羽化橫幅。
 - 對齊 `.day-block` 與立體圓角 `.day-gutter`（`MM/DD`、英文星期 `SUN`–`SAT`、`TODAY` 徽章），維持暗模式深色高對比與零銳角規範。
 
-## v30.2 (2026-12-26) — Snapshot 憑證架構與年份目錄規範落地
-- **Snapshot 憑證與低流量設計**：
-  - 新增 `scripts/build_trip_snapshot.py`，從 `Travel\Single Trips\<YYYY>\<YYYYMM>-<slug>\02-docs-web\` 產出極輕量 `trip-snapshot.json`（僅含 `docId`、`url`、`sizeBytes`、`sha256`，不內嵌 PDF 本體）。
-  - 更新 `schemas/l3-pack.schema.json`、`adapter.js` 與 `ui-modules.js` 支援 `docs[]` 按需開啟憑證連結與已付清狀態標註。
-  - 已為 2027 滑雪團產出 `packs/L3-202701-madarao-ski.snapshot.json`（13 份憑證中繼資料）。
-- **快取與規範**：`sw.js` 升至 `life-engine-v30.2`；`GEMINI.md` 寫入任務分級用模與 `%TEMP%` 隔離推送鐵律。
-
 ## v30.0 (2026-12-26) — 滑雪 APP 視覺與跨裝置基線全面對齊
 - **1:1 視覺與色彩學對齊**：完整移植 `ny2027-c8k4m7` `.map-layout` 透明雙欄、4 層景深 `.hero`、9 大類別粉彩卡片＋右側貼齊羽化配圖（`.p-bg-img`）、冰藍右側檢視器與輕鬆有生命力的 4 檔天色（含極光暮藍星夜）。
 - **分層智慧按鈕引擎（桌機＋手機同步）**：主行動 1–2 顆（登機證／報到、Visit Japan Web、司機大字卡、雪況）＋ 次要膠囊（出發／目的地雙地圖、機場平面圖、官網）＋ 點擊代碼直接複製；報到櫃台資訊置於說明列；移除所有預設 Apple Maps。
@@ -52,3 +45,8 @@
   - 4 層語意選圖＋學習記憶庫（`life_media_learning_v1`）＋過濾黑白老照的 Wikimedia 線上補圖。
   - `✎ 調整版面` 模式：桌機（`life_layout_desktop_v1`）與手機（`life_layout_mobile_v1`）獨立記憶區塊順序與隱藏／復原，內容偏好跨裝置共用。
 - **快取與版本**：`sw.js` 升至 `life-engine-v30.0`（`dynamic-media-cache-v28` 維持上限 25 張）；NAS 雙向同步與新分頁維持延後至 `2027/01/09` 後。
+
+## 未來模組化架構藍圖與行前開發邊界（2026-12-26 對齊）
+- 完整規劃已寫入 [MODULAR_ROADMAP.md](./docs/MODULAR_ROADMAP.md)。
+- **專案與時間邊界**：僅限 `life-travel-engine`（`ny2027-c8k4m7` 維持 v57 凍結）；行前純前端開發只到 `2026/12/29`（`12/30` 出發後停止），Synology DS923+ NAS 雙向寫入 API 與 Google OAuth 雙向寫入留待 `2027/01/09` 回國後接續。
+- **部署與模型鐵律**：嚴禁於 `SynologyDrive` 內建 `.git`，部署一律於 `%TEMP%\life-travel-engine-deploy` 執行；版面/CSS/跨檔案/模組設計採 Neon Medium 級別模型，額度近 15% 即暫停回報。

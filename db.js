@@ -4,19 +4,19 @@ const DB_VERSION = 2;
 export const DEFAULT_MODULE_CONFIG = {
   daily: {
     mounted: true,
-    micro: { reminders: true, weather: true, keywords: true, timeline: true, routeMap: true }
-  },
-  trip: {
-    mounted: true,
     micro: { reminders: true, weather: true, keywords: true, timeline: true, passes: true, routeMap: true }
   },
   explore: {
     mounted: true,
     micro: { keywords: true, leafletMap: true, folders: true }
   },
-  system: {
+  coupons: {
     mounted: false,
-    micro: { syncStatus: true }
+    micro: { autoRegion: true, couponList: true }
+  },
+  toolkit: {
+    mounted: false,
+    micro: { packing: true, finance: true, shopping: true, cards: true }
   }
 };
 
