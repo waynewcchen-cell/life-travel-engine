@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v31.4';
+const CACHE_VERSION = 'life-engine-v31.5';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -17,6 +17,9 @@ const STATIC_ASSETS = [
   './core/pin-guard.js',
   './core/data-store.js',
   './core/feature-tabs.js',
+  './img/icon-192.png',
+  './img/icon-512.png',
+  './img/hero-family-banner.jpg',
   './img/bg-wave-desk.jpg',
   './img/bg-wave-mob.jpg',
   './img/bg-ski.jpg',
@@ -93,19 +96,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 靜態殼資源：Cache-First
+  // 靜態殼資源：Network-First（線上立即拿到最新版本，離線自動退回快取）
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
+      fetch(request)
+        .then((response) => {
           if (response && response.status === 200) {
             const clone = response.clone();
             caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
           }
           return response;
-        });
-      })
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }

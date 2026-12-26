@@ -50,3 +50,10 @@
 - 完整規劃已寫入 [MODULAR_ROADMAP.md](./docs/MODULAR_ROADMAP.md)。
 - **專案與時間邊界**：僅限 `life-travel-engine`（`ny2027-c8k4m7` 維持 v57 凍結）；行前純前端開發只到 `2026/12/29`（`12/30` 出發後停止），Synology DS923+ NAS 雙向寫入 API 與 Google OAuth 雙向寫入留待 `2027/01/09` 回國後接續。
 - **部署與模型鐵律**：嚴禁於 `SynologyDrive` 內建 `.git`，部署一律於 `%TEMP%\life-travel-engine-deploy` 執行；版面/CSS/跨檔案/模組設計採 Neon Medium 級別模型，額度近 15% 即暫停回報。
+
+## v31.5 (2026-12-26) — 階段 1～7 全面落地與 GitHub Pages 正式發布
+- **網址正式上線**：啟用 GitHub Pages（`https://waynewcchen-cell.github.io/life-travel-engine/`），Service Worker 升級為 `Network-First`（`life-engine-v31.5`），避免舊快取卡版。
+- **家庭照片客製圖示與 Hero 橫幅**：依家庭照片產製 `img/icon-192.png`、`img/icon-512.png` 與 `img/hero-family-banner.jpg`，更新 `manifest.json` 與頂部橫幅。
+- **動態 4 格架構與設定抽屜**：預設完整 4 格（行程／探索／折價券／工具箱），移除獨立 `system` 分頁並收斂至右上角設定抽屜（獨立捲動條、開啟設定時底部導覽列可正常切換預覽、`ⓘ` 浮動說明、起始密碼 `0000`＋信任裝置記憶＋唯讀分享模式）。
+- **行程與探索強化**：現地天氣列於最上方、點擊式情境模式選單、卡片軟隱藏（`hiddenIds` 免密碼恢復）、探索原地錨點鎖定、雙頁面互動地圖與卡片雙向連動、星盟金卡／長榮銀卡／一般櫃台詳盡說明與有效 NRT 平面圖連結。
+- **原生折價券與工具箱四大微模組**：折價券含中國信託旅日優惠、內嵌日本折價券完整圖庫（附固定「← 返回頁面」列）與 JSON/CSV 雙匯出；工具箱涵蓋行前行李（情境範本回饋）、可點擊檢視之行程憑證夾、旅費均分＆手動分攤、採購清單連動折價券與三語大字卡。

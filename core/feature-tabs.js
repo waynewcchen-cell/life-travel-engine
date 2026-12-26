@@ -1,7 +1,7 @@
 /**
  * core/feature-tabs.js
- * Stage 4 (coupons 原生折價券分頁，對標滑雪 APP 豐富視覺與資訊，支援唯讀分享檢視)
- * Stage 5 (toolkit 旅途工具箱四大微模組，含三語大字卡：當地語言＋英文＋中文)
+ * Stage 4: 原生折價券分頁（對標滑雪 APP 豐富圖文、內嵌日本折價券/PDF 含明顯「← 返回」列、中國信託優惠、JSON+CSV 雙匯出）
+ * Stage 5: 旅途工具箱（行前行李＋範本回饋、行程憑證夾可點擊檢視、旅費均分＆手動分攤、採購清單、三語大字卡）
  */
 import { isMicroVisible } from '../module-registry.js';
 import { requirePin, isReadOnlyMode } from './pin-guard.js';
@@ -16,6 +16,20 @@ function esc(str) {
 }
 
 const DEFAULT_COUPONS = [
+  {
+    id: 'cpn-ctbc-jp',
+    region: '日本全國 / 東京 / 長野',
+    store: '中國信託 CTBC 旅日信用卡優惠',
+    discount: '日本實體消費加碼回饋 ＋ 精選藥妝／百貨最高 10%～17%',
+    code: 'CTBC-JP-2027',
+    validFrom: '2026-12-01',
+    validTo: '2027-06-30',
+    category: '信用卡優惠',
+    accent: 'linear-gradient(135deg,#0f766e,#065f46)',
+    image: './img/default-business.jpg',
+    storeUrl: 'https://www.ctbcbank.com/twrbo/zh_tw/cc_index/cc_offer.html',
+    note: '刷中國信託信用卡（含 LINE Pay 卡／ANA 聯名卡／中油／商旅卡）登錄享日本實體通路、BIC CAMERA、松本清、免稅店加碼回饋（出發前請先確認活動登錄）'
+  },
   {
     id: 'cpn-donki-jp',
     region: '日本全國 / 東京 / 長野',
@@ -75,35 +89,48 @@ const DEFAULT_COUPONS = [
 ];
 
 const PACKING_TEMPLATES = {
-  ski: [
-    { id: 'pk-passport', group: '證件與金融', name: '護照正本（全家人）', checked: false },
-    { id: 'pk-vjw', group: '證件與金融', name: 'Visit Japan Web QR 截圖', checked: false },
-    { id: 'pk-icoca', group: '證件與金融', name: '西瓜卡 / Apple Pay Suica 儲值', checked: false },
-    { id: 'pk-goggles', group: '雪季裝備', name: '雪鏡、安全帽、防摔褲、護腕', checked: false },
-    { id: 'pk-gloves', group: '雪季裝備', name: '防水雪手套 ＋ 內層保暖手套 ＋ 雪襪', checked: false },
-    { id: 'pk-powerbank', group: '隨身與託運提醒', name: '行動電源（嚴禁託運，務必隨身手提）', checked: false },
-    { id: 'pk-esim', group: '隨身與託運提醒', name: '日本 eSIM / 漫遊開通確認', checked: false }
-  ],
-  family: [
-    { id: 'pk-fam-med', group: '親子常備', name: '兒童退燒藥、OK繃、體溫計', checked: false },
-    { id: 'pk-fam-snack', group: '親子常備', name: '機上安撫零食、水壺、濕紙巾', checked: false },
-    { id: 'pk-fam-coat', group: '親子常備', name: '備用換洗衣物（隨身包放一套）', checked: false }
-  ],
-  drive: [
-    { id: 'pk-drv-lic', group: '自駕證件', name: '台灣駕照正本 ＋ 日文譯本', checked: false },
-    { id: 'pk-drv-etc', group: '自駕裝備', name: '手機車架、車充線、雪鏈/雪胎確認', checked: false }
-  ],
-  business: [
-    { id: 'pk-biz-laptop', group: '商務裝備', name: '筆電、Type-C 充電器、萬國轉接頭', checked: false },
-    { id: 'pk-biz-card', group: '商務裝備', name: '名片、公司識別證', checked: false }
-  ]
+  ski: {
+    label: '雪季',
+    items: [
+      { id: 'pk-passport', group: '證件與金融', name: '護照正本（全家人）', checked: false },
+      { id: 'pk-vjw', group: '證件與金融', name: 'Visit Japan Web QR 截圖', checked: false },
+      { id: 'pk-icoca', group: '證件與金融', name: '西瓜卡 / Apple Pay Suica 儲值', checked: false },
+      { id: 'pk-goggles', group: '雪季裝備', name: '雪鏡、安全帽、防摔褲、護腕', checked: false },
+      { id: 'pk-gloves', group: '雪季裝備', name: '防水雪手套 ＋ 內層保暖手套 ＋ 雪襪', checked: false },
+      { id: 'pk-powerbank', group: '隨身與託運提醒', name: '行動電源（嚴禁託運，務必隨身手提）', checked: false },
+      { id: 'pk-esim', group: '隨身與託運提醒', name: '日本 eSIM / 漫遊開通確認', checked: false }
+    ]
+  },
+  family: {
+    label: '親子',
+    items: [
+      { id: 'pk-fam-med', group: '親子常備', name: '兒童退燒藥、OK繃、體溫計', checked: false },
+      { id: 'pk-fam-snack', group: '親子常備', name: '機上安撫零食、水壺、濕紙巾', checked: false },
+      { id: 'pk-fam-coat', group: '親子常備', name: '備用換洗衣物（隨身包放一套）', checked: false }
+    ]
+  },
+  drive: {
+    label: '自駕',
+    items: [
+      { id: 'pk-drv-lic', group: '自駕證件', name: '台灣駕照正本 ＋ 日文譯本', checked: false },
+      { id: 'pk-drv-etc', group: '自駕裝備', name: '手機車架、車充線、雪鏈/雪胎確認', checked: false }
+    ]
+  },
+  business: {
+    label: '商務',
+    items: [
+      { id: 'pk-biz-laptop', group: '商務裝備', name: '筆電、Type-C 充電器、萬國轉接頭', checked: false },
+      { id: 'pk-biz-card', group: '商務裝備', name: '名片、公司識別證', checked: false }
+    ]
+  }
 };
 
 const DEFAULT_DOCS_CHECKLIST = [
-  { id: 'doc-flight', label: '去回程電子機票（EVA BR）', path: '02-docs-web/flight-eva.pdf', status: 'ready' },
-  { id: 'doc-shinkansen', label: '北陸新幹線車票 QR', path: '02-docs-web/shinkansen-qr.png', status: 'ready' },
-  { id: 'doc-hotel', label: '飯店預訂憑證（MIMARU / 斑尾）', path: '02-docs-web/hotel-voucher.pdf', status: 'ready' },
-  { id: 'doc-insurance', label: '旅平險＋雪地救援保單', path: '02-docs-web/travel-insurance.pdf', status: 'pending' }
+  { id: 'doc-flight', label: '去回程電子機票（長榮 BR198 / BR197）', url: 'https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx', status: 'ready', summary: '長榮航空 TPE ↔ NRT 電子機票與訂位紀錄（桃園 T2 星盟金卡 19-20 號 / 銀卡 18 號）' },
+  { id: 'doc-vjw', label: 'Visit Japan Web 入境與海關 QR', url: 'https://vjw-lp.digital.go.jp/zh-hant/', status: 'ready', summary: '抵達成田機場前先截圖備用，過海關一秒出示' },
+  { id: 'doc-shinkansen', label: '北陸新幹線車票（東京 ↔ 飯山）', url: 'https://www.eki-net.com/en/jreast-train-reservation/Top/Index', status: 'ready', summary: 'JR East 新幹線電子票券／IC 卡綁定確認' },
+  { id: 'doc-hotel', label: '飯店預訂憑證（MIMARU / 斑尾高原飯店）', url: '', status: 'ready', summary: '入住時出示預訂編號與全家人護照' },
+  { id: 'doc-insurance', label: '旅平險 ＋ 雪地救援保單', url: '', status: 'pending', summary: '確認含海外突發疾病與滑雪運動救援條款' }
 ];
 
 const DEFAULT_SHOPPING = [
@@ -143,20 +170,56 @@ const DEFAULT_CARDS = [
 
 function loadCoupons() {
   const saved = getStoredList('coupons', null);
-  if (Array.isArray(saved) && saved.length) return saved;
+  if (Array.isArray(saved) && saved.length) {
+    // 確保中國信託優惠自動補齊於舊快取
+    if (!saved.some((c) => c.id === 'cpn-ctbc-jp')) {
+      const merged = [DEFAULT_COUPONS[0], ...saved];
+      setStoredList('coupons', merged);
+      return merged;
+    }
+    return saved;
+  }
   setStoredList('coupons', DEFAULT_COUPONS);
   return [...DEFAULT_COUPONS];
 }
 
 function loadPackingState() {
   const saved = getStoredList('packing', null);
-  if (saved && Array.isArray(saved.items)) return saved;
-  const init = { tripType: 'ski', items: PACKING_TEMPLATES.ski, docs: DEFAULT_DOCS_CHECKLIST };
+  if (saved && Array.isArray(saved.items)) {
+    if (!Array.isArray(saved.docs) || !saved.docs.length || saved.docs[0]?.path?.startsWith('02-docs-web/')) {
+      saved.docs = DEFAULT_DOCS_CHECKLIST;
+      setStoredList('packing', saved);
+    }
+    return saved;
+  }
+  const init = { tripType: 'ski', items: PACKING_TEMPLATES.ski.items.map((x) => ({ ...x })), docs: DEFAULT_DOCS_CHECKLIST };
   setStoredList('packing', init);
   return init;
 }
 
-function openFullscreenModal({ title, subtitle, bigText, enText, zhText, subText, qrCode }) {
+/**
+ * 全螢幕內嵌檢視器（始終於頂部固定顯眼「← 返回」列，避免開啟 PDF/外部折價券頁無處返回）
+ */
+export function openInAppViewer({ title, url, htmlBody }) {
+  document.querySelectorAll('.lte-viewer-overlay').forEach((n) => n.remove());
+  const ov = document.createElement('div');
+  ov.className = 'lte-viewer-overlay lte-fullscreen-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2600;background:#0f172a;display:flex;flex-direction:column;';
+  ov.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0f172a;color:#f8fafc;border-bottom:1px solid rgba(148,163,184,0.25);flex-shrink:0">
+      <button type="button" class="btn primary lte-vw-close" style="padding:7px 14px;font-weight:800">← 返回頁面</button>
+      <strong style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center">${esc(title)}</strong>
+      ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="sr-btn" style="color:#f8fafc;border-color:rgba(255,255,255,0.3)">↗ 新視窗開啟</a>` : '<span style="width:68px"></span>'}
+    </div>
+    <div style="flex:1;position:relative;background:#fff;overflow:auto">
+      ${url ? `<iframe src="${esc(url)}" title="${esc(title)}" style="width:100%;height:100%;border:0;display:block"></iframe>` : (htmlBody || '')}
+    </div>
+  `;
+  document.body.appendChild(ov);
+  ov.querySelector('.lte-vw-close')?.addEventListener('click', () => ov.remove());
+}
+
+export function openFullscreenModal({ title, subtitle, bigText, enText, zhText, subText, qrCode, linkUrl, linkLabel }) {
   document.querySelectorAll('.lte-fullscreen-overlay').forEach((n) => n.remove());
   const ov = document.createElement('div');
   ov.className = 'lte-fullscreen-overlay';
@@ -164,7 +227,8 @@ function openFullscreenModal({ title, subtitle, bigText, enText, zhText, subText
   ov.innerHTML = `
     <div style="width:min(480px,96vw);background:#fff;color:#0f172a;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.45);display:grid;gap:12px;text-align:center">
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <span style="font-size:13px;font-weight:800;color:#0284c7">${esc(subtitle || '全螢幕出示')}</span>
+        <button type="button" class="sr-btn active lte-fs-close">← 返回</button>
+        <span style="font-size:12.5px;font-weight:800;color:#0284c7">${esc(subtitle || '全螢幕出示')}</span>
         <button type="button" class="icon-btn lte-fs-close" style="background:#e2e8f0;color:#0f172a">✕</button>
       </div>
       <h2 style="margin:0;font-size:20px;line-height:1.35">${esc(title)}</h2>
@@ -173,7 +237,10 @@ function openFullscreenModal({ title, subtitle, bigText, enText, zhText, subText
       ${zhText ? `<div style="padding:10px 14px;border-radius:14px;background:#f1f5f9;color:#334155;font-size:13.5px;font-weight:600;line-height:1.45;text-align:left"><strong>中文</strong> · ${esc(zhText)}</div>` : ''}
       ${qrCode ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrCode)}" alt="QR" style="width:160px;height:160px;margin:0 auto;border-radius:12px;border:1px solid #e2e8f0" />` : ''}
       ${subText ? `<div style="font-size:12.5px;color:#475569;line-height:1.5">${esc(subText)}</div>` : ''}
-      <button type="button" class="btn-primary lte-fs-close">關閉</button>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        ${linkUrl ? `<a class="btn booking" href="${esc(linkUrl)}" target="_blank" rel="noopener" style="flex:1;justify-content:center">${esc(linkLabel || '🔗 開啟憑證連結')}</a>` : ''}
+        <button type="button" class="btn-primary lte-fs-close" style="flex:1">← 返回頁面</button>
+      </div>
     </div>
   `;
   document.body.appendChild(ov);
@@ -205,7 +272,7 @@ function parseCsvCoupons(csvText) {
 }
 
 /* ============================================================================
- * 階段 4：原生折價券分頁（唯讀分享模式可檢視，對標滑雪 APP 豐富圖文）
+ * 階段 4：原生折價券分頁（含日本折價券完整庫內嵌檢視＋明顯返回鈕＋中信優惠＋JSON/CSV 雙匯出）
  * ========================================================================== */
 export function renderCouponsTab(mountEl, cacheData, settings) {
   const readOnly = isReadOnlyMode();
@@ -242,15 +309,17 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div>
             <h2 style="margin:0;font-size:17px">🎟️ 折價券</h2>
-            <div class="muted" style="font-size:12px;margin-top:2px">偵測行程地區：${esc(detectedRegions.join('、'))} · 結帳點擊即可全螢幕放大條碼</div>
+            <div class="muted" style="font-size:12px;margin-top:2px">偵測行程地區：${esc(detectedRegions.join('、'))} · 含中國信託旅日優惠與結帳條碼放大</div>
           </div>
-          ${!readOnly ? `
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="button" id="cpnAddToggleBtn" class="sr-btn active">＋ 新增折價券</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" id="cpnOpenSkiGalleryBtn" class="btn booking">🗾 開啟滑雪 APP 完整折價券圖庫</button>
+            ${!readOnly ? `
+              <button type="button" id="cpnAddToggleBtn" class="sr-btn active">＋ 新增</button>
               <button type="button" id="cpnImportBtn" class="sr-btn">📂 匯入</button>
-              <button type="button" id="cpnExportBtn" class="sr-btn">💾 備份匯出</button>
-            </div>
-          ` : ''}
+              <button type="button" id="cpnExportJsonBtn" class="sr-btn">💾 匯出 JSON</button>
+              <button type="button" id="cpnExportCsvBtn" class="sr-btn">📊 匯出 CSV</button>
+            ` : ''}
+          </div>
         </div>
 
         ${!readOnly ? `
@@ -262,8 +331,8 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
               <input id="cpnCodeIn" type="text" placeholder="折扣碼 / 條碼字串" class="mono" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <input id="cpnCatIn" type="text" placeholder="分類（購物藥妝/電器/滑雪）" style="flex:1;min-width:130px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-              <input id="cpnUrlIn" type="url" placeholder="店家官網或分店查詢連結（選填）" style="flex:1;min-width:160px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnCatIn" type="text" placeholder="分類（信用卡/藥妝/電器/滑雪）" style="flex:1;min-width:130px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnUrlIn" type="url" placeholder="優惠頁或 PDF 連結（選填）" style="flex:1;min-width:160px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
               <input id="cpnNoteIn" type="text" placeholder="使用條件備註" style="flex:2;min-width:180px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
               <button type="button" id="cpnSaveNewBtn" class="sr-btn active">🔒 驗證並儲存</button>
             </div>
@@ -275,7 +344,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
           ${cats.map((cat) => `<button type="button" class="sr-btn chip cpn-cat-btn ${selectedCat === cat ? 'active' : ''}" data-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}
         </div>
         <div class="search-wrap" style="margin-top:8px">
-          <input id="cpnSearchInput" class="search-bar" type="search" placeholder="搜尋店家、折扣內容或地區..." value="${esc(searchKw)}" />
+          <input id="cpnSearchInput" class="search-bar" type="search" placeholder="搜尋店家、中國信託、折扣內容或地區..." value="${esc(searchKw)}" />
         </div>
       </div>
 
@@ -300,7 +369,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
               <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;padding-top:4px">
                 <button type="button" class="btn booking cpn-show-btn" data-id="${esc(c.id)}" style="flex:1;justify-content:center">🔍 出示條碼 / 折扣碼</button>
                 <a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.store)}" target="_blank" rel="noopener">📍 門市地圖</a>
-                ${c.storeUrl ? `<a class="btn-sec-pill" href="${esc(c.storeUrl)}" target="_blank" rel="noopener">🌐 官網</a>` : ''}
+                ${c.storeUrl ? `<button type="button" class="btn-sec-pill cpn-open-url-btn" data-title="${esc(c.store)}" data-url="${esc(c.storeUrl)}">🌐 活動頁</button>` : ''}
                 ${!readOnly ? `<button type="button" class="sr-btn cpn-del-btn" data-id="${esc(c.id)}" title="刪除折價券">🗑️</button>` : ''}
               </div>
             </div>
@@ -309,6 +378,17 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
       </div>
     `;
 
+    mountEl.querySelector('#cpnOpenSkiGalleryBtn')?.addEventListener('click', () => {
+      openInAppViewer({
+        title: '日本折價券完整圖庫（含 PDF／條碼）',
+        url: 'https://waynewcchen-cell.github.io/japan-coupons/'
+      });
+    });
+    mountEl.querySelectorAll('.cpn-open-url-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openInAppViewer({ title: btn.dataset.title, url: btn.dataset.url });
+      });
+    });
     mountEl.querySelector('#cpnAddToggleBtn')?.addEventListener('click', () => {
       mountEl.querySelector('#cpnAddPanel')?.classList.toggle('hidden');
     });
@@ -363,15 +443,24 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
           subtitle: `${c.region} · ${c.discount}`,
           bigText: c.code,
           subText: c.note,
-          qrCode: c.code
+          qrCode: c.code,
+          linkUrl: c.storeUrl || '',
+          linkLabel: '🌐 前往官方優惠頁'
         });
       });
     });
-    mountEl.querySelector('#cpnExportBtn')?.addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(coupons, null, 2)], { type: 'application/json' });
+    mountEl.querySelector('#cpnExportJsonBtn')?.addEventListener('click', () => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'coupons.json';
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(coupons, null, 2)], { type: 'application/json' }));
+      a.download = 'coupons-backup.json';
+      a.click();
+    });
+    mountEl.querySelector('#cpnExportCsvBtn')?.addEventListener('click', () => {
+      const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = ['store,region,category,discount,code,validTo,storeUrl,note', ...coupons.map((c) => [c.store, c.region, c.category, c.discount, c.code, c.validTo, c.storeUrl, c.note].map(escCsv).join(','))].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'coupons-backup.csv';
       a.click();
     });
     mountEl.querySelector('#cpnImportBtn')?.addEventListener('click', async () => {
@@ -401,7 +490,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
 }
 
 /* ============================================================================
- * 階段 5：旅途工具箱（四大微模組，含三語大字卡）
+ * 階段 5：旅途工具箱（四大微模組）
  * ========================================================================== */
 export function renderToolkitTab(mountEl, cacheData, settings) {
   const readOnly = isReadOnlyMode();
@@ -419,6 +508,7 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
 
   let activeSub = localStorage.getItem('life_toolkit_subtab') || availableSubtabs[0].id;
   if (!availableSubtabs.some((t) => t.id === activeSub)) activeSub = availableSubtabs[0].id;
+  let packingToast = '';
 
   const render = () => {
     localStorage.setItem('life_toolkit_subtab', activeSub);
@@ -430,7 +520,7 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
       </div>`;
 
     let bodyHtml = '';
-    if (activeSub === 'packing') bodyHtml = buildPackingHtml(readOnly);
+    if (activeSub === 'packing') bodyHtml = buildPackingHtml(readOnly, packingToast);
     else if (activeSub === 'finance') bodyHtml = buildFinanceHtml(readOnly);
     else if (activeSub === 'shopping') bodyHtml = buildShoppingHtml(readOnly);
     else if (activeSub === 'cards') bodyHtml = buildCardsHtml(readOnly);
@@ -440,11 +530,12 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
     mountEl.querySelectorAll('.tk-sub-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeSub = btn.dataset.sub;
+        packingToast = '';
         render();
       });
     });
 
-    if (activeSub === 'packing') bindPackingEvents(mountEl, render, readOnly);
+    if (activeSub === 'packing') bindPackingEvents(mountEl, render, readOnly, (msg) => { packingToast = msg; });
     else if (activeSub === 'finance') bindFinanceEvents(mountEl, render, readOnly);
     else if (activeSub === 'shopping') bindShoppingEvents(mountEl, render, readOnly);
     else if (activeSub === 'cards') bindCardsEvents(mountEl, render, readOnly);
@@ -453,7 +544,7 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
   render();
 }
 
-function buildPackingHtml(readOnly) {
+function buildPackingHtml(readOnly, toastMsg = '') {
   const st = loadPackingState();
   const done = st.items.filter((i) => i.checked).length;
   const pct = st.items.length ? Math.round((done / st.items.length) * 100) : 0;
@@ -462,59 +553,92 @@ function buildPackingHtml(readOnly) {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div>
           <h3 style="margin:0;font-size:16px">🧳 行前與行李檢查表</h3>
-          <div class="muted" style="font-size:12px">已完成 ${done} / ${st.items.length} 項（${pct}%）</div>
+          <div class="muted" style="font-size:12px">已完成 ${done} / ${st.items.length} 項（${pct}%）${toastMsg ? ` · <strong style="color:#10b981">${esc(toastMsg)}</strong>` : ''}</div>
         </div>
         ${!readOnly ? `
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="ski">❄️ +雪季</button>
-            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="family">👨‍👩‍👧 +親子</button>
-            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="drive">🚗 +自駕</button>
-            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="business">💼 +商務</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <span class="muted" style="font-size:11.5px;font-weight:700">一鍵套用範本：</span>
+            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="ski">❄️ 雪季</button>
+            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="family">👨‍👩‍👧 親子</button>
+            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="drive">🚗 自駕</button>
+            <button type="button" class="sr-btn pk-tpl-btn" data-tpl="business">💼 商務</button>
           </div>
         ` : ''}
       </div>
-      <div style="height:8px;border-radius:9999px;background:rgba(15,23,42,0.08);overflow:hidden">
+      <div style="height:8px;border-radius:9999px;background:rgba(15,23,42,0.12);overflow:hidden">
         <div style="height:100%;width:${pct}%;background:#10b981;transition:width .2s"></div>
       </div>
       ${!readOnly ? `
         <div style="display:flex;gap:6px">
-          <input id="pkNewInput" type="text" placeholder="新增自訂打包項目（如：滑雪護膝）" style="flex:1;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <input id="pkNewInput" type="text" placeholder="輸入自訂打包項目（如：滑雪護膝）" style="flex:1;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
           <button type="button" id="pkAddBtn" class="sr-btn active">＋ 加入</button>
         </div>
       ` : ''}
       <div style="display:grid;gap:6px">
         ${st.items.map((item) => `
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:14px;background:rgba(15,23,42,0.04);cursor:pointer;${item.checked ? 'opacity:0.55;text-decoration:line-through' : ''}">
-            <span style="display:flex;align-items:center;gap:10px;font-size:13.5px">
-              <input type="checkbox" class="pk-cb" data-id="${esc(item.id)}" ${item.checked ? 'checked' : ''} ${readOnly ? 'disabled' : ''} style="width:18px;height:18px" />
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:14px;background:rgba(15,23,42,0.05);${item.checked ? 'opacity:0.55;text-decoration:line-through' : ''}">
+            <div class="pk-row-toggle" data-id="${esc(item.id)}" style="display:flex;align-items:center;gap:10px;font-size:13.5px;cursor:pointer;flex:1">
+              <input type="checkbox" class="pk-cb" data-id="${esc(item.id)}" ${item.checked ? 'checked' : ''} ${readOnly ? 'disabled' : ''} style="width:20px;height:20px;flex-shrink:0" />
               <span><small class="tag">${esc(item.group || '裝備')}</small> ${esc(item.name)}</span>
-            </span>
-            ${!readOnly ? `<button type="button" class="sr-btn pk-del-btn" data-id="${esc(item.id)}" style="padding:2px 8px">✕</button>` : ''}
-          </label>
+            </div>
+            ${!readOnly ? `<button type="button" class="sr-btn pk-del-btn" data-id="${esc(item.id)}" style="padding:3px 9px">✕</button>` : ''}
+          </div>
         `).join('')}
       </div>
     </div>
 
     <div class="card" style="padding:14px;margin-top:10px;display:grid;gap:8px">
-      <h3 style="margin:0;font-size:15px">📄 02-docs-web/ 憑證集中檢視</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <h3 style="margin:0;font-size:15px">📄 行程憑證夾</h3>
+        <span class="muted" style="font-size:11.5px">點擊「檢視」可直接於站內開啟（附返回按鈕）</span>
+      </div>
       ${(st.docs || DEFAULT_DOCS_CHECKLIST).map((d) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(15,23,42,0.04);font-size:13px">
-          <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:rgba(15,23,42,0.05);font-size:13px">
+          <div style="flex:1;min-width:180px">
             <strong>${esc(d.label)}</strong>
-            <div class="mono muted" style="font-size:11px">${esc(d.path)}</div>
+            ${d.summary ? `<div class="muted" style="font-size:11.5px;margin-top:2px">${esc(d.summary)}</div>` : ''}
           </div>
-          <button type="button" class="sr-btn doc-toggle-btn ${d.status === 'ready' ? 'active' : ''}" data-id="${esc(d.id)}" ${readOnly ? 'disabled' : ''}>
-            ${d.status === 'ready' ? '✅ 已備妥' : '⏳ 待補齊'}
-          </button>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="btn booking doc-view-btn" data-id="${esc(d.id)}" style="padding:5px 11px;font-size:12px">👁️ 檢視憑證</button>
+            <button type="button" class="sr-btn doc-toggle-btn ${d.status === 'ready' ? 'active' : ''}" data-id="${esc(d.id)}" ${readOnly ? 'disabled' : ''}>
+              ${d.status === 'ready' ? '✅ 已備妥' : '⏳ 待補齊'}
+            </button>
+          </div>
         </div>
       `).join('')}
     </div>
   `;
 }
 
-function bindPackingEvents(mountEl, rerender, readOnly) {
+function bindPackingEvents(mountEl, rerender, readOnly, setToast) {
+  const stNow = loadPackingState();
+  mountEl.querySelectorAll('.doc-view-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const d = (stNow.docs || DEFAULT_DOCS_CHECKLIST).find((x) => x.id === btn.dataset.id);
+      if (!d) return;
+      if (d.url) {
+        openInAppViewer({ title: d.label, url: d.url });
+      } else {
+        openFullscreenModal({
+          title: d.label,
+          subtitle: d.status === 'ready' ? '✅ 已備妥憑證' : '⏳ 待補齊憑證',
+          bigText: d.summary || d.label,
+          subText: '若您有雲端 PDF 或訂房網址，可點擊下方設定連結（未來將支援直接連結本機憑證檔）。'
+        });
+      }
+    });
+  });
+
   if (readOnly) return;
+  const toggleItem = (id) => {
+    const st = loadPackingState();
+    const target = st.items.find((i) => i.id === id);
+    if (target) target.checked = !target.checked;
+    setStoredList('packing', st);
+    rerender();
+  };
   mountEl.querySelectorAll('.pk-cb').forEach((cb) => {
+    cb.addEventListener('click', (e) => e.stopPropagation());
     cb.addEventListener('change', () => {
       const st = loadPackingState();
       const target = st.items.find((i) => i.id === cb.dataset.id);
@@ -523,9 +647,12 @@ function bindPackingEvents(mountEl, rerender, readOnly) {
       rerender();
     });
   });
+  mountEl.querySelectorAll('.pk-row-toggle').forEach((row) => {
+    row.addEventListener('click', () => toggleItem(row.dataset.id));
+  });
   mountEl.querySelectorAll('.pk-del-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
-      e.preventDefault();
+      e.stopPropagation();
       const st = loadPackingState();
       st.items = st.items.filter((i) => i.id !== btn.dataset.id);
       setStoredList('packing', st);
@@ -538,25 +665,31 @@ function bindPackingEvents(mountEl, rerender, readOnly) {
     const st = loadPackingState();
     st.items.unshift({ id: `pk-${Date.now()}`, group: '自訂項目', name: val, checked: false });
     setStoredList('packing', st);
+    setToast(`已新增「${val}」`);
     rerender();
   });
   mountEl.querySelectorAll('.pk-tpl-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const tpl = PACKING_TEMPLATES[btn.dataset.tpl] || [];
+      const tpl = PACKING_TEMPLATES[btn.dataset.tpl];
+      if (!tpl) return;
       const st = loadPackingState();
       const existingNames = new Set(st.items.map((i) => i.name));
-      tpl.forEach((t) => {
-        if (!existingNames.has(t.name)) st.items.push({ ...t, id: `${t.id}-${Date.now()}` });
+      let added = 0;
+      tpl.items.forEach((t) => {
+        if (!existingNames.has(t.name)) {
+          st.items.push({ ...t, id: `${t.id}-${Date.now()}-${added}` });
+          added += 1;
+        }
       });
       setStoredList('packing', st);
+      setToast(added > 0 ? `已加入「${tpl.label}」範本 ${added} 項` : `「${tpl.label}」範本項目皆已在清單中`);
       rerender();
     });
   });
   mountEl.querySelectorAll('.doc-toggle-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const st = loadPackingState();
-      st.docs = st.docs || [...DEFAULT_DOCS_CHECKLIST];
-      const d = st.docs.find((x) => x.id === btn.dataset.id);
+      const d = (st.docs || []).find((x) => x.id === btn.dataset.id);
       if (d) d.status = d.status === 'ready' ? 'pending' : 'ready';
       setStoredList('packing', st);
       rerender();
@@ -566,7 +699,12 @@ function bindPackingEvents(mountEl, rerender, readOnly) {
 
 function buildFinanceHtml(readOnly) {
   const expenses = getStoredList('expenses', []);
+  const splitMode = localStorage.getItem('life_finance_split_mode') || 'equal';
   const splitCount = Number(localStorage.getItem('life_finance_split_n') || 3);
+  const manualSplits = (() => {
+    try { return JSON.parse(localStorage.getItem('life_finance_manual_splits') || '{"wayne":0,"tammy":0,"其他成員":0}'); }
+    catch { return { wayne: 0, tammy: 0, '其他成員': 0 }; }
+  })();
   const jpyRate = Number(localStorage.getItem('life_finance_jpy_rate') || 0.215);
   const toTwd = (ex) => {
     const amt = Number(ex.amount || 0);
@@ -577,6 +715,9 @@ function buildFinanceHtml(readOnly) {
   };
   const totalTwd = Math.round(expenses.reduce((s, e) => s + toTwd(e), 0));
   const perPerson = splitCount > 0 ? Math.round(totalTwd / splitCount) : totalTwd;
+  const manualSum = Object.values(manualSplits).reduce((s, v) => s + (Number(v) || 0), 0);
+  const manualDiff = totalTwd - manualSum;
+
   const byPayer = {};
   expenses.forEach((e) => {
     const p = e.payer || 'wayne';
@@ -584,17 +725,43 @@ function buildFinanceHtml(readOnly) {
   });
 
   return `
-    <div class="card" style="padding:14px;display:grid;gap:10px">
+    <div class="card" style="padding:14px;display:grid;gap:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0;font-size:16px">💴 旅費紀錄與人均分攤</h3>
-          <div class="muted" style="font-size:12px">累計約 <strong>NT$ ${totalTwd.toLocaleString()}</strong> · 每人約 <strong>NT$ ${perPerson.toLocaleString()}</strong>（÷ ${splitCount} 人）</div>
+          <h3 style="margin:0;font-size:16px">💴 旅費紀錄與分攤</h3>
+          <div class="muted" style="font-size:12px">累計約 <strong>NT$ ${totalTwd.toLocaleString()}</strong> · ${splitMode === 'equal' ? `均分每人約 <strong>NT$ ${perPerson.toLocaleString()}</strong>（÷ ${splitCount} 人）` : `手動分攤已分配 NT$ ${manualSum.toLocaleString()}（差額 NT$ ${manualDiff.toLocaleString()}）`}</div>
         </div>
-        <div style="display:flex;gap:6px;align-items:center">
-          <label style="font-size:12px">分攤人數 <input id="finSplitIn" type="number" min="1" max="20" value="${splitCount}" style="width:52px;padding:4px 8px;border-radius:9999px;border:1px solid #cbd5e1" /></label>
-          <button type="button" id="finExportBtn" class="sr-btn">💾 匯出 CSV</button>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="sr-btn fin-mode-btn ${splitMode === 'equal' ? 'active' : ''}" data-mode="equal">均分人數</button>
+          <button type="button" class="sr-btn fin-mode-btn ${splitMode === 'manual' ? 'active' : ''}" data-mode="manual">手動輸入分攤</button>
+          <button type="button" id="finExportBtn" class="sr-btn">📊 匯出 CSV</button>
         </div>
       </div>
+
+      ${splitMode === 'equal' ? `
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:14px;background:rgba(15,23,42,0.05)">
+          <label for="finSplitIn" style="font-size:13px;font-weight:700">分攤人數：</label>
+          <input id="finSplitIn" type="text" inputmode="numeric" value="${splitCount}" style="width:76px;padding:6px 12px;border-radius:9999px;border:1px solid #cbd5e1;text-align:center;font-weight:700" />
+          <button type="button" id="finSplitApplyBtn" class="sr-btn active">套用</button>
+          <span class="muted" style="font-size:12px">（可直接輸入數字）</span>
+        </div>
+      ` : `
+        <div style="display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(14,165,233,0.08)">
+          <div style="font-size:12.5px;font-weight:800">✍️ 手動輸入各成員應分攤金額（NT$）</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+            ${Object.entries(manualSplits).map(([name, val]) => `
+              <label style="display:grid;gap:4px;font-size:12px;font-weight:700">
+                <span>${esc(name)}</span>
+                <input type="text" inputmode="numeric" class="fin-manual-in" data-member="${esc(name)}" value="${val}" placeholder="輸入金額" style="padding:7px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              </label>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+            <span class="muted" style="font-size:12px">尚餘未分配差額：<strong style="color:${manualDiff === 0 ? '#10b981' : '#f59e0b'}">NT$ ${manualDiff.toLocaleString()}</strong></span>
+            <button type="button" id="finManualSaveBtn" class="sr-btn active">計算更新分攤</button>
+          </div>
+        </div>
+      `}
 
       ${Object.keys(byPayer).length ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
@@ -602,26 +769,26 @@ function buildFinanceHtml(readOnly) {
         </div>` : ''}
 
       ${!readOnly ? `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;padding:10px;border-radius:14px;background:rgba(14,165,233,0.07)">
-          <input id="finTitleIn" type="text" placeholder="支出項目（如 晚餐/纜車票）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-          <input id="finAmtIn" type="number" placeholder="金額" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-          <select id="finCurIn" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;padding:12px;border-radius:16px;background:rgba(14,165,233,0.08)">
+          <input id="finTitleIn" type="text" placeholder="支出項目（如 晚餐/纜車票）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <input id="finAmtIn" type="text" inputmode="decimal" placeholder="輸入金額（如 12000）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <select id="finCurIn" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1">
             <option value="JPY">JPY 日圓</option>
             <option value="TWD">TWD 台幣</option>
             <option value="USD">USD 美金</option>
             <option value="SGD">SGD 新幣</option>
           </select>
-          <select id="finCatIn" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1">
+          <select id="finCatIn" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1">
             <option value="餐飲">🍽️ 餐飲</option>
             <option value="交通">🚆 交通/包車</option>
             <option value="住宿">🏨 住宿</option>
             <option value="雪票教練">⛷️ 雪票/教練</option>
             <option value="購物">🛍️ 購物</option>
           </select>
-          <select id="finPayerIn" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1">
+          <select id="finPayerIn" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1">
             <option value="wayne">墊付：wayne</option>
             <option value="tammy">墊付：tammy</option>
-            <option value="家人共用">墊付：家人共用</option>
+            <option value="其他成員">墊付：其他成員</option>
           </select>
           <button type="button" id="finAddBtn" class="sr-btn active">＋ 記一筆</button>
         </div>
@@ -629,7 +796,7 @@ function buildFinanceHtml(readOnly) {
 
       <div style="display:grid;gap:6px">
         ${expenses.length ? expenses.map((ex) => `
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.04);font-size:13px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.05);font-size:13px">
             <div>
               <strong>${esc(ex.title)}</strong>
               <span class="tag">${esc(ex.category)}</span>
@@ -648,23 +815,46 @@ function buildFinanceHtml(readOnly) {
 }
 
 function bindFinanceEvents(mountEl, rerender, readOnly) {
-  mountEl.querySelector('#finSplitIn')?.addEventListener('change', (e) => {
-    localStorage.setItem('life_finance_split_n', String(Math.max(1, Number(e.target.value || 1))));
+  mountEl.querySelectorAll('.fin-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      localStorage.setItem('life_finance_split_mode', btn.dataset.mode);
+      rerender();
+    });
+  });
+  const applySplit = () => {
+    const raw = (mountEl.querySelector('#finSplitIn')?.value || '').replace(/[^0-9]/g, '');
+    const n = Math.max(1, Number(raw || 1));
+    localStorage.setItem('life_finance_split_n', String(n));
+    rerender();
+  };
+  mountEl.querySelector('#finSplitApplyBtn')?.addEventListener('click', applySplit);
+  mountEl.querySelector('#finSplitIn')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') applySplit(); });
+
+  mountEl.querySelector('#finManualSaveBtn')?.addEventListener('click', () => {
+    const next = {};
+    mountEl.querySelectorAll('.fin-manual-in').forEach((inp) => {
+      const cleaned = (inp.value || '').replace(/[^0-9.]/g, '');
+      next[inp.dataset.member] = Number(cleaned || 0);
+    });
+    localStorage.setItem('life_finance_manual_splits', JSON.stringify(next));
     rerender();
   });
+
   mountEl.querySelector('#finExportBtn')?.addEventListener('click', () => {
     const list = getStoredList('expenses', []);
     const csv = ['date,category,title,currency,amount,payer', ...list.map((e) => `${(e.createdAt || '').slice(0, 10)},${e.category},${e.title},${e.currency},${e.amount},${e.payer}`)].join('\n');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
     a.download = 'travel-expenses.csv';
     a.click();
   });
+
   if (readOnly) return;
   mountEl.querySelector('#finAddBtn')?.addEventListener('click', () => {
     const title = mountEl.querySelector('#finTitleIn').value.trim();
-    const amount = Number(mountEl.querySelector('#finAmtIn').value);
-    if (!title || !amount) return alert('請輸入支出項目與金額');
+    const amtRaw = (mountEl.querySelector('#finAmtIn').value || '').replace(/[^0-9.]/g, '');
+    const amount = Number(amtRaw);
+    if (!title || !amount) return alert('請輸入支出項目與有效金額');
     const list = getStoredList('expenses', []);
     list.unshift({
       id: `exp-${Date.now()}`,
@@ -714,11 +904,11 @@ function buildShoppingHtml(readOnly) {
         ${list.map((item) => {
           const linked = coupons.find((c) => c.id === item.couponId);
           return `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.04);${item.bought ? 'opacity:0.55;text-decoration:line-through' : ''}">
-              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.05);${item.bought ? 'opacity:0.55;text-decoration:line-through' : ''}">
+              <div class="shop-row-toggle" data-id="${esc(item.id)}" style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px;flex:1">
                 <input type="checkbox" class="shop-cb" data-id="${esc(item.id)}" ${item.bought ? 'checked' : ''} ${readOnly ? 'disabled' : ''} style="width:18px;height:18px" />
                 <span><strong>${esc(item.name)}</strong> <small class="muted">${esc(item.store || '')}</small></span>
-              </label>
+              </div>
               <div style="display:flex;gap:6px;align-items:center">
                 ${linked ? `<button type="button" class="sr-btn active shop-cpn-btn" data-cpn="${esc(linked.id)}">🎟️ ${esc(linked.store)}</button>` : ''}
                 ${!readOnly ? `<button type="button" class="sr-btn shop-del-btn" data-id="${esc(item.id)}">✕</button>` : ''}
@@ -741,10 +931,20 @@ function bindShoppingEvents(mountEl, rerender, readOnly) {
   });
   if (readOnly) return;
   mountEl.querySelectorAll('.shop-cb').forEach((cb) => {
+    cb.addEventListener('click', (e) => e.stopPropagation());
     cb.addEventListener('change', () => {
       const list = getStoredList('shopping', DEFAULT_SHOPPING);
       const t = list.find((x) => x.id === cb.dataset.id);
       if (t) t.bought = cb.checked;
+      setStoredList('shopping', list);
+      rerender();
+    });
+  });
+  mountEl.querySelectorAll('.shop-row-toggle').forEach((row) => {
+    row.addEventListener('click', () => {
+      const list = getStoredList('shopping', DEFAULT_SHOPPING);
+      const t = list.find((x) => x.id === row.dataset.id);
+      if (t) t.bought = !t.bought;
       setStoredList('shopping', list);
       rerender();
     });
@@ -786,7 +986,7 @@ function buildCardsHtml(readOnly) {
       <div id="crdAddPanel" class="hidden" style="display:grid;gap:6px;padding:10px;border-radius:14px;background:rgba(14,165,233,0.08)">
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <input id="crdTitleIn" type="text" placeholder="標題（如：🚕 前往飯店）" style="flex:2;min-width:150px;padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-          <input id="crdLangIn" type="text" placeholder="當地語言名稱（如 日本語 / ไทย / 한국어）" value="日本語" style="flex:1;min-width:120px;padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <input id="crdLangIn" type="text" placeholder="當地語言（如 日本語 / ไทย / 한국어）" value="日本語" style="flex:1;min-width:120px;padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
         </div>
         <input id="crdLocalIn" type="text" placeholder="當地語言內容（給司機／店員看的大字）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
         <input id="crdEnIn" type="text" placeholder="English（英文對照）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
@@ -798,7 +998,7 @@ function buildCardsHtml(readOnly) {
           const localText = c.local || c.jp || '';
           const langLabel = c.localLang || '當地語言';
           return `
-            <div style="padding:12px;border-radius:16px;background:rgba(15,23,42,0.04);display:grid;gap:6px">
+            <div style="padding:12px;border-radius:16px;background:rgba(15,23,42,0.05);display:grid;gap:6px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                 <strong style="font-size:14.5px">${esc(c.title)} <span class="tag">${esc(langLabel)}</span></strong>
                 <button type="button" class="btn booking crd-fs-btn" data-id="${esc(c.id)}">🔍 全螢幕出示</button>

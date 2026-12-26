@@ -241,7 +241,7 @@ function renderCard(item, showMap, showQr, readOnly = false) {
             ${urlHtml}
             ${telHtml}
         ${qrHtml}
-        ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
+        ${(hasPass || showQr) ? `<button class="btn booking action-pass-bigcard-btn" type="button" data-title="${esc(item.title)}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-loc="${esc(item.location || '')}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}">🎫 票證大字卡</button>` : ''}
         ${!readOnly ? `
           <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
           <button class="btn-sem btn-ghost action-hide-btn" type="button" data-id="${esc(item.id)}" data-title="${esc(item.title)}" title="僅於頁面隱藏，絕不刪除 Google 行事曆原事件">🙈 隱藏</button>
@@ -454,10 +454,18 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
         ${!readOnly ? `
-          <select id="presetModeSel" class="sr-btn chip" aria-label="切換情境模式" title="一鍵切換底部導覽列情境模式" style="cursor:pointer;font-weight:700">
-            ${MODULE_PRESETS.map((p) => `<option value="${p.id}" ${activePresetId === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
-            ${activePresetId === 'custom' ? '<option value="custom" selected>🧩 自訂模式</option>' : ''}
-          </select>
+          <div class="mode-menu-wrap">
+            <button type="button" id="presetModeBtn" class="sr-btn chip" aria-expanded="false" aria-haspopup="menu" title="點一次展開情境模式選單，再點一次切換">
+              ${esc(MODULE_PRESETS.find((p) => p.id === activePresetId)?.label || '🧩 自訂模式')} ▾
+            </button>
+            <div id="presetModePop" class="mode-menu-pop hidden" role="menu">
+              ${MODULE_PRESETS.map((p) => `
+                <button type="button" class="mode-menu-item ${activePresetId === p.id ? 'active' : ''}" data-preset="${p.id}" role="menuitem">
+                  <span>${esc(p.label)}</span>
+                  <small class="muted" style="font-weight:500;font-size:11px">${esc(p.desc)}</small>
+                </button>`).join('')}
+            </div>
+          </div>
         ` : ''}
         <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="${viewMode === 'detail' ? 'compact' : 'detail'}">🎫 旅遊票證大字卡</button>
       </span>

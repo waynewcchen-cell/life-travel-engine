@@ -37,7 +37,7 @@ import {
   renderPlaceholderSlotTab,
   setupMediaMemoryManager
 } from './ui-modules.js';
-import { renderCouponsTab, renderToolkitTab } from './core/feature-tabs.js';
+import { renderCouponsTab, renderToolkitTab, openFullscreenModal } from './core/feature-tabs.js';
 
 const el = {
   brandLogo: document.getElementById('brandLogo'),
@@ -621,6 +621,52 @@ function bindGlobalEvents() {
       return;
     }
 
+    const modeBtn = e.target.closest('#presetModeBtn');
+    if (modeBtn) {
+      e.stopPropagation();
+      const pop = document.getElementById('presetModePop');
+      if (pop) {
+        const willOpen = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !willOpen);
+        modeBtn.setAttribute('aria-expanded', String(willOpen));
+      }
+      return;
+    }
+
+    const modeItem = e.target.closest('.mode-menu-item');
+    if (modeItem) {
+      e.stopPropagation();
+      const pid = modeItem.dataset.preset;
+      document.getElementById('presetModePop')?.classList.add('hidden');
+      currentSettings = { ...currentSettings, modules: applyPresetToModules(currentSettings.modules, pid) };
+      await saveSettings(currentSettings);
+      renderActiveTab();
+      return;
+    }
+
+    const passBigBtn = e.target.closest('.action-pass-bigcard-btn');
+    if (passBigBtn) {
+      e.stopPropagation();
+      const title = passBigBtn.dataset.title || '旅遊票證';
+      const date = passBigBtn.dataset.date || '';
+      const time = passBigBtn.dataset.time || '';
+      const loc = passBigBtn.dataset.loc || '';
+      const note = passBigBtn.dataset.note || '';
+      const url = passBigBtn.dataset.url || (/eva|br\d+|長榮/i.test(title) ? 'https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx' : (loc ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}` : ''));
+      const codeMatch = note.match(/代碼[：:]\s*([A-Z0-9-]+)/i) || title.match(/\b(BR\d+|WK\d+)\b/i);
+      const qrVal = codeMatch ? codeMatch[1] : `${title} ${date} ${time}`;
+      openFullscreenModal({
+        title,
+        subtitle: `🎫 旅遊票證大字卡 · ${date} ${time}`,
+        bigText: `${loc || title}${note ? `\n${note}` : ''}`,
+        subText: '請於報到櫃台、登機口或飯店櫃檯直接出示此大字卡',
+        qrCode: qrVal,
+        linkUrl: url,
+        linkLabel: /eva|br\d+|長榮/i.test(title) ? '✈️ 開啟長榮報到／登機證' : '📍 開啟地點地圖'
+      });
+      return;
+    }
+
     const presetBtn = e.target.closest('.quick-preset-btn');
     if (presetBtn) {
       const pid = presetBtn.dataset.preset;
@@ -766,9 +812,14 @@ import('./pack-engine.js').then(({ loadAndMergeTimeline, renderSettingsDrawerV7 
   };
   document.getElementById('roleToggleBtn')?.addEventListener('click', () => setTimeout(refreshV8, 0));
   document.addEventListener('click', async (e) => {
+    const modePop = document.getElementById('presetModePop');
+    if (modePop && !modePop.classList.contains('hidden') && !e.target.closest('.mode-menu-wrap')) {
+      modePop.classList.add('hidden');
+      document.getElementById('presetModeBtn')?.setAttribute('aria-expanded', 'false');
+    }
     const drawer = document.getElementById('settingsDrawer');
-    if (drawer && !drawer.classList.contains('hidden') && !e.target.closest('#settingsDrawer') && !e.target.closest('#settings-drawer-btn')) {
-      drawer.classList.add('hidden');
+    if (drawer && !drawer.classList.contains('hidden') && !e.target.closest('#settingsDrawer') && !e.target.closest('#settings-drawer-btn') && !e.target.closest('#bnavBar, .bnav, .info-tip-pop')) {
+      closeSettingsDrawer();
     }
   });
   window.__refreshUnifiedTimeline = refreshV8;
@@ -1136,8 +1187,8 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
       const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
       infoNote = isFromTpe
-        ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號（★ 18 號長榮銀卡專屬／16–17 自助託運）'
-        : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5 小時開櫃、40 分鐘前關櫃）';
+        ? '✈️ 桃園 T2 · 3F 出境大廳：\n★ 星空聯盟金卡（太太）：19–20 號皇璽桂冠／星盟金卡專屬（同行家人可併同優先報到）\n★ 長榮銀卡：18 號專屬 ｜ 一般經濟艙：16–17 自助託運／21–24 號櫃台'
+        : '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5h 開櫃、40m 關櫃）：\n★ 星空聯盟金卡（太太）：Zone I Star Alliance Gold 優先通道\n★ 長榮銀卡／一般經濟艙：Zone I 經濟艙櫃台與自助報到機';
       primaryBtns.push(`<a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>`);
       if (/nrt|東京|成田|日本/i.test(combined)) {
         primaryBtns.push(`<a class="btn primary" href="https://vjw-lp.digital.go.jp/zh-hant/" target="_blank" rel="noopener">🇯🇵 Visit Japan Web</a>`);
@@ -2249,7 +2300,7 @@ document.addEventListener('click', (e) => {
       const extra = [];
       if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
         const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
-        extra.push(`<div class="insp-info-note">${isFromTpe ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號（★ 18 號銀卡專屬）' : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5 小時開櫃）'}</div>`);
+        extra.push(`<div class="insp-info-note" style="white-space:pre-line">${isFromTpe ? '✈️ 桃園 T2 3F：★ 星盟金卡（太太）19–20 號優先｜銀卡 18 號｜一般 16–17 自助／21–24 號' : '✈️ 成田 T1 南翼 4F I 區（Zone I）：★ 星盟金卡（太太）優先通道｜銀卡／一般經濟艙 I 區'}</div>`);
         extra.push(`<div class="btn-row" style="margin-bottom:6px">
           <a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>
           <a class="btn-sec-pill" href="${isFromTpe ? 'https://www.taoyuan-airport.com/map_t2' : 'https://www.narita-airport.jp/en/map'}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>
