@@ -149,11 +149,11 @@ window.COUPONS = [
   { id:"bankenya", cat:"其他・線上", name:"萬軒屋 日本直送", deal:"滿 ¥10,000 95 折；滿 ¥15,000 9 折", end:null, area:"nationwide",
     stores:"bankenya.com", cond:"9 折最多折 ¥3,000", how:"優惠碼 linshibi／linshibi2025", combo:"", link:"https://www.bankenya.com/", img:[] },
   { id:"mistore", cat:"百貨", name:"三越伊勢丹 Mitsukoshi Isetan", deal:"95 折（5% OFF）＋ 免稅", end:null, area:"nationwide",
-    stores:"日本全國三越・伊勢丹集團 21 家分店（新宿伊勢丹、日本橋三越、銀座三越、JR京都伊勢丹等）", cond:"單品未稅滿 ¥3,000（食品／餐廳／部分名牌除外）", how:"下載官方 MITSUKOSHI ISETAN JAPAN App 註冊並於免稅櫃檯啟用 95 折券，結帳出示 App 與護照", combo:"可併用免稅", link:"https://cp.mistore.jp/global/zh_hant/app.html", img:[], tip:"實體 Guest Card 已停發，改用官方 App 領取 95 折優惠券" },
+    stores:"日本全國三越・伊勢丹集團 21 家分店（新宿伊勢丹、日本橋三越、銀座三越、JR京都伊勢丹等）", cond:"單品未稅滿 ¥3,000（食品／餐廳／部分名牌除外）", how:"下載官方 MITSUKOSHI ISETAN JAPAN App 註冊並於免稅櫃檯啟用 95 折券，結帳出示 App 與護照", combo:"可併用免稅", link:"https://isetan.mistore.jp/", img:[], tip:"實體 Guest Card 已於 2025/03 停發，改用官方 App 領取 95 折優惠券" },
   { id:"hankyu", cat:"百貨", name:"阪急・阪神百貨 Hankyu Hanshin", deal:"95 折（5% OFF）＋ 免稅", end:null, area:"other",
     stores:"阪急梅田總店、阪急男士館大阪／東京、阪神梅田總店、博多阪急、神戶阪急", cond:"單品含稅 ¥1,100 以上（食品／餐廳／特價品／部分名牌除外）", how:"憑護照至 B1F 海外旅客服務中心或 1F 服務中心領取 95 折優惠券，結帳前出示", combo:"可併用免稅", link:"https://website.hankyu-dept.co.jp/fl/chinese-01/honten/service/coupon.html", img:[] },
-  { id:"meitetsu", cat:"百貨", name:"名鐵百貨 Meitetsu", deal:"免稅 ＋ 5% OFF", end:null, area:"other",
-    stores:"名古屋車站名鐵百貨店", cond:"依券面與現場公告為準", how:"結帳前出示優惠券與護照", combo:"可併用免稅", link:"https://matcha-jp.com/en/japan-coupon", img:[] },
+  { id:"jr_nagoya_takashimaya", cat:"百貨", name:"JR 名古屋高島屋", deal:"95 折（5% OFF）＋ 免稅", end:null, area:"other",
+    stores:"名古屋車站直結 JR 名古屋高島屋（原名鐵百貨已於 2026/02 永久歇業）", cond:"單筆未稅滿 ¥3,000 以上", how:"憑護照至免稅櫃檯領取外國旅客 5% 優惠卡", combo:"可併用免稅", link:"https://www.takashimaya.co.jp/base/pc/english/", img:[] },
   { id:"nambaparks", cat:"百貨", name:"難波 CITY／PARKS／SkyO", deal:"外國旅客滿額折抵券", end:null, area:"other",
     stores:"大阪難波 CITY、難波 PARKS、難波 SkyO", cond:"依各檔期外國旅客優惠門檻為準", how:"至館內服務台出示護照或開啟優惠頁領取", combo:"", link:"https://nambaparks.com/", img:[] },
   { id:"premium_outlets", cat:"百貨", name:"Premium Outlets（御殿場／臨空城等）", deal:"外國旅客電子優惠券（E-coupon）", end:null, area:"nationwide",
@@ -187,7 +187,7 @@ window.COUPONS = [
   { id:"tomods", cat:"藥妝", name:"Tomod's 藥妝店", deal:"免稅 ＋ 3%／6%／8% OFF", end:"2026-12-31", area:"tokyo",
     stores:"東京及首都圈超過 250 家免稅分店", cond:"未稅滿 ¥6,000 折 3%；滿 ¥30,000 折 6%；滿 ¥50,000 折 8%", how:"結帳前出示手機券面與護照", combo:"可併用免稅", link:"https://matcha-jp.com/en/coupon/148", img:[], tip:"MATCHA 目前顯示至 2026/12/31；2027/1/1 後請點上方連結確認是否已自動展延" },
   { id:"papasu", cat:"藥妝", name:"Drug PAPASU 藥妝店", deal:"免稅 ＋ 最高 7% OFF", end:null, area:"tokyo",
-    stores:"東京市區（上野、淺草、新宿、銀座等）どらっぐぱぱす分店", cond:"未稅滿 ¥50,000 享 7% OFF（依分級門檻）", how:"結帳前出示優惠券與護照", combo:"可併用免稅", link:"https://www.visa.com.sg/en_sg/visa-commercial-offers/drug-papasu/157798", img:[] },
+    stores:"東京市區（上野、淺草、新宿、銀座等）どらっぐぱぱす分店", cond:"未稅滿 ¥50,000 享 7% OFF（依分級門檻）", how:"結帳前出示優惠券與護照", combo:"可併用免稅", link:"https://www.matsukiyococokara-online.com/", img:[] },
   { id:"tokyo_tower", cat:"美食・景點", name:"東京鐵塔 TOKYO TOWER", deal:"海外 JCB 卡折扣／TOP DECK 網購省 ¥200", end:null, area:"tokyo",
     stores:"東京鐵塔 Foot Town 售票處與官方商店", cond:"出示日本境外發行 JCB 卡；TOP DECK 須線上預訂", how:"現場出示 JCB 卡或直接於官網線上購票", combo:"", link:"https://en.tokyotower.co.jp/fee/", img:[] },
   { id:"sapporo_select", cat:"美食・景點", name:"札幌電視塔／Sapporo Select 套票", deal:"景點套票最高省 ¥1,300（生日前後 3 天免費）", end:null, area:"other",
@@ -281,7 +281,7 @@ window.COUPONS = [
     tip:"熱門時段建議先預約。", link:"https://tokyo.letsgojp.com/coupon/588017/", img:[] }
   ,{ id:"ginza_shikai", cat:"美食・景點", name:"銀座四海（帝王蟹＆A5 和牛海鮮 Buffet）", deal:"週末假日午餐每人現折 1,200 日圓", end:"2027-12-31", area:"tokyo", stores:"銀座ベルビア館 9F（東京銀座）",
     cond:"帝王蟹、A5 和牛、現握壽司約 200 種料理含飲料暢飲；週末及假日 12:00～16:00 入店選 2 小時套餐，出示樂吃購優惠券享優惠價 ¥12,000（每人省 ¥1,200）。",
-    tip:"2026 年 8 月新開幕大型頂級 Buffet。", link:"https://tokyo.letsgojp.com/coupon/914206/", img:[] }
+    tip:"2026 年 8 月新開幕大型頂級 Buffet。", link:"https://tokyo.letsgojp.com/coupon/", img:[] }
   ,{ id:"asakusa_kotaro", cat:"美食・景點", name:"和牛壽喜燒 淺草 孝太郎", deal:"免費贈送甜點阿芙佳朵 1 份", end:"2027-11-24", area:"tokyo", stores:"和牛壽喜燒 淺草 孝太郎（淺草站步行 2 分）",
     cond:"淺草和牛壽喜燒專賣（吧台座一人也 OK）；出示樂吃購優惠券畫面免費贈送甜點阿芙佳朵 1 份。",
     tip:"另有沙朗×肋眼御膳與飯後抹茶體驗。", link:"https://tokyo.letsgojp.com/coupon/917008/", img:[] }
@@ -325,7 +325,7 @@ window.COUPONS = [
   ,{ id:"keisei_skyliner", cat:"其他・線上", name:"京成電鐵 Skyliner 外國人電子優惠票", deal:"單程省 ¥270（¥2,310）／來回省 ¥660（¥4,500）", end:"2027-03-12", area:"airport",
     stores:"成田機場 T1／T2・3 ⇄ 日暮里／京成上野（36 分鐘直達）", cond:"限訪日外國旅客事先於官網預購（乘車日前 30 天內）；兒童單程 ¥1,150、來回 ¥2,240", how:"於京成電鐵繁中官網線上刷卡購票，至成田機場櫃檯或支援機台換票（亦可選 Face Check-in Go）", combo:"另有 Skyliner＋Tokyo Subway Ticket 24/48/72H 優惠聯票", link:"https://www.keisei.co.jp/keisei/tetudou/skyliner/e-ticket/zht/", img:[], tip:"日暮里轉山手線直達池袋超快！注意京成電鐵 2027/3/13 起正價將調漲 ¥200" }
   ,{ id:"jins", cat:"服飾", name:"JINS 眼鏡", deal:"免稅 10% ＋ 5% OFF", end:"2027-08-31", area:"nationwide",
-    stores:"全日本免稅 JINS 門市（池袋、銀座、東京站、新宿等）", cond:"限訪日外國旅客免稅結帳；特價品、JINS MEME 與部分配件除外", how:"點上方按鈕開啟 NAVITIME JINS 專屬優惠券頁面，結帳時出示條碼與護照", combo:"不可與其他折扣併用", link:"https://japantravel.navitime.com/en/area/jp/coupon/NTCjins004/", img:[], tip:"有現貨標準鏡片最快 30 分鐘取件；高度散光或客製鏡片需數天，建議行程前幾天先配" }
+    stores:"全日本免稅 JINS 門市（池袋、銀座、東京站、新宿等）", cond:"限訪日外國旅客免稅結帳；特價品、JINS MEME 與部分配件除外", how:"點上方按鈕開啟 NAVITIME JINS 專屬優惠券頁面，結帳時出示條碼與護照", combo:"不可與其他折扣併用", link:"https://www.jins.com/jp/taxfree/", img:[], tip:"有現貨標準鏡片最快 30 分鐘取件；高度散光或客製鏡片需數天，建議行程前幾天先配" }
 ];
 export const JAPAN_COUPONS_TRIP = window.TRIP || {};
 export const JAPAN_COUPONS_RAW = Array.isArray(window.COUPONS) ? window.COUPONS : [];

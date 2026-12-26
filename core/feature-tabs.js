@@ -7,6 +7,7 @@ import { isMicroVisible } from '../module-registry.js';
 import { requirePin, isReadOnlyMode } from './pin-guard.js';
 import { getStoredList, setStoredList } from './data-store.js';
 import { JAPAN_COUPONS_RAW, JAPAN_COUPONS_TRIP } from '../data/japan-coupons.js';
+import { mountFxWidget } from './fx-widget.js';
 
 const COUPON_MEDIA_BASE = 'https://waynewcchen-cell.github.io/japan-coupons/';
 
@@ -155,9 +156,16 @@ export function openInAppViewer({ title, url, images = [], note = '' }) {
     ? `<div style="max-width:720px;margin:0 auto;padding:16px;display:grid;gap:12px">
         ${note ? `<div style="padding:10px 14px;border-radius:14px;background:#fef3c7;color:#92400e;font-size:13px;font-weight:700">${esc(note)}</div>` : ''}
         ${images.map((src) => `<img src="${esc(src)}" alt="${esc(title)}" style="width:100%;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,0.25);background:#fff" />`).join('')}
-        ${url ? `<div style="text-align:center;margin-top:6px"><a href="${esc(url)}" target="_blank" rel="noopener" class="btn booking">${isPdf ? '📄 開啟原始 PDF 檔' : '🌐 開啟原始優惠網頁'}</a></div>` : ''}
+        ${url ? `<div style="text-align:center;margin-top:6px"><a href="${esc(url)}" target="_blank" rel="noopener" class="btn booking">${isPdf ? '📄 開啟原始 PDF 檔' : '🌐 前往官方優惠網頁 ↗'}</a></div>` : ''}
       </div>`
-    : `<iframe src="${esc(url)}" title="${esc(title)}" style="width:100%;height:100%;border:0;display:block;background:#fff"></iframe>`;
+    : (isPdf
+      ? `<iframe src="${esc(url)}" title="${esc(title)}" style="width:100%;height:100%;border:0;display:block;background:#fff"></iframe>`
+      : `<div style="max-width:560px;margin:32px auto;padding:22px;border-radius:20px;background:#fff;color:#0f172a;display:grid;gap:14px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,0.25)">
+          <h2 style="margin:0;font-size:19px">${esc(title)}</h2>
+          ${note ? `<div style="padding:12px 14px;border-radius:14px;background:#f1f5f9;color:#334155;font-size:13.5px;line-height:1.55;text-align:left">${esc(note)}</div>` : ''}
+          ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="btn booking" style="justify-content:center;padding:12px 18px;font-size:15px">🌐 開啟官方優惠頁面 ↗</a>` : ''}
+          <div style="font-size:12px;color:#64748b">部分日本百貨官網禁止內嵌顯示，點上方按鈕可於新分頁直接開啟官方頁面</div>
+        </div>`);
 
   ov.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0f172a;color:#f8fafc;border-bottom:1px solid rgba(148,163,184,0.25);flex-shrink:0">
@@ -255,8 +263,20 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
         <article class="card cpn-wallet-card" data-cpn-id="${esc(c.id)}" style="padding:0;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#ffffff 0%,#eef6ff 100%);color:#0f172a;border:1px solid rgba(14,76,122,0.16);cursor:pointer;box-shadow:0 8px 24px rgba(15,23,42,0.12)">
           <div style="position:relative;height:132px;background:#ffffff;border-bottom:1px solid rgba(15,23,42,0.08);overflow:hidden;display:flex;align-items:center;justify-content:center">
             ${cover
-              ? `<img src="${esc(cover)}" alt="${esc(c.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'" />`
-              : `<div style="padding:14px;text-align:center;font-weight:900;font-size:20px;color:#0f172a">${esc(c.name)}</div>`}
+              ? `<img src="${esc(cover)}" alt="${esc(c.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:top center" onerror="this.style.display='none'" />`
+              : (() => {
+                  const enMatch = (c.name || '').match(/[A-Za-z0-9&\- ]{2,}/);
+                  const enSub = enMatch ? enMatch[0].trim().toUpperCase() : (c.cat || 'COUPON');
+                  const monogram = enSub.split(/\s+/).map((w) => w[0]).join('').slice(0, 3) || (c.name || '券').slice(0, 2);
+                  const catAccent = { '百貨': '#0f172a', '免稅店': '#0369a1', '電器': '#dc2626', '藥妝': '#059669', '運動・戶外': '#0284c7', '信用卡': '#0f766e', '服飾': '#7c3aed' }[c.cat] || '#1e3a5f';
+                  return `<div style="display:flex;align-items:center;gap:14px;padding:0 18px;width:100%;height:100%;background:linear-gradient(135deg,#ffffff 0%,#f1f5f9 100%)">
+                    <div style="width:58px;height:58px;border-radius:16px;border:2.5px solid ${catAccent};color:${catAccent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;letter-spacing:-0.5px;flex-shrink:0;background:#fff">${esc(monogram)}</div>
+                    <div style="min-width:0">
+                      <div style="font-size:16px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((c.name || '').split(' ')[0])}</div>
+                      <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.6px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(enSub)}</div>
+                    </div>
+                  </div>`;
+                })()}
             <button type="button" class="cpn-fav-btn" data-id="${esc(c.id)}" aria-label="收藏最愛" style="position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:9999px;border:0;background:rgba(15,23,42,0.65);color:${isFav ? '#fde047' : '#ffffff'};font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center">${isFav ? '★' : '☆'}</button>
             <span style="position:absolute;left:8px;bottom:8px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:9999px;background:rgba(15,23,42,0.78);color:#fff">${imgs.length ? '⊞ 離線券面' : '🌐 電子券'}</span>
             ${imgs.length > 1 ? `<span style="position:absolute;right:8px;bottom:8px;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:9999px;background:rgba(15,23,42,0.78);color:#fff">${imgs.length} 頁</span>` : ''}
@@ -504,6 +524,9 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
   let finParticipants = null; // Set<string> or null (all members)
   let finDraftTitle = '';
   let finDraftAmt = '';
+  let finFormOpen = true;
+  let finFxOpen = false;
+  let finSettleCur = localStorage.getItem('life_finance_settle_cur') || 'TWD';
 
   const render = () => {
     localStorage.setItem('life_toolkit_subtab', activeSub);
@@ -516,7 +539,7 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
 
     let bodyHtml = '';
     if (activeSub === 'packing') bodyHtml = buildPackingHtml(readOnly, packingToast);
-    else if (activeSub === 'finance') bodyHtml = buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants, finDraftTitle, finDraftAmt });
+    else if (activeSub === 'finance') bodyHtml = buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants, finDraftTitle, finDraftAmt, finFormOpen, finFxOpen, finSettleCur });
     else if (activeSub === 'shopping') bodyHtml = buildShoppingHtml(readOnly);
     else if (activeSub === 'cards') bodyHtml = buildCardsHtml(readOnly);
 
@@ -539,7 +562,10 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
       setSplitType: (v) => { finSplitType = v; },
       setParticipants: (v) => { finParticipants = v; },
       setDraftTitle: (v) => { finDraftTitle = v; },
-      setDraftAmt: (v) => { finDraftAmt = v; }
+      setDraftAmt: (v) => { finDraftAmt = v; },
+      setFormOpen: (v) => { finFormOpen = v; },
+      setFxOpen: (v) => { finFxOpen = v; },
+      setSettleCur: (v) => { finSettleCur = v; localStorage.setItem('life_finance_settle_cur', v); }
     });
     else if (activeSub === 'shopping') bindShoppingEvents(mountEl, render, readOnly);
     else if (activeSub === 'cards') bindCardsEvents(mountEl, render, readOnly);
@@ -718,36 +744,61 @@ function saveFinanceMembers(list) {
 function computeSplitwiseBalances(expenses, members, toTwd) {
   const paid = {};
   const owed = {};
-  members.forEach((m) => { paid[m] = 0; owed[m] = 0; });
+  const paidByCur = {};
+  const splitByCur = {};
+  const ensureMember = (m) => {
+    if (!(m in paid)) paid[m] = 0;
+    if (!(m in owed)) owed[m] = 0;
+    if (!paidByCur[m]) paidByCur[m] = {};
+    if (!splitByCur[m]) splitByCur[m] = {};
+  };
+  members.forEach(ensureMember);
 
   expenses.forEach((ex) => {
+    const cur = ex.currency || 'JPY';
+    const rawAmt = Number(ex.amount || 0);
     const twd = toTwd(ex);
     const payer = ex.payer === 'wayne' ? 'Wayne' : ex.payer === 'tammy' ? 'Tammy' : (ex.payer || members[0] || 'Wayne');
-    paid[payer] = (paid[payer] || 0) + twd;
+    ensureMember(payer);
+    paid[payer] += twd;
+    paidByCur[payer][cur] = (paidByCur[payer][cur] || 0) + rawAmt;
 
     if (ex.exactShares && typeof ex.exactShares === 'object' && Object.keys(ex.exactShares).length) {
-      const rate = ex.amount > 0 ? twd / Number(ex.amount) : 1;
+      const rate = rawAmt > 0 ? twd / rawAmt : 1;
       Object.entries(ex.exactShares).forEach(([m, shareAmt]) => {
-        owed[m] = (owed[m] || 0) + Number(shareAmt || 0) * rate;
+        ensureMember(m);
+        const sVal = Number(shareAmt || 0);
+        owed[m] += sVal * rate;
+        splitByCur[m][cur] = (splitByCur[m][cur] || 0) + sVal;
       });
     } else {
       const parts = Array.isArray(ex.participants) && ex.participants.length ? ex.participants : members;
-      const each = parts.length ? twd / parts.length : twd;
+      const eachTwd = parts.length ? twd / parts.length : twd;
+      const eachRaw = parts.length ? rawAmt / parts.length : rawAmt;
       parts.forEach((m) => {
-        owed[m] = (owed[m] || 0) + each;
+        ensureMember(m);
+        owed[m] += eachTwd;
+        splitByCur[m][cur] = (splitByCur[m][cur] || 0) + eachRaw;
       });
     }
   });
 
   const allNames = Array.from(new Set([...members, ...Object.keys(paid), ...Object.keys(owed)]));
+  const fmtCurMap = (map) => {
+    const entries = Object.entries(map || {}).filter(([, v]) => v > 0.005);
+    if (!entries.length) return '0';
+    return entries.map(([c, v]) => `${c} ${(c === 'TWD' || c === 'JPY' ? Math.round(v) : Number(v.toFixed(2))).toLocaleString()}`).join(' ＋ ');
+  };
+
   const net = allNames.map((name) => ({
     name,
     paid: Math.round(paid[name] || 0),
     owed: Math.round(owed[name] || 0),
+    paidOrigText: fmtCurMap(paidByCur[name]),
+    splitOrigText: fmtCurMap(splitByCur[name]),
     balance: Math.round((paid[name] || 0) - (owed[name] || 0))
   }));
 
-  // Splitwise 最小化轉帳結算演算法（Greedy Simplify Debts）
   const debtors = net.filter((x) => x.balance < -1).map((x) => ({ name: x.name, amt: -x.balance })).sort((a, b) => b.amt - a.amt);
   const creditors = net.filter((x) => x.balance > 1).map((x) => ({ name: x.name, amt: x.balance })).sort((a, b) => b.amt - a.amt);
   const transfers = [];
@@ -766,31 +817,64 @@ function computeSplitwiseBalances(expenses, members, toTwd) {
   return { net, transfers };
 }
 
-function buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants, finDraftTitle = '', finDraftAmt = '' }) {
+function buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants, finDraftTitle = '', finDraftAmt = '', finFormOpen = true, finFxOpen = false, finSettleCur = 'TWD' }) {
   const expenses = getStoredList('expenses', []);
   const members = loadFinanceMembers();
   const activePayer = members.includes(finPayer) ? finPayer : members[0];
   const activeParts = finParticipants instanceof Set && finParticipants.size ? finParticipants : new Set(members);
-  const ledgerMode = localStorage.getItem('life_finance_ledger_mode') || 'group'; // 'group' (Splitwise) | 'family' (純家庭記帳)
-  const jpyRate = Number(localStorage.getItem('life_finance_jpy_rate') || 0.215);
-  const toTwd = (ex) => {
-    const amt = Number(ex.amount || 0);
-    if (ex.currency === 'TWD') return amt;
-    if (ex.currency === 'USD') return amt * 32.5;
-    if (ex.currency === 'SGD') return amt * 24.2;
-    return amt * jpyRate;
+  const ledgerMode = localStorage.getItem('life_finance_ledger_mode') || 'group';
+  const ratesToTwd = { TWD: 1, JPY: Number(localStorage.getItem('life_finance_jpy_rate') || 0.215), USD: 32.5, SGD: 24.2 };
+  const toTwd = (ex) => Number(ex.amount || 0) * (ratesToTwd[ex.currency] || ratesToTwd.JPY);
+  const fromTwd = (twd, cur) => {
+    const val = twd / (ratesToTwd[cur] || 1);
+    return cur === 'TWD' || cur === 'JPY' ? Math.round(val) : Number(val.toFixed(2));
   };
+  const fmtMoney = (twd, cur) => `${cur} ${fromTwd(twd, cur).toLocaleString()}`;
+
+  // 各原幣別獨立加總（不強制先換算）
+  const totalsByCurrency = {};
+  expenses.forEach((e) => {
+    const c = e.currency || 'JPY';
+    totalsByCurrency[c] = (totalsByCurrency[c] || 0) + Number(e.amount || 0);
+  });
+  const origSummaryStr = Object.entries(totalsByCurrency).length
+    ? Object.entries(totalsByCurrency).map(([c, amt]) => `${c} ${Number(amt).toLocaleString()}`).join(' ＋ ')
+    : '尚無支出';
+
   const totalTwd = Math.round(expenses.reduce((s, e) => s + toTwd(e), 0));
   const { net, transfers } = computeSplitwiseBalances(expenses, members, toTwd);
   const curOpts = ['JPY', 'TWD', 'USD', 'SGD'];
   const catOpts = ['餐飲', '交通', '住宿', '雪票教練', '購物', '其他'];
+  const catColors = { '餐飲': '#ea580c', '交通': '#0d9488', '住宿': '#7c3aed', '雪票教練': '#0284c7', '購物': '#db2777', '其他': '#64748b' };
+
+  const byCat = {};
+  expenses.forEach((e) => {
+    const c = e.category || '其他';
+    byCat[c] = (byCat[c] || 0) + Math.round(toTwd(e));
+  });
+  const catBreakdown = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+
+  const byDate = new Map();
+  expenses.forEach((ex) => {
+    const d = (ex.createdAt || '').slice(0, 10) || '未定日期';
+    if (!byDate.has(d)) byDate.set(d, []);
+    byDate.get(d).push(ex);
+  });
 
   return `
+    <div class="card" style="padding:12px 14px;margin-bottom:10px">
+      <button type="button" id="toolkitFxToggleBtn" class="sr-btn" style="width:100%;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:14px">
+        <span>💱 多幣別即時速算</span>
+        <span>${finFxOpen ? '▲ 收合' : '▼ 展開'}</span>
+      </button>
+      <div id="toolkitFxHost" class="${finFxOpen ? '' : 'hidden'}" style="margin-top:10px"></div>
+    </div>
+
     <div class="card" style="padding:14px;display:grid;gap:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0;font-size:16px">💴 旅費記帳與群組分攤（Splitwise 模式）</h3>
-          <div class="muted" style="font-size:12px">總支出約 <strong>NT$ ${totalTwd.toLocaleString()}</strong> · 共 ${expenses.length} 筆（匯率 1 JPY ≈ ${jpyRate} TWD）</div>
+          <h3 style="margin:0;font-size:16px">💴 旅費彙整報表與分攤</h3>
+          <div class="muted" style="font-size:12.5px;margin-top:2px">各幣別加總：<strong>${esc(origSummaryStr)}</strong> · 共 ${expenses.length} 筆</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <button type="button" class="sr-btn fin-ledger-btn ${ledgerMode === 'group' ? 'active' : ''}" data-lmode="group">👥 朋友分攤</button>
@@ -799,10 +883,74 @@ function buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, fi
         </div>
       </div>
 
+      ${!readOnly ? `
+        <div style="display:grid;gap:8px">
+          <button type="button" id="finToggleFormBtn" class="sr-btn" style="justify-content:center;font-weight:800">${finFormOpen ? '▲ 收合記帳輸入欄' : '＋ 展開記帳輸入欄'}</button>
+          ${finFormOpen ? `
+            <div style="display:grid;gap:8px;padding:12px;border-radius:16px;background:rgba(14,165,233,0.08)">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+                <input id="finTitleIn" type="text" value="${esc(finDraftTitle)}" placeholder="支出項目（如 燒肉聚餐 / 包車）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+                <input id="finAmtIn" type="text" inputmode="decimal" value="${esc(finDraftAmt)}" placeholder="輸入金額（如 18000）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <span class="muted" style="font-size:11.5px;font-weight:700">幣別：</span>
+                ${curOpts.map((c) => `<button type="button" class="sr-btn fin-cur-pick ${finCur === c ? 'active' : ''}" data-val="${c}">${c}</button>`).join('')}
+                <span class="muted" style="font-size:11.5px;font-weight:700;margin-left:6px">分類：</span>
+                ${catOpts.map((c) => `<button type="button" class="sr-btn fin-cat-pick ${finCat === c ? 'active' : ''}" data-val="${c}">${c}</button>`).join('')}
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <span class="muted" style="font-size:11.5px;font-weight:700">誰先墊付：</span>
+                ${members.map((p) => `<button type="button" class="sr-btn fin-payer-pick ${activePayer === p ? 'active' : ''}" data-val="${esc(p)}">${esc(p)}</button>`).join('')}
+                <button type="button" id="finQuickAddPayerBtn" class="sr-btn">＋ 新增墊付人</button>
+              </div>
+              ${ledgerMode === 'group' ? `
+                <div style="display:grid;gap:6px;padding-top:4px;border-top:1px dashed rgba(15,23,42,0.12)">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                    <span class="muted" style="font-size:11.5px;font-weight:700">分攤方式：</span>
+                    <button type="button" class="sr-btn fin-stype-pick ${finSplitType === 'equal' ? 'active' : ''}" data-val="equal">均分（可選參與者）</button>
+                    <button type="button" class="sr-btn fin-stype-pick ${finSplitType === 'exact' ? 'active' : ''}" data-val="exact">✍️ 自訂每人金額</button>
+                  </div>
+                  ${finSplitType === 'equal' ? `
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                      <span class="muted" style="font-size:11.5px;font-weight:700">參與分攤：</span>
+                      ${members.map((m) => `<button type="button" class="sr-btn fin-part-toggle ${activeParts.has(m) ? 'active' : ''}" data-name="${esc(m)}">${activeParts.has(m) ? '✓ ' : ''}${esc(m)}</button>`).join('')}
+                    </div>
+                  ` : `
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px">
+                      ${members.map((m) => `
+                        <div style="display:grid;gap:3px;font-size:11.5px;font-weight:700">
+                          <span>${esc(m)} 分攤（${finCur}）</span>
+                          <input type="text" inputmode="decimal" class="fin-exact-in" data-member="${esc(m)}" placeholder="輸入金額" style="padding:6px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
+                </div>
+              ` : ''}
+              <div style="display:flex;justify-content:flex-end">
+                <button type="button" id="finAddBtn" class="btn primary">✓ 儲存支出並更新報表</button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      ${expenses.length ? `
+        <div style="padding:12px;border-radius:16px;background:rgba(15,23,42,0.04);display:grid;gap:10px">
+          <div style="font-size:12.5px;font-weight:800">📊 分類花費佔比報表（依 ${esc(finSettleCur)} 估算）</div>
+          <div style="display:flex;height:10px;border-radius:9999px;overflow:hidden;background:rgba(15,23,42,0.1)">
+            ${catBreakdown.map(([c, amt]) => `<div style="width:${totalTwd ? Math.max(4, Math.round((amt / totalTwd) * 100)) : 0}%;background:${catColors[c] || '#0284c7'}"></div>`).join('')}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
+            ${catBreakdown.map(([c, amt]) => `<span class="tag" style="border-left:3px solid ${catColors[c] || '#0284c7'}">${esc(c)} ${fmtMoney(amt, finSettleCur)} (${totalTwd ? Math.round((amt / totalTwd) * 100) : 0}%)</span>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+
       ${ledgerMode === 'group' ? `
         <div style="padding:10px 12px;border-radius:14px;background:rgba(15,23,42,0.05);display:grid;gap:8px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-            <span style="font-size:12.5px;font-weight:800">👥 參與旅伴名單（可自由增減朋友）</span>
+            <span style="font-size:12.5px;font-weight:800">👥 參與旅伴名單</span>
             ${!readOnly ? `
               <div style="display:flex;gap:6px">
                 <input id="finNewMemberIn" type="text" placeholder="新增朋友（如 Kevin）" style="width:145px;padding:5px 10px;border-radius:9999px;border:1px solid #cbd5e1;font-size:12px" />
@@ -820,96 +968,106 @@ function buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, fi
         </div>
 
         ${expenses.length ? `
-          <div style="padding:10px 12px;border-radius:14px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);display:grid;gap:6px">
-            <div style="font-size:12.5px;font-weight:800">⚖️ 自動結算建議（最少轉帳次數）</div>
-            ${transfers.length ? transfers.map((t) => `
-              <div style="font-size:13px;font-weight:700">👉 <span>${esc(t.from)}</span> 應轉給 <span>${esc(t.to)}</span>：<strong style="color:#059669">NT$ ${t.amount.toLocaleString()}</strong></div>
-            `).join('') : '<div class="muted" style="font-size:12px">✅ 目前所有成員帳目已結清！</div>'}
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
-              ${net.map((n) => `<span class="tag">${esc(n.name)}：墊 ${n.paid.toLocaleString()} / 擔 ${n.owed.toLocaleString()}（${n.balance >= 0 ? '+' : ''}${n.balance.toLocaleString()}）</span>`).join('')}
+          <div style="padding:12px;border-radius:16px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.3);display:grid;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+              <span style="font-size:13px;font-weight:800">⚖️ 最終結算報表（可自選結算幣別）</span>
+              <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+                ${curOpts.map((c) => `<button type="button" class="sr-btn fin-settle-cur-btn ${finSettleCur === c ? 'active' : ''}" data-scur="${c}" style="padding:3px 9px;font-size:11.5px">${c}</button>`).join('')}
+                <button type="button" id="finCopySettleBtn" class="sr-btn active">📋 複製貼 LINE</button>
+              </div>
             </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px">
+              ${net.map((n) => `
+                <div style="padding:9px 11px;border-radius:12px;background:rgba(255,255,255,0.82);color:#0f172a;font-size:12px;display:grid;gap:3px">
+                  <div style="font-weight:900;font-size:13px">${esc(n.name)}</div>
+                  <div style="opacity:.85">已墊：<strong>${esc(n.paidOrigText)}</strong></div>
+                  <div style="opacity:.85">應攤：<strong>${esc(n.splitOrigText)}</strong></div>
+                  <div style="font-weight:900;margin-top:2px;color:${n.balance >= 0 ? '#059669' : '#dc2626'}">${n.balance >= 0 ? `清算應收 +${fmtMoney(n.balance, finSettleCur)}` : `清算應付 -${fmtMoney(Math.abs(n.balance), finSettleCur)}`}</div>
+                </div>`).join('')}
+            </div>
+            ${transfers.length ? transfers.map((t) => `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:12px;background:rgba(255,255,255,0.75);color:#0f172a;font-size:13px;font-weight:700">
+                <span>👉 ${esc(t.from)} 應轉給 ${esc(t.to)}：<strong style="color:#059669">${fmtMoney(t.amount, finSettleCur)}</strong></span>
+                ${!readOnly ? `<button type="button" class="sr-btn fin-settle-btn" data-from="${esc(t.from)}" data-to="${esc(t.to)}" data-amt="${t.amount}">✓ 標記已結清</button>` : ''}
+              </div>
+            `).join('') : '<div style="font-size:12.5px;font-weight:700;color:#059669">✅ 目前所有成員帳目已結清！</div>'}
           </div>
         ` : ''}
       ` : ''}
 
-      ${!readOnly ? `
-        <div style="display:grid;gap:8px;padding:12px;border-radius:16px;background:rgba(14,165,233,0.08)">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
-            <input id="finTitleIn" type="text" value="${esc(finDraftTitle)}" placeholder="支出項目（如 燒肉聚餐 / 包車）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <input id="finAmtIn" type="text" inputmode="decimal" value="${esc(finDraftAmt)}" placeholder="輸入金額（如 18000）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+      <div style="display:grid;gap:10px">
+        ${expenses.length ? Array.from(byDate.entries()).map(([dateStr, dayList]) => `
+          <div style="display:grid;gap:6px">
+            <div class="mono muted" style="font-size:11.5px;font-weight:800;padding-left:4px">📅 ${esc(dateStr)}</div>
+            ${dayList.map((ex) => {
+              const p = ex.payer === 'wayne' ? 'Wayne' : ex.payer === 'tammy' ? 'Tammy' : ex.payer;
+              const shareDesc = ex.exactShares
+                ? Object.entries(ex.exactShares).map(([k, v]) => `${k}:${v}`).join(' / ')
+                : (Array.isArray(ex.participants) && ex.participants.length ? `分攤：${ex.participants.join('、')}` : '全員均分');
+              return `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(15,23,42,0.05);font-size:13px">
+                  <div>
+                    <strong>${esc(ex.title)}</strong>
+                    <span class="tag">${esc(ex.category)}</span>
+                    <span class="tag">${esc(p)} 墊付</span>
+                    <div class="muted" style="font-size:11px;margin-top:2px">${esc(shareDesc)}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;text-align:right">
+                    <strong class="mono">${esc(ex.currency)} ${Number(ex.amount).toLocaleString()}</strong>
+                    ${!readOnly ? `<button type="button" class="sr-btn fin-del-btn" data-id="${esc(ex.id)}">✕</button>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <span class="muted" style="font-size:11.5px;font-weight:700">幣別：</span>
-            ${curOpts.map((c) => `<button type="button" class="sr-btn fin-cur-pick ${finCur === c ? 'active' : ''}" data-val="${c}">${c}</button>`).join('')}
-            <span class="muted" style="font-size:11.5px;font-weight:700;margin-left:6px">分類：</span>
-            ${catOpts.map((c) => `<button type="button" class="sr-btn fin-cat-pick ${finCat === c ? 'active' : ''}" data-val="${c}">${c}</button>`).join('')}
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <span class="muted" style="font-size:11.5px;font-weight:700">誰先墊付：</span>
-            ${members.map((p) => `<button type="button" class="sr-btn fin-payer-pick ${activePayer === p ? 'active' : ''}" data-val="${esc(p)}">${esc(p)}</button>`).join('')}
-            <button type="button" id="finQuickAddPayerBtn" class="sr-btn" title="新增其他墊付人／朋友">＋ 新增墊付人</button>
-          </div>
-          ${ledgerMode === 'group' ? `
-            <div style="display:grid;gap:6px;padding-top:4px;border-top:1px dashed rgba(15,23,42,0.12)">
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                <span class="muted" style="font-size:11.5px;font-weight:700">分攤方式：</span>
-                <button type="button" class="sr-btn fin-stype-pick ${finSplitType === 'equal' ? 'active' : ''}" data-val="equal">均分（可選參與者）</button>
-                <button type="button" class="sr-btn fin-stype-pick ${finSplitType === 'exact' ? 'active' : ''}" data-val="exact">✍️ 自訂每人金額</button>
-              </div>
-              ${finSplitType === 'equal' ? `
-                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                  <span class="muted" style="font-size:11.5px;font-weight:700">參與分攤：</span>
-                  ${members.map((m) => `<button type="button" class="sr-btn fin-part-toggle ${activeParts.has(m) ? 'active' : ''}" data-name="${esc(m)}">${activeParts.has(m) ? '✓ ' : ''}${esc(m)}</button>`).join('')}
-                </div>
-              ` : `
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px">
-                  ${members.map((m) => `
-                    <div style="display:grid;gap:3px;font-size:11.5px;font-weight:700">
-                      <span>${esc(m)} 分攤（${finCur}）</span>
-                      <input type="text" inputmode="decimal" class="fin-exact-in" data-member="${esc(m)}" placeholder="輸入金額" style="padding:6px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-                    </div>
-                  `).join('')}
-                </div>
-              `}
-            </div>
-          ` : ''}
-          <div style="display:flex;justify-content:flex-end">
-            <button type="button" id="finAddBtn" class="btn primary">＋ 新增支出</button>
-          </div>
-        </div>
-      ` : ''}
-
-      <div style="display:grid;gap:6px">
-        ${expenses.length ? expenses.map((ex) => {
-          const p = ex.payer === 'wayne' ? 'Wayne' : ex.payer === 'tammy' ? 'Tammy' : ex.payer;
-          const shareDesc = ex.exactShares
-            ? Object.entries(ex.exactShares).map(([k, v]) => `${k}:${v}`).join(' / ')
-            : (Array.isArray(ex.participants) && ex.participants.length ? `分攤：${ex.participants.join('、')}` : '全員均分');
-          return `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(15,23,42,0.05);font-size:13px">
-              <div>
-                <strong>${esc(ex.title)}</strong>
-                <span class="tag">${esc(ex.category)}</span>
-                <span class="tag">${esc(p)} 墊付</span>
-                <div class="muted" style="font-size:11px;margin-top:2px">${esc((ex.createdAt || '').slice(0, 10))} · ${esc(shareDesc)}</div>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px">
-                <strong class="mono">${esc(ex.currency)} ${Number(ex.amount).toLocaleString()}</strong>
-                ${!readOnly ? `<button type="button" class="sr-btn fin-del-btn" data-id="${esc(ex.id)}">✕</button>` : ''}
-              </div>
-            </div>`;
-        }).join('') : '<p class="muted" style="margin:4px 0">尚無旅費紀錄；上方可自由新增朋友名單並記錄分攤，或切換「🏠 家庭記帳」。</p>'}
+        `).join('') : '<p class="muted" style="margin:4px 0">上方可直接輸入支出，儲存後自動顯示各幣別加總與分攤結算報表。</p>'}
       </div>
     </div>
   `;
 }
 
 function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
+  const fxHost = mountEl.querySelector('#toolkitFxHost');
+  mountFxWidget(fxHost);
+  mountEl.querySelector('#toolkitFxToggleBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !ctrl.getState().finFxOpen;
+    ctrl.setFxOpen(next);
+    fxHost?.classList.toggle('hidden', !next);
+    const arrow = e.currentTarget.querySelector('span:last-child');
+    if (arrow) arrow.textContent = next ? '▲ 收合' : '▼ 展開';
+  });
+
+  mountEl.querySelectorAll('.fin-settle-cur-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ctrl.setSettleCur(btn.dataset.scur);
+      rerender();
+    });
+  });
+
   mountEl.querySelectorAll('.fin-ledger-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       localStorage.setItem('life_finance_ledger_mode', btn.dataset.lmode);
       rerender();
     });
+  });
+
+  mountEl.querySelector('#finCopySettleBtn')?.addEventListener('click', async () => {
+    const expenses = getStoredList('expenses', []);
+    const members = loadFinanceMembers();
+    const cur = ctrl.getState().finSettleCur || 'TWD';
+    const rates = { TWD: 1, JPY: Number(localStorage.getItem('life_finance_jpy_rate') || 0.215), USD: 32.5, SGD: 24.2 };
+    const toTwd = (ex) => Number(ex.amount || 0) * (rates[ex.currency] || rates.JPY);
+    const fmt = (twd) => {
+      const v = twd / (rates[cur] || 1);
+      return `${cur} ${(cur === 'TWD' || cur === 'JPY' ? Math.round(v) : Number(v.toFixed(2))).toLocaleString()}`;
+    };
+    const { transfers } = computeSplitwiseBalances(expenses, members, toTwd);
+    const lines = [
+      `💴 旅費結算摘要（結算幣別：${cur}）`,
+      ...(transfers.length ? transfers.map((t) => `👉 ${t.from} 轉給 ${t.to}：${fmt(t.amount)}`) : ['✅ 全員已結清！'])
+    ].join('\n');
+    try { await navigator.clipboard.writeText(lines); alert('✅ 已複製結算文字，可直接貼上 LINE 群組！'); }
+    catch { window.prompt('請複製結算摘要：', lines); }
   });
 
   mountEl.querySelector('#finExportBtn')?.addEventListener('click', () => {
@@ -922,6 +1080,34 @@ function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
   });
 
   if (readOnly) return;
+
+  mountEl.querySelector('#finToggleFormBtn')?.addEventListener('click', () => {
+    ctrl.setFormOpen(!ctrl.getState().finFormOpen);
+    rerender();
+  });
+
+  mountEl.querySelectorAll('.fin-settle-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const from = btn.dataset.from;
+      const to = btn.dataset.to;
+      const amt = Number(btn.dataset.amt || 0);
+      if (!amt) return;
+      const list = getStoredList('expenses', []);
+      list.unshift({
+        id: `settle-${Date.now()}`,
+        title: `結算轉帳（${from} → ${to}）`,
+        amount: amt,
+        currency: 'TWD',
+        category: '其他',
+        payer: from,
+        participants: [to],
+        exactShares: { [to]: amt },
+        createdAt: new Date().toISOString()
+      });
+      setStoredList('expenses', list);
+      rerender();
+    });
+  });
 
   mountEl.querySelector('#finAddMemberBtn')?.addEventListener('click', () => {
     const name = (mountEl.querySelector('#finNewMemberIn')?.value || '').trim();

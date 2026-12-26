@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v31.8';
+const CACHE_VERSION = 'life-engine-v32.5';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -17,6 +17,9 @@ const STATIC_ASSETS = [
   './core/pin-guard.js',
   './core/data-store.js',
   './core/feature-tabs.js',
+  './core/weather-widget.js',
+  './core/fx-widget.js',
+  './core/layout-editor.js',
   './data/japan-coupons.js',
   './img/icon-192.png',
   './img/icon-512.png',

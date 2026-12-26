@@ -38,6 +38,8 @@ import {
   setupMediaMemoryManager
 } from './ui-modules.js';
 import { renderCouponsTab, renderToolkitTab, openFullscreenModal } from './core/feature-tabs.js';
+import { initWeatherWidget, renderWxHost } from './core/weather-widget.js';
+import { initLayoutEditor, applyLayoutPrefs } from './core/layout-editor.js';
 
 const el = {
   brandLogo: document.getElementById('brandLogo'),
@@ -278,6 +280,8 @@ function renderActiveTab() {
     });
   }
   setupMediaMemoryManager(el.tabMountPoint);
+  renderWxHost();
+  applyLayoutPrefs();
 }
 
 function closeSettingsDrawer() {
@@ -786,6 +790,8 @@ async function init() {
     currentSettings.modules = normalizeModulesConfig(currentSettings.modules);
     applySkyMode();
     startAmbientSnow();
+    initWeatherWidget();
+    initLayoutEditor();
     bindGlobalEvents();
     renderActiveTab();
     runBackgroundSync();
@@ -879,76 +885,21 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/* v10: Sync settingsBackdrop with settingsDrawer */
-(() => {
-  const drawer = document.getElementById('settingsDrawer');
-  const backdrop = document.getElementById('settingsBackdrop');
-  const btn = document.getElementById('settings-drawer-btn');
-  if (!drawer || !backdrop) return;
-  btn?.addEventListener('click', () => {
-    setTimeout(() => backdrop.classList.toggle('hidden', drawer.classList.contains('hidden')), 0);
-  });
-  backdrop.addEventListener('click', () => {
-    drawer.classList.add('hidden');
-    backdrop.classList.add('hidden');
-  });
-})();
-
-/* v15: Bind #v14DraftPanel events cleanly without reload or duplicate DOM */
-import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9 }) => {
-  document.addEventListener('click', async (e) => {
-    const copyBtn = e.target.closest('.v18-copy-code');
-    if (copyBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      const code = copyBtn.dataset.copyCode;
-      try { await navigator.clipboard.writeText(code); } catch (_) {}
-      const orig = copyBtn.textContent;
-      copyBtn.textContent = '✓ 已複製';
-      copyBtn.classList.add('is-copied');
-      setTimeout(() => {
-        copyBtn.textContent = orig;
-        copyBtn.classList.remove('is-copied');
-      }, 1400);
-      return;
-    }
-    const clearBtn = e.target.closest('#v17ClearDraftBtn');
-    if (clearBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      clearDraftQueue();
-      setSyncPillV9('offline', '離線快取');
-      const log = document.getElementById('mergeSimLog');
-      if (log) log.textContent = '已清空本機測試草稿';
-      if (typeof window.__refreshUnifiedTimeline === 'function') window.__refreshUnifiedTimeline();
-      return;
-    }
-    const addBtn = e.target.closest('#v14AddDraftBtn');
-    if (addBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      const title = document.getElementById('draftTitleInput')?.value;
-      const type = document.getElementById('draftTypeInput')?.value;
-      const code = document.getElementById('draftCodeInput')?.value;
-      addDraftEvent({ title, type, code, visibility: 'shared' });
-      setSyncPillV9('offline', '待合併草稿');
-      if (typeof window.__refreshUnifiedTimeline === 'function') window.__refreshUnifiedTimeline();
-      return;
-    }
-    const simRem = e.target.closest('#v14SimRemoteBtn');
-    const simLoc = e.target.closest('#v14SimLocalBtn');
-    if (simRem || simLoc) {
-      e.preventDefault();
-      e.stopPropagation();
-      const remoteNewer = Boolean(simRem);
-      setSyncPillV9('syncing', '背景增量合併…');
-      const localTs = '2026-12-25T10:55:00+08:00';
-      const remoteTs = remoteNewer ? '2026-12-25T11:00:00+08:00' : '2026-12-25T10:30:00+08:00';
-      const log = document.getElementById('mergeSimLog');
-      if (log) log.textContent = `local=${localTs.slice(11, 19)} vs remote=${remoteTs.slice(11, 19)} → ${remoteNewer ? '遠端勝出' : '本機草稿勝出'}`;
-      setTimeout(() => setSyncPillV9('ok', '已同步'), 250);
-    }
-  });
+/* v18: Copy booking/ticket code with tactile emerald feedback (dead v10/v14/v15 legacy panels removed in v32.0) */
+document.addEventListener('click', async (e) => {
+  const copyBtn = e.target.closest('.v18-copy-code');
+  if (!copyBtn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const code = copyBtn.dataset.copyCode;
+  try { await navigator.clipboard.writeText(code); } catch (_) {}
+  const orig = copyBtn.textContent;
+  copyBtn.textContent = '✓ 已複製';
+  copyBtn.classList.add('is-copied');
+  setTimeout(() => {
+    copyBtn.textContent = orig;
+    copyBtn.classList.remove('is-copied');
+  }, 1400);
 });
 
 /* v24: Card expand/collapse, click-outside-to-collapse, and strict 3-tier media selection */
@@ -1052,6 +1003,9 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       card.classList.add('is-active');
       if (typeof window.__syncDeskInspector === 'function') {
         window.__syncDeskInspector(card);
+      }
+      if (typeof window.__focusRouteMapByEvId === 'function' && card.dataset.evId) {
+        window.__focusRouteMapByEvId(card.dataset.evId);
       }
       return;
     }
@@ -1289,8 +1243,8 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
         <button type="button" class="swap-img-pill inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
       </div>
       <div class="insp-body-clean">
-        <div style="display:flex;align-items:center;gap:8px;font-size:1.1rem;font-weight:900;color:#1e235c;margin-bottom:4px">${iconSvg}<span>${title}</span></div>
-        ${loc ? `<div style="font-size:0.84rem;color:#3d3630;margin-bottom:6px">📍 ${loc}</div>` : ''}
+        <div class="insp-title-row" style="display:flex;align-items:center;gap:8px;font-size:1.12rem;font-weight:900;margin-bottom:4px">${iconSvg}<span>${title}</span></div>
+        ${loc ? `<div class="insp-loc-row" style="font-size:0.86rem;font-weight:600;margin-bottom:8px">📍 ${loc}</div>` : ''}
         ${infoNote ? `<div class="insp-info-note">${infoNote}</div>` : ''}
         ${noteText ? `<div style="margin-bottom:10px">${copyCode ? `<button type="button" class="code-copy-pill v18-copy-code" data-copy-code="${copyCode}">📋 ${noteText}</button>` : `<div class="insp-info-note">${noteText}</div>`}</div>` : ''}
         ${primaryBtns.length ? `<div class="btn-row" style="margin-bottom:8px">${primaryBtns.join('')}</div>` : ''}
@@ -1477,114 +1431,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     ico._tipTimer = setTimeout(() => ico.classList.remove('show-tip'), 1800);
   });
 
-  // 3. Multi-Currency Live Bidirectional Converter (TWD / JPY / USD / SGD + Addable)
-  const FX_RATES_TO_TWD = {
-    TWD: { flag: '🇹🇼', rate: 1 },
-    JPY: { flag: '🇯🇵', rate: 0.215 },
-    USD: { flag: '🇺🇸', rate: 32.5 },
-    SGD: { flag: '🇸🇬', rate: 24.1 },
-    EUR: { flag: '🇪🇺', rate: 34.8 },
-    KRW: { flag: '🇰🇷', rate: 0.0235 },
-    MYR: { flag: '🇲🇾', rate: 7.25 },
-    HKD: { flag: '🇭🇰', rate: 4.18 },
-    AUD: { flag: '🇦🇺', rate: 20.6 },
-    GBP: { flag: '🇬🇧', rate: 41.2 }
-  };
-  const FX_STORE_KEY = 'life_fx_currencies_v1';
-  const FX_BASE_KEY = 'life_fx_base_twd_v1';
-  let fxList = ['TWD', 'JPY', 'USD', 'SGD'];
-  try {
-    const saved = JSON.parse(localStorage.getItem(FX_STORE_KEY) || 'null');
-    if (Array.isArray(saved) && saved.length) fxList = saved;
-  } catch (_) {}
-  function getSavedBaseTwd() {
-    const n = parseFloat(localStorage.getItem(FX_BASE_KEY) || '1000');
-    return Number.isFinite(n) && n >= 0 ? n : 1000;
-  }
-
-  function initMultiFx() {
-    const host = document.getElementById('fxMultiList');
-    if (!host || host.dataset.bound === '1') return;
-    host.dataset.bound = '1';
-
-    function renderRows(baseTwd = getSavedBaseTwd()) {
-      host.innerHTML = fxList.map((code) => {
-        const info = FX_RATES_TO_TWD[code] || { flag: '💱', rate: 1 };
-        const val = baseTwd / info.rate;
-        const formatted = code === 'JPY' || code === 'KRW' || code === 'TWD' ? Math.round(val) : Number(val.toFixed(2));
-        const canDel = !['TWD', 'JPY', 'USD', 'SGD'].includes(code);
-        return `
-          <div class="fx-multi-row" data-fx-code="${code}">
-            <span class="fx-code">${info.flag} ${code}</span>
-            <input class="fx-val-input" type="text" inputmode="decimal" autocomplete="off" data-fx-input="${code}" value="${formatted}" aria-label="${code} 金額" />
-            ${canDel ? `<button type="button" class="fx-del-btn" data-fx-del="${code}" title="移除">✕</button>` : '<span></span>'}
-          </div>`;
-      }).join('');
-    }
-
-    ['mousedown', 'pointerdown', 'click'].forEach((evt) => {
-      host.addEventListener(evt, (e) => {
-        if (e.target.closest('input, select, button')) e.stopPropagation();
-      });
-    });
-
-    host.addEventListener('focusin', (e) => {
-      const inp = e.target.closest('[data-fx-input]');
-      if (!inp) return;
-      inp.dataset.prevVal = inp.value;
-      inp.value = '';
-    });
-
-    host.addEventListener('focusout', (e) => {
-      const inp = e.target.closest('[data-fx-input]');
-      if (!inp) return;
-      if (!inp.value.trim() && inp.dataset.prevVal !== undefined) {
-        inp.value = inp.dataset.prevVal;
-      }
-    });
-
-    host.addEventListener('input', (e) => {
-      const inp = e.target.closest('[data-fx-input]');
-      if (!inp) return;
-      const code = inp.dataset.fxInput;
-      const cleaned = inp.value.replace(/[^0-9.]/g, '');
-      const raw = parseFloat(cleaned);
-      if (!Number.isFinite(raw)) return;
-      const info = FX_RATES_TO_TWD[code] || { rate: 1 };
-      const twd = raw * info.rate;
-      try { localStorage.setItem(FX_BASE_KEY, String(twd)); } catch (_) {}
-      host.querySelectorAll('[data-fx-input]').forEach((other) => {
-        if (other === inp) return;
-        const oCode = other.dataset.fxInput;
-        const oInfo = FX_RATES_TO_TWD[oCode] || { rate: 1 };
-        const v = twd / oInfo.rate;
-        other.value = oCode === 'JPY' || oCode === 'KRW' || oCode === 'TWD' ? Math.round(v) : Number(v.toFixed(2));
-      });
-    });
-
-    host.addEventListener('click', (e) => {
-      const del = e.target.closest('[data-fx-del]');
-      if (!del) return;
-      fxList = fxList.filter((c) => c !== del.dataset.fxDel);
-      localStorage.setItem(FX_STORE_KEY, JSON.stringify(fxList));
-      renderRows(getSavedBaseTwd());
-    });
-
-    const addBtn = document.getElementById('fxAddCurrencyBtn');
-    const addSel = document.getElementById('fxAddCurrencySel');
-    if (addBtn && addSel && addBtn.dataset.bound !== '1') {
-      addBtn.dataset.bound = '1';
-      addBtn.addEventListener('click', () => {
-        const code = addSel.value;
-        if (code && !fxList.includes(code)) {
-          fxList.push(code);
-          localStorage.setItem(FX_STORE_KEY, JSON.stringify(fxList));
-          renderRows(getSavedBaseTwd());
-        }
-      });
-    }
-    renderRows(getSavedBaseTwd());
-  }
+  // 3. Multi-Currency Converter moved to core/fx-widget.js (Toolkit -> Finance) in v32.0
 
   // 4. Online Wikimedia Commons Auto-Media for Generic-Fallback Cards (e.g. 週末山林露營)
   const wikiCache = new Map();
@@ -1644,13 +1491,12 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     }
   }
 
-  // Observe DOM updates from tab switches to initialize FX & auto-media cleanly
+  // Observe DOM updates from tab switches to hydrate fallback auto-media cleanly
   const dailyObs = new MutationObserver(() => {
-    initMultiFx();
     hydrateFallbackCardMedia();
   });
   dailyObs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(() => { initMultiFx(); hydrateFallbackCardMedia(); }, 450);
+  setTimeout(() => { hydrateFallbackCardMedia(); }, 450);
 })();
 
 /* ===== v29.4: Learning Media Memory + Strict 4-Tier Semantic Resolution + Clean Icon & Stable Multi-FX ===== */
@@ -1939,150 +1785,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   // FX inputs are already rendered as type="text" inputmode="decimal" directly in renderRows
 })();
 
-/* ===== v29.6: Interactive Weather Table (Add / Reorder / 3-Day Table / Click-Through to Official Site) ===== */
-(() => {
-  const WX_KEY = 'life_wx_places_v1';
-  const WX_PRESETS = {
-    local: { id: 'local', name: '📍 現地', summary: '定位取得中…', url: 'https://www.windy.com/', days: [['今日', '—', '點此定位'], ['明日', '—', '—'], ['後日', '—', '—']] },
-    taipei: { id: 'taipei', name: '台北', summary: '16–21°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/County/County.html?CID=63', days: [['今日', '16–21°C', '多雲'], ['明日', '17–22°C', '晴時多雲'], ['後日', '15–20°C', '短暫雨']] },
-    madarao: { id: 'madarao', name: '斑尾高原', summary: '-4–1°C 降雪', url: 'https://www.snow-forecast.com/resorts/Madarao/6day/mid', days: [['今日', '-4–1°C', '降雪'], ['明日', '-6–-1°C', '大雪'], ['後日', '-5–0°C', '多雲時雪']] },
-    zhubei: { id: 'zhubei', name: '新竹竹北', summary: '14–19°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/Town/Town.html?TID=1000401', days: [['今日', '14–19°C', '多雲'], ['明日', '15–20°C', '晴'], ['後日', '14–18°C', '有雨']] },
-    tokyo: { id: 'tokyo', name: '東京', summary: '3–11°C 晴', url: 'https://tenki.jp/forecast/3/16/4410/13101/', days: [['今日', '3–11°C', '晴'], ['明日', '4–12°C', '晴時多雲'], ['後日', '2–10°C', '多雲']] },
-    singapore: { id: 'singapore', name: '新加坡', summary: '26–32°C 雷陣雨', url: 'https://www.weather.gov.sg/weather-forecast-4dayoutlook/', days: [['今日', '26–32°C', '午後雨'], ['明日', '26–31°C', '多雲'], ['後日', '25–32°C', '晴']] },
-    kl: { id: 'kl', name: '吉隆坡', summary: '25–33°C 午後雷雨', url: 'https://www.met.gov.my/', days: [['今日', '25–33°C', '雷陣雨'], ['明日', '24–32°C', '多雲'], ['後日', '25–33°C', '晴']] },
-    osaka: { id: 'osaka', name: '大阪', summary: '4–11°C 多雲', url: 'https://tenki.jp/forecast/6/30/6200/27100/', days: [['今日', '4–11°C', '多雲'], ['明日', '5–12°C', '晴'], ['後日', '4–10°C', '小雨']] }
-  };
-
-  let wxIds = ['local', 'taipei', 'madarao'];
-  let wxOpen = false;
-  try {
-    const saved = JSON.parse(localStorage.getItem(WX_KEY) || 'null');
-    if (Array.isArray(saved) && saved.length) {
-      wxIds = saved.includes('local') ? ['local', ...saved.filter((x) => x !== 'local')] : ['local', ...saved];
-    }
-  } catch (_) {}
-
-  const wmoDesc = (code) => {
-    if (code === 0) return '晴朗';
-    if (code <= 3) return '多雲';
-    if (code <= 48) return '霧';
-    if (code <= 67) return '有雨';
-    if (code <= 77) return '降雪';
-    if (code <= 82) return '陣雨';
-    return '雷陣雨';
-  };
-  let localFetched = false;
-  function fetchLocalWeather() {
-    if (localFetched || !navigator.geolocation) return;
-    localFetched = true;
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      try {
-        const { latitude: lat, longitude: lon } = pos.coords;
-        WX_PRESETS.local.url = `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}`;
-        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=3`);
-        const d = await r.json();
-        if (d?.daily?.temperature_2m_min?.length >= 3) {
-          const labels = ['今日', '明日', '後日'];
-          WX_PRESETS.local.days = [0, 1, 2].map((i) => [
-            labels[i],
-            `${Math.round(d.daily.temperature_2m_min[i])}–${Math.round(d.daily.temperature_2m_max[i])}°C`,
-            wmoDesc(d.daily.weathercode[i])
-          ]);
-          WX_PRESETS.local.summary = `${WX_PRESETS.local.days[0][1]} ${WX_PRESETS.local.days[0][2]}`;
-          renderWxHost();
-        }
-      } catch {
-        WX_PRESETS.local.summary = '離線或無法連線';
-        renderWxHost();
-      }
-    }, () => {
-      WX_PRESETS.local.summary = '未授權定位';
-      renderWxHost();
-    }, { timeout: 6000 });
-  }
-  fetchLocalWeather();
-
-  function saveWx() {
-    try { localStorage.setItem(WX_KEY, JSON.stringify(wxIds)); } catch (_) {}
-  }
-
-  function renderWxHost() {
-    const host = document.getElementById('wxInteractiveHost');
-    if (!host) return;
-    const places = wxIds.map((id) => WX_PRESETS[id]).filter(Boolean);
-    const titleStr = places.map((p) => p.name).join(' / ') || '天氣預報';
-    const subStr = places.map((p) => `${p.name} ${p.summary}`).join(' ｜ ');
-
-    host.innerHTML = `
-      <div class="wx-hd-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer" data-wx-toggle="1">
-        <div>
-          <div style="font-weight:800;font-size:14px">🌤️ ${titleStr} · 天氣預報 <span style="font-size:11.5px;opacity:.75">${wxOpen ? '▲ 收合表格' : '▼ 展開 3 日預報表'}</span></div>
-          <div class="muted" style="font-size:12px;margin-top:2px">${subStr}</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap" onclick="event.stopPropagation()">
-          ${places.map((p) => `<a class="btn snow" href="${p.url}" target="_blank" rel="noopener noreferrer">${p.name} ↗</a>`).join('')}
-        </div>
-      </div>
-      ${wxOpen ? `
-        <div class="wx-drawer-body" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)" onclick="event.stopPropagation()">
-          <table class="wx-table">
-            <thead><tr><th>地點</th><th>今日</th><th>明日</th><th>後日</th><th>排序</th></tr></thead>
-            <tbody>
-              ${places.map((p, idx) => `
-                <tr>
-                  <td><a class="wx-cell-link" href="${p.url}" target="_blank" rel="noopener noreferrer"><strong>${p.name} ↗</strong></a></td>
-                  ${p.days.map((d) => `<td><a class="wx-cell-link" href="${p.url}" target="_blank" rel="noopener noreferrer">${d[1]}<br><small>${d[2]}</small></a></td>`).join('')}
-                  <td style="white-space:nowrap">
-                    <button type="button" class="wx-ord-btn" data-wx-up="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                    <button type="button" class="wx-ord-btn" data-wx-dn="${idx}" ${idx === places.length - 1 ? 'disabled' : ''}>↓</button>
-                    ${places.length > 1 ? `<button type="button" class="wx-ord-btn" data-wx-del="${p.id}">✕</button>` : ''}
-                  </td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-          <div style="display:flex;gap:6px;margin-top:8px;align-items:center">
-            <select id="wxAddSel" class="fx-val-input" style="text-align:left;max-width:180px">
-              ${Object.values(WX_PRESETS).map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}
-            </select>
-            <button type="button" id="wxAddBtn" class="btn primary">＋ 新增地點</button>
-          </div>
-        </div>` : ''}
-    `;
-
-    host.querySelector('[data-wx-toggle]')?.addEventListener('click', () => {
-      wxOpen = !wxOpen;
-      renderWxHost();
-    });
-    host.querySelectorAll('[data-wx-up]').forEach((b) => b.addEventListener('click', () => {
-      const i = Number(b.dataset.wxUp);
-      if (i > 0) { [wxIds[i - 1], wxIds[i]] = [wxIds[i], wxIds[i - 1]]; saveWx(); renderWxHost(); }
-    }));
-    host.querySelectorAll('[data-wx-dn]').forEach((b) => b.addEventListener('click', () => {
-      const i = Number(b.dataset.wxDn);
-      if (i < wxIds.length - 1) { [wxIds[i + 1], wxIds[i]] = [wxIds[i], wxIds[i + 1]]; saveWx(); renderWxHost(); }
-    }));
-    host.querySelectorAll('[data-wx-del]').forEach((b) => b.addEventListener('click', () => {
-      wxIds = wxIds.filter((x) => x !== b.dataset.wxDel);
-      saveWx();
-      renderWxHost();
-    }));
-    host.querySelector('#wxAddBtn')?.addEventListener('click', () => {
-      const id = host.querySelector('#wxAddSel')?.value;
-      if (id && !wxIds.includes(id)) {
-        wxIds.push(id);
-        saveWx();
-        renderWxHost();
-      }
-    });
-  }
-
-  const wxObs = new MutationObserver(() => {
-    const h = document.getElementById('wxInteractiveHost');
-    if (h && !h.innerHTML.trim()) renderWxHost();
-  });
-  wxObs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(renderWxHost, 300);
-})();
+/* v32.0: Interactive Weather Table extracted to core/weather-widget.js */
 
 /* ===== v29.7: Delegated Live Search (Never Loses Focus) + Dynamic Quick-Filter Chips ===== */
 (() => {
@@ -2165,145 +1868,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   setTimeout(renderQuickFilterChips, 350);
 })();
 
-/* ===== v29.8: Viewport-Independent Layout Manager (Desktop vs Mobile Block Order & Hide/Restore) ===== */
-(() => {
-  function getLayoutKey() {
-    return window.innerWidth >= 860 ? 'life_layout_desktop_v1' : 'life_layout_mobile_v1';
-  }
-  function loadLayoutPrefs() {
-    try { return JSON.parse(localStorage.getItem(getLayoutKey()) || '{"order":{},"hidden":[]}'); }
-    catch (_) { return { order: {}, hidden: [] }; }
-  }
-  function saveLayoutPrefs(prefs) {
-    try { localStorage.setItem(getLayoutKey(), JSON.stringify(prefs)); } catch (_) {}
-  }
-
-  function applyLayoutPrefs() {
-    const prefs = loadLayoutPrefs();
-    const hiddenSet = new Set(Array.isArray(prefs.hidden) ? prefs.hidden : []);
-    const blocks = Array.from(document.querySelectorAll('[data-block-id]'));
-    if (!blocks.length) return;
-
-    // Group blocks by parent container for independent per-column ordering
-    const byParent = new Map();
-    blocks.forEach((b) => {
-      const p = b.parentElement;
-      if (!byParent.has(p)) byParent.set(p, []);
-      byParent.get(p).push(b);
-    });
-
-    byParent.forEach((list, parent) => {
-      const colKey = parent.dataset.layoutCol || parent.id || 'root';
-      const savedOrder = prefs.order?.[colKey];
-      if (Array.isArray(savedOrder) && savedOrder.length) {
-        const sorted = [...list].sort((a, b) => {
-          const ia = savedOrder.indexOf(a.dataset.blockId);
-          const ib = savedOrder.indexOf(b.dataset.blockId);
-          return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-        });
-        sorted.forEach((el) => parent.appendChild(el));
-      }
-    });
-
-    const hiddenItems = [];
-    blocks.forEach((b) => {
-      const id = b.dataset.blockId;
-      const label = b.dataset.blockLabel || id;
-      const isHidden = hiddenSet.has(id);
-      b.style.display = isHidden ? 'none' : '';
-      if (isHidden) hiddenItems.push({ id, label });
-
-      if (!b.querySelector(':scope > .block-ctrl-bar')) {
-        const bar = document.createElement('div');
-        bar.className = 'block-ctrl-bar';
-        bar.innerHTML = `
-          <button type="button" class="block-ctrl-btn" data-blk-act="up" title="上移">↑</button>
-          <button type="button" class="block-ctrl-btn" data-blk-act="dn" title="下移">↓</button>
-          <button type="button" class="block-ctrl-btn" data-blk-act="hide" title="隱藏此區塊">👁️ 隱藏</button>`;
-        bar.addEventListener('click', (e) => {
-          const btn = e.target.closest('[data-blk-act]');
-          if (!btn) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const act = btn.dataset.blkAct;
-          const curPrefs = loadLayoutPrefs();
-          const parent = b.parentElement;
-          const colKey = parent.dataset.layoutCol || parent.id || 'root';
-          const siblings = Array.from(parent.querySelectorAll(':scope > [data-block-id]'));
-          const ids = siblings.map((s) => s.dataset.blockId);
-          const idx = ids.indexOf(id);
-
-          if (act === 'up' && idx > 0) {
-            [ids[idx - 1], ids[idx]] = [ids[idx], ids[idx - 1]];
-            curPrefs.order = curPrefs.order || {};
-            curPrefs.order[colKey] = ids;
-            saveLayoutPrefs(curPrefs);
-            applyLayoutPrefs();
-          } else if (act === 'dn' && idx >= 0 && idx < ids.length - 1) {
-            [ids[idx + 1], ids[idx]] = [ids[idx], ids[idx + 1]];
-            curPrefs.order = curPrefs.order || {};
-            curPrefs.order[colKey] = ids;
-            saveLayoutPrefs(curPrefs);
-            applyLayoutPrefs();
-          } else if (act === 'hide') {
-            curPrefs.hidden = Array.from(new Set([...(curPrefs.hidden || []), id]));
-            saveLayoutPrefs(curPrefs);
-            applyLayoutPrefs();
-          }
-        });
-        b.appendChild(bar);
-      }
-    });
-
-    const restoreBar = document.getElementById('hiddenBlocksBar');
-    if (restoreBar) {
-      restoreBar.classList.toggle('has-hidden', hiddenItems.length > 0);
-      restoreBar.innerHTML = hiddenItems.length
-        ? `<span style="font-size:12px;font-weight:800;align-self:center">已隱藏區塊：</span>` +
-          hiddenItems.map((it) => `<button type="button" class="chip" data-restore-blk="${it.id}">＋ 顯示 ${it.label}</button>`).join('')
-        : '';
-    }
-  }
-
-  document.addEventListener('click', (e) => {
-    const toggle = e.target.closest('#layoutEditToggleBtn');
-    if (toggle) {
-      e.stopPropagation();
-      const on = document.body.classList.toggle('layout-edit-mode');
-      toggle.classList.toggle('active', on);
-      toggle.textContent = on ? '✓ 完成版面調整' : '✎ 調整版面';
-      applyLayoutPrefs();
-      return;
-    }
-    const rest = e.target.closest('[data-restore-blk]');
-    if (rest) {
-      e.stopPropagation();
-      const id = rest.dataset.restoreBlk;
-      const prefs = loadLayoutPrefs();
-      prefs.hidden = (prefs.hidden || []).filter((x) => x !== id);
-      saveLayoutPrefs(prefs);
-      applyLayoutPrefs();
-    }
-  });
-
-  let lastIsDesk = window.innerWidth >= 860;
-  window.addEventListener('resize', () => {
-    const isDesk = window.innerWidth >= 860;
-    if (isDesk !== lastIsDesk) {
-      lastIsDesk = isDesk;
-      applyLayoutPrefs();
-    }
-  });
-
-  const layoutObs = new MutationObserver(() => {
-    const first = document.querySelector('[data-block-id]');
-    if (first && !first.querySelector(':scope > .block-ctrl-bar')) {
-      applyLayoutPrefs();
-    }
-  });
-  layoutObs.observe(document.body, { childList: true, subtree: true });
-  setTimeout(applyLayoutPrefs, 380);
-})();
+/* v32.0: Viewport-Independent Layout Manager extracted to core/layout-editor.js */
 
 /* v29.9: Full-Screen Taxi / Hotel Front-Desk Big Card Modal */
 document.addEventListener('click', (e) => {

@@ -546,21 +546,6 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       </div>
       <aside class="desk-inspector-col" data-layout-col="right">
         <div id="v25DeskInspector" class="desk-inspector-card card" data-block-id="inspector" data-block-label="行程檢視器"></div>
-        <div class="card" data-block-id="fx" data-block-label="多幣別速算" style="padding:12px 14px">
-          <h3 style="margin-bottom:8px">💱 多幣別即時速算</h3>
-          <div id="fxMultiList" class="fx-multi-list"></div>
-          <div class="fx-add-row">
-            <select id="fxAddCurrencySel" class="fx-val-input" style="text-align:left;flex:1" aria-label="新增幣別">
-              <option value="EUR">🇪🇺 EUR 歐元</option>
-              <option value="KRW">🇰🇷 KRW 韓元</option>
-              <option value="MYR">🇲🇾 MYR 馬幣</option>
-              <option value="HKD">🇭🇰 HKD 港幣</option>
-              <option value="AUD">🇦🇺 AUD 澳幣</option>
-              <option value="GBP">🇬🇧 GBP 英鎊</option>
-            </select>
-            <button id="fxAddCurrencyBtn" type="button" class="btn primary">＋ 新增</button>
-          </div>
-        </div>
         <div class="card" data-block-id="packing" data-block-label="必帶物品" style="padding:12px 14px">
           <h3>🎒 必帶物品抓取</h3>
           <p class="muted" style="margin-top:0.35rem">${packing.length ? packing.map(esc).join('、') : '尚無必帶物品'}</p>
@@ -680,13 +665,13 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           if (!card) return;
           mountEl.querySelectorAll('.puzzle-card.is-active').forEach((c) => c.classList.remove('is-active'));
           card.classList.add('is-active');
-          if (window.innerWidth < 860) {
-            mountEl.querySelectorAll('.puzzle-card.is-open').forEach((c) => { if (c !== card) c.classList.remove('is-open'); });
-            card.classList.add('is-open');
-          }
+          mountEl.querySelectorAll('.puzzle-card.is-open').forEach((c) => { if (c !== card) c.classList.remove('is-open'); });
+          card.classList.add('is-open');
           if (typeof window.__syncDeskInspector === 'function') window.__syncDeskInspector(card);
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
         const markers = [];
+        const markerByEvId = new Map();
         pts.forEach((pt, i) => {
           const icon = L.divIcon({
             className: 'route-num-pin',
@@ -697,12 +682,20 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           const m = L.marker(pt.coords, { icon }).addTo(map)
             .bindPopup(`<b>${i + 1}. ${esc(pt.title)}</b><br><span style="font-size:11px;color:#475569">${esc(pt.loc)}${pt.date ? ' · ' + esc(pt.date) : ''}</span>`);
           m.on('click', () => {
-            map.flyTo(pt.coords, 13, { duration: 0.45 });
+            map.setView(pt.coords, 14, { animate: true });
             m.openPopup();
             focusCardByEvId(pt.evId);
           });
           markers.push({ marker: m, pt });
+          markerByEvId.set(String(pt.evId), { marker: m, pt });
         });
+        window.__focusRouteMapByEvId = (evId) => {
+          const hit = markerByEvId.get(String(evId));
+          if (!hit) return;
+          map.invalidateSize();
+          map.setView(hit.pt.coords, 14, { animate: true });
+          hit.marker.openPopup();
+        };
         if (pts.length >= 2) {
           L.polyline(pts.map((p) => p.coords), { color: '#0284c7', weight: 3, dashArray: '6 6', opacity: 0.85 }).addTo(map);
         }
@@ -1270,7 +1263,8 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
         const marker = L.marker(coords, { icon }).addTo(expLeafletMap)
           .bindPopup(`<b>${esc(it.name)}</b><br><span style="font-size:11px;color:#475569">${esc(it.packTitle)}</span>`);
         marker.on('click', () => {
-          expLeafletMap.flyTo(coords, 14, { duration: 0.45 });
+          expLeafletMap.invalidateSize();
+          expLeafletMap.setView(coords, 15, { animate: true });
           marker.openPopup();
           const targetCard = mountEl.querySelector(`.exp-item[data-exp-idx="${idx}"]`);
           if (targetCard) {
@@ -1278,6 +1272,7 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
             if (folder?.classList.contains('is-collapsed')) folder.classList.remove('is-collapsed');
             mountEl.querySelectorAll('.exp-item.is-open').forEach((el) => { if (el !== targetCard) el.classList.remove('is-open'); });
             targetCard.classList.add('is-open');
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         });
         expMarkers.set(idx, { marker, coords });
