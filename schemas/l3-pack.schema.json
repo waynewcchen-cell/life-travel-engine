@@ -12,6 +12,21 @@
     "endAt": { "type": "string", "format": "date-time" },
     "code": { "type": "string" },
     "visibility": { "type": "string", "enum": ["private", "shared"] },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "url"],
+        "properties": {
+          "docId": { "type": "string" },
+          "label": { "type": "string" },
+          "url": { "type": "string" },
+          "sizeBytes": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string" },
+          "paidStatus": { "type": "string" }
+        }
+      }
+    },
     "updatedAt": { "type": "string", "format": "date-time" },
     "updatedBy": { "type": "string", "minLength": 1 }
   }

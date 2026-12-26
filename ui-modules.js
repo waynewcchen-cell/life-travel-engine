@@ -231,6 +231,7 @@ function renderCard(item, showMap, showQr) {
             ${urlHtml}
             ${telHtml}
         ${qrHtml}
+        ${Array.isArray(item.docs) && item.docs.length ? item.docs.map((d) => `<a class="btn-sem btn-booking" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label || '📄 憑證')}${d.paidStatus ? ` · ${esc(d.paidStatus)}` : ''}</a>`).join('') : ''}
         ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
         <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
         <button class="btn-sem btn-ghost action-edit-btn" type="button" data-id="${esc(item.id)}">✏️ 修訂</button>

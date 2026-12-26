@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "packId": "L3-202701-madarao-ski",
+  "generatedAt": "2026-12-26T10:44:34+08:00",
+  "docCount": 13,
+  "totalBytes": 2034112,
+  "docs": [
+    {
+      "docId": "citysuites-receipt-73602686640610",
+      "filename": "citysuites-receipt-73602686640610.html",
+      "url": "docs/citysuites-receipt-73602686640610.html",
+      "ext": "html",
+      "sizeBytes": 4021,
+      "sha256": "67d820db2ea4155b7053e02506c0ecea4495a5891681a1b933d6a80f7c044c06"
+    },
+    {
+      "docId": "eva-eticket-linus-DL9GSQ",
+      "filename": "eva-eticket-linus-DL9GSQ.pdf",
+      "url": "docs/eva-eticket-linus-DL9GSQ.pdf",
+      "ext": "pdf",
+      "sizeBytes": 242540,
+      "sha256": "237df6f5257033e31be2cfb2ff5ae9add440b03749b3e3983d01709c95b79cc4"
+    },
+    {
+      "docId": "eva-eticket-tammy-594PWM",
+      "filename": "eva-eticket-tammy-594PWM.pdf",
+      "url": "docs/eva-eticket-tammy-594PWM.pdf",
+      "ext": "pdf",
+      "sizeBytes": 242588,
+      "sha256": "b1d26b760ba6aa4d02b5a4788a310c3f94a86702de78141f14fda34659b81fea"
+    },
+    {
+      "docId": "eva-eticket-wayne-DL9GSQ",
+      "filename": "eva-eticket-wayne-DL9GSQ.pdf",
+      "url": "docs/eva-eticket-wayne-DL9GSQ.pdf",
+      "ext": "pdf",
+      "sizeBytes": 242551,
+      "sha256": "8d6070b5e55ff52d58a52f4989a8c3da47dd8024c4c0ee758a93270b6cb485ed"
+    },
+    {
+      "docId": "map-changi-t3",
+      "filename": "map-changi-t3.html",
+      "url": "docs/map-changi-t3.html",
+      "ext": "html",
+      "sizeBytes": 5678,
+      "sha256": "cddeb28643fefed85ad57f3e15e266c28ecb7ca39a34f2b9a2c5f78f41c7248b"
+    },
+    {
+      "docId": "map-nrt-t1",
+      "filename": "map-nrt-t1.html",
+      "url": "docs/map-nrt-t1.html",
+      "ext": "html",
+      "sizeBytes": 5303,
+      "sha256": "fcbb540f8b5c162a9e37ee4c1e889cdc95453b369bf5bf326df4c01f4362f52f"
+    },
+    {
+      "docId": "map-tpe-t2",
+      "filename": "map-tpe-t2.html",
+      "url": "docs/map-tpe-t2.html",
+      "ext": "html",
+      "sizeBytes": 6029,
+      "sha256": "3a5040bd2cc1980198385a40a7c85603aec99e0847907a387e66cfb70cd27c7d"
+    },
+    {
+      "docId": "mimaru-confirmation-T84DDD460DA5D",
+      "filename": "mimaru-confirmation-T84DDD460DA5D.pdf",
+      "url": "docs/mimaru-confirmation-T84DDD460DA5D.pdf",
+      "ext": "pdf",
+      "sizeBytes": 106404,
+      "sha256": "e4f3e25ea42ff1cad4ac1282bac0ee341cf374a21dc871ec067a51d6f806ac42"
+    },
+    {
+      "docId": "shinkansen-receipt-E06409",
+      "filename": "shinkansen-receipt-E06409.html",
+      "url": "docs/shinkansen-receipt-E06409.html",
+      "ext": "html",
+      "sizeBytes": 4643,
+      "sha256": "a7c6e7662d27a299b5175102d46a97b3de9185c0fd83e6beafa8238c8db868d0"
+    },
+    {
+      "docId": "shinkansen-receipt-E66043",
+      "filename": "shinkansen-receipt-E66043.html",
+      "url": "docs/shinkansen-receipt-E66043.html",
+      "ext": "html",
+      "sizeBytes": 4651,
+      "sha256": "4182270f06f04190862d3cb664fd9ce363ea45c8d6d9b9fe1d8179ca04d5d602"
+    },
+    {
+      "docId": "snowsports-invoice-01936",
+      "filename": "snowsports-invoice-01936.pdf",
+      "url": "docs/snowsports-invoice-01936.pdf",
+      "ext": "pdf",
+      "sizeBytes": 70371,
+      "sha256": "31f48824a26b10ee25eeba43f09728b0bf503c91d8eb6ad0f98e8dd6bdb92b7c"
+    },
+    {
+      "docId": "snowsports-lesson-payment-02113",
+      "filename": "snowsports-lesson-payment-02113.pdf",
+      "url": "docs/snowsports-lesson-payment-02113.pdf",
+      "ext": "pdf",
+      "sizeBytes": 68800,
+      "sha256": "4e234dae7a9b2cda144419f945d79d7a60b2217e48048e9384b2d51c615a13ec"
+    },
+    {
+      "docId": "willer-confirmation-45188422",
+      "filename": "willer-confirmation-45188422.pdf",
+      "url": "docs/willer-confirmation-45188422.pdf",
+      "ext": "pdf",
+      "sizeBytes": 1030533,
+      "sha256": "9fd7e1419f51007aa3ae59be94e9f273f00c4b5e0e2612ffd97d72feea68daa5"
+    }
+  ]
+}

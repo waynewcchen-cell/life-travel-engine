@@ -23,6 +23,7 @@ export function adaptDailyEvents(cacheData) {
     note: item.note || '',
     packing: Array.isArray(item.packing) ? item.packing : [],
     qrUrl: item.qrUrl || item.ticketUrl || '',
+    docs: Array.isArray(item.docs) ? item.docs : [],
     bgIndex: item.bgIndex ?? idx,
     coords: item.coords || null
   }));
@@ -43,6 +44,7 @@ export function adaptTripPacks(cacheData) {
     note: p.description || p.note || '',
     packing: Array.isArray(p.packing) ? p.packing : [],
     qrUrl: p.qrUrl || p.coverUrl || '',
+    docs: Array.isArray(p.docs) ? p.docs : [],
     bgIndex: p.bgIndex ?? idx,
     coords: p.coords || null
   }));

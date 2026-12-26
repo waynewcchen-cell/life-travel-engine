@@ -34,6 +34,13 @@
 - 複製 `ny2027-c8k4m7` 本機圖庫（19 張）至 `img/` 並納入 `sw.js` `STATIC_ASSETS`（`life-engine-v28.3-static`），於 `ui-modules.js` 與 `styles.css` 實作關鍵字配圖對應與 `.p-bg-img` 右側羽化橫幅。
 - 對齊 `.day-block` 與立體圓角 `.day-gutter`（`MM/DD`、英文星期 `SUN`–`SAT`、`TODAY` 徽章），維持暗模式深色高對比與零銳角規範。
 
+## v30.2 (2026-12-26) — Snapshot 憑證架構與年份目錄規範落地
+- **Snapshot 憑證與低流量設計**：
+  - 新增 `scripts/build_trip_snapshot.py`，從 `Travel\Single Trips\<YYYY>\<YYYYMM>-<slug>\02-docs-web\` 產出極輕量 `trip-snapshot.json`（僅含 `docId`、`url`、`sizeBytes`、`sha256`，不內嵌 PDF 本體）。
+  - 更新 `schemas/l3-pack.schema.json`、`adapter.js` 與 `ui-modules.js` 支援 `docs[]` 按需開啟憑證連結與已付清狀態標註。
+  - 已為 2027 滑雪團產出 `packs/L3-202701-madarao-ski.snapshot.json`（13 份憑證中繼資料）。
+- **快取與規範**：`sw.js` 升至 `life-engine-v30.2`；`GEMINI.md` 寫入任務分級用模與 `%TEMP%` 隔離推送鐵律。
+
 ## v30.0 (2026-12-26) — 滑雪 APP 視覺與跨裝置基線全面對齊
 - **1:1 視覺與色彩學對齊**：完整移植 `ny2027-c8k4m7` `.map-layout` 透明雙欄、4 層景深 `.hero`、9 大類別粉彩卡片＋右側貼齊羽化配圖（`.p-bg-img`）、冰藍右側檢視器與輕鬆有生命力的 4 檔天色（含極光暮藍星夜）。
 - **分層智慧按鈕引擎（桌機＋手機同步）**：主行動 1–2 顆（登機證／報到、Visit Japan Web、司機大字卡、雪況）＋ 次要膠囊（出發／目的地雙地圖、機場平面圖、官網）＋ 點擊代碼直接複製；報到櫃台資訊置於說明列；移除所有預設 Apple Maps。
