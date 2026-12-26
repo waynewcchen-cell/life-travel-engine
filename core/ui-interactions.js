@@ -62,10 +62,12 @@ export function guardInteractiveElements(
  */
 export function initOutsideClickCollapse({
   cardSelector = '.card.is-expanded, .card.is-open, [data-card][aria-expanded="true"]',
-  expandedClass = 'is-expanded',
-  ignoreSelectors = ['.fullscreen-viewer', '[data-ignore-outside-collapse]'],
+  expandedClass,
+  openClass,
+  ignoreSelectors = ['.fullscreen-viewer', '[data-ignore-outside-collapse]', '.leaflet-container', '.leaflet-popup', '.lte-fullscreen-overlay', '#settingsDrawer', '.bnav'],
   onCollapse,
 } = {}) {
+  const cls = openClass || expandedClass || 'is-expanded';
   const handlePointerDown = (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -78,20 +80,14 @@ export function initOutsideClickCollapse({
     if (!expandedCards.length) return;
 
     expandedCards.forEach((card) => {
-      if (!card.contains(target)) {
-        card.classList.remove(expandedClass, 'is-open');
-        if (card.hasAttribute('aria-expanded')) {
-          card.setAttribute('aria-expanded', 'false');
-        }
-        if (typeof onCollapse === 'function') {
-          onCollapse(card, event);
-        }
-      }
+      if (card.contains(target)) return;
+      if (!card.classList.contains(cls)) return;
+      card.classList.remove(cls);
+      if (typeof onCollapse === 'function') onCollapse(card, event);
     });
   };
-
-  document.addEventListener('click', handlePointerDown, false);
-  return () => document.removeEventListener('click', handlePointerDown, false);
+  document.addEventListener('pointerdown', handlePointerDown, true);
+  return () => document.removeEventListener('pointerdown', handlePointerDown, true);
 }
 
 /**

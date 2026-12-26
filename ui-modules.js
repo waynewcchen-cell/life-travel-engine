@@ -451,10 +451,15 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       <button type="button" class="sr-btn chip ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
       <button type="button" class="sr-btn chip ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
       <button type="button" class="sr-btn chip ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
-      <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap">
+      <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
-        <button type="button" class="sr-btn chip ${viewMode === 'compact' ? 'active' : ''}" data-view-mode="compact">日常精簡</button>
-        <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="detail">🎫 旅遊票證大字卡</button>
+        ${!readOnly ? `
+          <select id="presetModeSel" class="sr-btn chip" aria-label="切換情境模式" title="一鍵切換底部導覽列情境模式" style="cursor:pointer;font-weight:700">
+            ${MODULE_PRESETS.map((p) => `<option value="${p.id}" ${activePresetId === p.id ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+            ${activePresetId === 'custom' ? '<option value="custom" selected>🧩 自訂模式</option>' : ''}
+          </select>
+        ` : ''}
+        <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="${viewMode === 'detail' ? 'compact' : 'detail'}">🎫 旅遊票證大字卡</button>
       </span>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs">
@@ -564,15 +569,6 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             </div>
           </details>
         ` : ''}
-        ${!readOnly ? `
-          <div class="card preset-footer-card" style="padding:12px 14px">
-            <div style="font-size:13.5px;font-weight:800;margin-bottom:6px">🎛️ 情境一鍵切換（即時預覽底部導覽列）</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              ${MODULE_PRESETS.map((p) => `<button type="button" class="sr-btn quick-preset-btn ${activePresetId === p.id ? 'active' : ''}" data-preset="${p.id}" title="${esc(p.desc)}" style="flex:1;min-width:92px">${esc(p.label)}</button>`).join('')}
-            </div>
-            <div class="muted" style="font-size:11.5px;margin-top:6px">${esc(MODULE_PRESETS.find((p) => p.id === activePresetId)?.desc || '目前為自訂分頁組合')}</div>
-          </div>
-        ` : ''}
       </aside>
     </div>
   `;
@@ -645,11 +641,22 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         events.forEach((ev, idx) => {
           const coords = resolveLocationCoords(ev.location || ev.title, ev);
           if (coords) {
-            pts.push({ idx: idx + 1, title: ev.title, loc: ev.location || ev.title, date: ev.date || '', coords });
+            pts.push({ idx: idx + 1, evId: ev.id, title: ev.title, loc: ev.location || ev.title, date: ev.date || '', coords });
           }
         });
         const map = L.map(routeMapEl, { scrollWheelZoom: false }).setView(pts[0]?.coords || [35.68, 139.76], pts.length ? 6 : 4);
         addBaseTileLayer(L, map);
+        const focusCardByEvId = (evId) => {
+          const card = mountEl.querySelector(`.puzzle-card[data-ev-id="${CSS.escape(String(evId))}"]`);
+          if (!card) return;
+          mountEl.querySelectorAll('.puzzle-card.is-active').forEach((c) => c.classList.remove('is-active'));
+          card.classList.add('is-active');
+          if (window.innerWidth < 860) {
+            mountEl.querySelectorAll('.puzzle-card.is-open').forEach((c) => { if (c !== card) c.classList.remove('is-open'); });
+            card.classList.add('is-open');
+          }
+          if (typeof window.__syncDeskInspector === 'function') window.__syncDeskInspector(card);
+        };
         const markers = [];
         pts.forEach((pt, i) => {
           const icon = L.divIcon({
@@ -660,7 +667,12 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           });
           const m = L.marker(pt.coords, { icon }).addTo(map)
             .bindPopup(`<b>${i + 1}. ${esc(pt.title)}</b><br><span style="font-size:11px;color:#475569">${esc(pt.loc)}${pt.date ? ' · ' + esc(pt.date) : ''}</span>`);
-          markers.push(m);
+          m.on('click', () => {
+            map.flyTo(pt.coords, 13, { duration: 0.45 });
+            m.openPopup();
+            focusCardByEvId(pt.evId);
+          });
+          markers.push({ marker: m, pt });
         });
         if (pts.length >= 2) {
           L.polyline(pts.map((p) => p.coords), { color: '#0284c7', weight: 3, dashArray: '6 6', opacity: 0.85 }).addTo(map);
@@ -674,11 +686,11 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         if (zoomWrap && pts.length) {
           const regions = [];
           const seen = new Set();
-          pts.forEach((p) => {
-            const label = p.loc.split(/[\s,]+/)[0].slice(0, 8);
-            if (label && !seen.has(label) && regions.length < 4) {
+          pts.forEach((p, idx) => {
+            const label = p.loc.split(/[\s,→]+/)[0].slice(0, 8);
+            if (label && !seen.has(label) && regions.length < 5) {
               seen.add(label);
-              regions.push({ label, coords: p.coords });
+              regions.push({ label, coords: p.coords, markerIdx: idx, evId: p.evId });
             }
           });
           zoomWrap.innerHTML = `<button type="button" class="sr-btn active" data-route-zoom="all">🌏 全部行程</button>` +
@@ -688,11 +700,16 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
               zoomWrap.querySelectorAll('[data-route-zoom]').forEach((b) => b.classList.remove('active'));
               zb.classList.add('active');
               const val = zb.dataset.routeZoom;
+              map.invalidateSize();
               if (val === 'all' && pts.length) {
-                map.fitBounds(L.latLngBounds(pts.map((p) => p.coords)), { padding: [28, 28], maxZoom: 13 });
+                map.flyToBounds(L.latLngBounds(pts.map((p) => p.coords)), { padding: [28, 28], maxZoom: 13, duration: 0.45 });
               } else {
                 const target = regions[Number(val)];
-                if (target) map.setView(target.coords, 12, { animate: true });
+                if (target) {
+                  map.flyTo(target.coords, 13, { duration: 0.45 });
+                  markers[target.markerIdx]?.marker?.openPopup();
+                  focusCardByEvId(target.evId);
+                }
               }
             });
           });
@@ -1039,8 +1056,7 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
                   <div class="exp-item-expand-inner">
                     ${it.backupLocation ? `<div class="trip-note" style="margin:6px 0 4px">備案：${esc(it.backupLocation)}</div>` : ''}
                     <div class="card-actions" style="margin-top:8px">
-                      <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google Maps</a>
-                      <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav">📍 Google 地圖</a>
+                      <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="btn map-nav">📍 ${it.cat === 'stay' ? '飯店地圖' : it.cat === 'dining' ? '餐廳地圖' : it.cat === 'transit' ? '車站地圖' : '景點地圖'}</a>
                     </div>
                   </div>
                 </div>
@@ -1062,8 +1078,8 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
         ${!readOnly ? `
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" id="expAddToggleBtn" class="sr-btn active">＋ 新增地點</button>
-            <button type="button" id="expImportBtn" class="sr-btn">📥 匯入 JSON/CSV</button>
-            <button type="button" id="expExportBtn" class="sr-btn">📤 匯出</button>
+            <button type="button" id="expImportBtn" class="sr-btn">📂 匯入</button>
+            <button type="button" id="expExportBtn" class="sr-btn">💾 備份匯出</button>
           </div>
         ` : ''}
       </div>
@@ -1224,6 +1240,17 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
         });
         const marker = L.marker(coords, { icon }).addTo(expLeafletMap)
           .bindPopup(`<b>${esc(it.name)}</b><br><span style="font-size:11px;color:#475569">${esc(it.packTitle)}</span>`);
+        marker.on('click', () => {
+          expLeafletMap.flyTo(coords, 14, { duration: 0.45 });
+          marker.openPopup();
+          const targetCard = mountEl.querySelector(`.exp-item[data-exp-idx="${idx}"]`);
+          if (targetCard) {
+            const folder = targetCard.closest('.exp-folder');
+            if (folder?.classList.contains('is-collapsed')) folder.classList.remove('is-collapsed');
+            mountEl.querySelectorAll('.exp-item.is-open').forEach((el) => { if (el !== targetCard) el.classList.remove('is-open'); });
+            targetCard.classList.add('is-open');
+          }
+        });
         expMarkers.set(idx, { marker, coords });
       });
       if (validPts.length) {
@@ -1232,23 +1259,26 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
     });
   }
 
-  // 點擊探索卡片展開並同步地圖縮放 + 開啟 Popup
+  // 點擊探索卡片展開並同步地圖縮放 + 開啟 Popup（原地錨點鎖定，絕不跳回表頭，且點選內部連結不收回）
   mountEl.querySelectorAll('.exp-item').forEach((card) => {
     card.addEventListener('click', (e) => {
-      if (e.target.closest('a, button, input, select, textarea, label')) return;
+      if (e.target.closest('a, button, input, select, textarea, label, .card-actions')) return;
+      const beforeTop = card.getBoundingClientRect().top;
       const wasOpen = card.classList.contains('is-open');
-      mountEl.querySelectorAll('.exp-item.is-open').forEach((el) => el.classList.remove('is-open'));
+      mountEl.querySelectorAll('.exp-item.is-open').forEach((el) => { if (el !== card) el.classList.remove('is-open'); });
+      card.classList.toggle('is-open', !wasOpen);
+      const afterTop = card.getBoundingClientRect().top;
+      if (Math.abs(afterTop - beforeTop) > 1) {
+        window.scrollBy(0, afterTop - beforeTop);
+      }
       if (!wasOpen) {
-        card.classList.add('is-open');
         const idx = Number(card.dataset.expIdx);
         const entry = expMarkers.get(idx);
         if (entry && expLeafletMap) {
-          expLeafletMap.setView(entry.coords, 14, { animate: true });
+          expLeafletMap.invalidateSize();
+          expLeafletMap.flyTo(entry.coords, 14, { duration: 0.45 });
           entry.marker.openPopup();
         }
-        requestAnimationFrame(() => {
-          card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
       }
     });
   });

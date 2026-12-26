@@ -223,7 +223,7 @@ function renderActiveTab() {
   try {
     if (activeTab === 'daily') renderDailyTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
     else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword, token);
-    else if (activeTab === 'coupons' && !readOnly) renderCouponsTab(el.tabMountPoint, currentCache, currentSettings);
+    else if (activeTab === 'coupons') renderCouponsTab(el.tabMountPoint, currentCache, currentSettings);
     else if (activeTab === 'toolkit') renderToolkitTab(el.tabMountPoint, currentCache, currentSettings);
 
     if (!readOnly && isUsingDefaultPin() && sessionStorage.getItem('life_dismiss_default_pin_alert') !== '1') {
@@ -556,6 +556,15 @@ function bindGlobalEvents() {
     searchKeyword = '';
     renderActiveTab();
     window.scrollTo(0, tabScrollMap[activeTab] || 0);
+  });
+
+  el.tabMountPoint.addEventListener('change', async (e) => {
+    const presetSel = e.target.closest('#presetModeSel');
+    if (presetSel && presetSel.value && presetSel.value !== 'custom') {
+      currentSettings = { ...currentSettings, modules: applyPresetToModules(currentSettings.modules, presetSel.value) };
+      await saveSettings(currentSettings);
+      renderActiveTab();
+    }
   });
 
   el.tabMountPoint.addEventListener('click', async (e) => {
@@ -922,7 +931,7 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
 
   // Global click-outside-to-collapse & card expand with visual-anchor scroll-lock
   document.addEventListener('click', (e) => {
-    if (e.target.closest('button, a, input, textarea, select, .trip-note, .qr-drawer')) {
+    if (e.target.closest('button, a, input, textarea, select, .trip-note, .qr-drawer, .card-actions, .btn-row, .p-det, .desk-inspector, #tripRouteMap, .leaflet-container, .lte-fullscreen-overlay')) {
       return;
     }
     const card = e.target.closest('.puzzle-card');
@@ -1127,19 +1136,19 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
     if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
       const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
       infoNote = isFromTpe
-        ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號（銀卡 18 號專屬）'
-        : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳（長榮航空櫃台）';
+        ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號（★ 18 號長榮銀卡專屬／16–17 自助託運）'
+        : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5 小時開櫃、40 分鐘前關櫃）';
       primaryBtns.push(`<a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>`);
       if (/nrt|東京|成田|日本/i.test(combined)) {
         primaryBtns.push(`<a class="btn primary" href="https://vjw-lp.digital.go.jp/zh-hant/" target="_blank" rel="noopener">🇯🇵 Visit Japan Web</a>`);
       }
       const origQ = origLoc === 'TPE' ? 'Taoyuan International Airport Terminal 2' : (origLoc === 'NRT' ? 'Narita International Airport Terminal 1' : origLoc);
       const destQ = destLoc === 'NRT' ? 'Narita International Airport Terminal 1' : (destLoc === 'TPE' ? 'Taoyuan International Airport Terminal 2' : destLoc);
-      if (origQ) secBtns.push(`<a class="btn-sec-pill" href="${mapUrl(origQ)}" target="_blank" rel="noopener">🛫 出發地圖</a>`);
-      if (destQ) secBtns.push(`<a class="btn-sec-pill" href="${mapUrl(destQ)}" target="_blank" rel="noopener">🏁 目的地圖</a>`);
+      if (origQ) secBtns.push(`<a class="btn map-nav" href="${mapUrl(origQ)}" target="_blank" rel="noopener">🛫 出發地圖</a>`);
+      if (destQ) secBtns.push(`<a class="btn map-nav" href="${mapUrl(destQ)}" target="_blank" rel="noopener">🏁 目的地圖</a>`);
       const floorUrl = isFromTpe
         ? 'https://www.taoyuan-airport.com/map_t2'
-        : 'https://www.narita-airport.jp/zh-tw/map/';
+        : 'https://www.narita-airport.jp/en/map';
       secBtns.push(`<a class="btn-sec-pill" href="${floorUrl}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>`);
     } else if (catType === 'stay') {
       if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 飯店地圖</a>`);
@@ -1159,12 +1168,14 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       }
     } else if (catType === 'ski') {
       primaryBtns.push(`<a class="btn snow" href="https://www.snow-forecast.com/resorts/Madarao/6day/mid" target="_blank" rel="noopener">❄️ 斑尾雪況</a>`);
-      if (loc) secBtns.push(`<a class="btn-sec-pill" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 雪場地圖</a>`);
+      if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">⛷️ 雪場地圖</a>`);
       secBtns.push(`<a class="btn-sec-pill" href="https://www.madarao.jp/ski" target="_blank" rel="noopener">🌐 雪場官網</a>`);
+    } else if (catType === 'dining') {
+      if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">🍽️ 餐廳地圖</a>`);
     } else if (catType === 'option') {
       // Pure gear/checklist: intentionally zero map buttons
     } else {
-      if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 Google 地圖</a>`);
+      if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 景點地圖</a>`);
     }
     if (itemUrl) secBtns.push(`<a class="btn-sec-pill" href="${itemUrl}" target="_blank" rel="noopener">🌐 官網</a>`);
     if (itemTel) secBtns.push(`<a class="btn-sec-pill" href="tel:${itemTel}">📞 電話</a>`);
@@ -1832,6 +1843,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
 (() => {
   const WX_KEY = 'life_wx_places_v1';
   const WX_PRESETS = {
+    local: { id: 'local', name: '📍 現地', summary: '定位取得中…', url: 'https://www.windy.com/', days: [['今日', '—', '點此定位'], ['明日', '—', '—'], ['後日', '—', '—']] },
     taipei: { id: 'taipei', name: '台北', summary: '16–21°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/County/County.html?CID=63', days: [['今日', '16–21°C', '多雲'], ['明日', '17–22°C', '晴時多雲'], ['後日', '15–20°C', '短暫雨']] },
     madarao: { id: 'madarao', name: '斑尾高原', summary: '-4–1°C 降雪', url: 'https://www.snow-forecast.com/resorts/Madarao/6day/mid', days: [['今日', '-4–1°C', '降雪'], ['明日', '-6–-1°C', '大雪'], ['後日', '-5–0°C', '多雲時雪']] },
     zhubei: { id: 'zhubei', name: '新竹竹北', summary: '14–19°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/Town/Town.html?TID=1000401', days: [['今日', '14–19°C', '多雲'], ['明日', '15–20°C', '晴'], ['後日', '14–18°C', '有雨']] },
@@ -1841,12 +1853,54 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     osaka: { id: 'osaka', name: '大阪', summary: '4–11°C 多雲', url: 'https://tenki.jp/forecast/6/30/6200/27100/', days: [['今日', '4–11°C', '多雲'], ['明日', '5–12°C', '晴'], ['後日', '4–10°C', '小雨']] }
   };
 
-  let wxIds = ['taipei', 'madarao'];
+  let wxIds = ['local', 'taipei', 'madarao'];
   let wxOpen = false;
   try {
     const saved = JSON.parse(localStorage.getItem(WX_KEY) || 'null');
-    if (Array.isArray(saved) && saved.length) wxIds = saved;
+    if (Array.isArray(saved) && saved.length) {
+      wxIds = saved.includes('local') ? ['local', ...saved.filter((x) => x !== 'local')] : ['local', ...saved];
+    }
   } catch (_) {}
+
+  const wmoDesc = (code) => {
+    if (code === 0) return '晴朗';
+    if (code <= 3) return '多雲';
+    if (code <= 48) return '霧';
+    if (code <= 67) return '有雨';
+    if (code <= 77) return '降雪';
+    if (code <= 82) return '陣雨';
+    return '雷陣雨';
+  };
+  let localFetched = false;
+  function fetchLocalWeather() {
+    if (localFetched || !navigator.geolocation) return;
+    localFetched = true;
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      try {
+        const { latitude: lat, longitude: lon } = pos.coords;
+        WX_PRESETS.local.url = `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}`;
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=3`);
+        const d = await r.json();
+        if (d?.daily?.temperature_2m_min?.length >= 3) {
+          const labels = ['今日', '明日', '後日'];
+          WX_PRESETS.local.days = [0, 1, 2].map((i) => [
+            labels[i],
+            `${Math.round(d.daily.temperature_2m_min[i])}–${Math.round(d.daily.temperature_2m_max[i])}°C`,
+            wmoDesc(d.daily.weathercode[i])
+          ]);
+          WX_PRESETS.local.summary = `${WX_PRESETS.local.days[0][1]} ${WX_PRESETS.local.days[0][2]}`;
+          renderWxHost();
+        }
+      } catch {
+        WX_PRESETS.local.summary = '離線或無法連線';
+        renderWxHost();
+      }
+    }, () => {
+      WX_PRESETS.local.summary = '未授權定位';
+      renderWxHost();
+    }, { timeout: 6000 });
+  }
+  fetchLocalWeather();
 
   function saveWx() {
     try { localStorage.setItem(WX_KEY, JSON.stringify(wxIds)); } catch (_) {}
@@ -2195,10 +2249,10 @@ document.addEventListener('click', (e) => {
       const extra = [];
       if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
         const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
-        extra.push(`<div class="insp-info-note">${isFromTpe ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號' : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳'}</div>`);
+        extra.push(`<div class="insp-info-note">${isFromTpe ? '✈️ 報到櫃台：桃園機場 T2 · 3F 出境大廳 16–24 號（★ 18 號銀卡專屬）' : '✈️ 報到櫃台：成田機場 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5 小時開櫃）'}</div>`);
         extra.push(`<div class="btn-row" style="margin-bottom:6px">
           <a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>
-          <a class="btn-sec-pill" href="${isFromTpe ? 'https://www.taoyuan-airport.com/map_t2' : 'https://www.narita-airport.jp/zh-tw/map/'}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>
+          <a class="btn-sec-pill" href="${isFromTpe ? 'https://www.taoyuan-airport.com/map_t2' : 'https://www.narita-airport.jp/en/map'}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>
         </div>`);
       } else if (catType === 'stay') {
         extra.push(`<div class="btn-row" style="margin-bottom:6px">

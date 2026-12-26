@@ -1,6 +1,7 @@
 /**
  * core/feature-tabs.js
- * Stage 4 (coupons 原生折價券分頁) + Stage 5 (toolkit 旅途工具箱四大微模組)
+ * Stage 4 (coupons 原生折價券分頁，對標滑雪 APP 豐富視覺與資訊，支援唯讀分享檢視)
+ * Stage 5 (toolkit 旅途工具箱四大微模組，含三語大字卡：當地語言＋英文＋中文)
  */
 import { isMicroVisible } from '../module-registry.js';
 import { requirePin, isReadOnlyMode } from './pin-guard.js';
@@ -24,7 +25,10 @@ const DEFAULT_COUPONS = [
     validFrom: '2026-01-01',
     validTo: '2027-12-31',
     category: '購物藥妝',
-    note: '結帳前出示條碼頁；單筆未稅滿 10,000 日圓折 5%、滿 30,000 日圓折 7%'
+    accent: 'linear-gradient(135deg,#0284c7,#1d4ed8)',
+    image: './img/scene-dining-jp.jpg',
+    storeUrl: 'https://www.donki.com/en/',
+    note: '結帳前出示條碼頁；單筆未稅滿 ¥10,000 折 5%、滿 ¥30,000 折 7%（菸酒與部分特價品除外）'
   },
   {
     id: 'cpn-bic-jp',
@@ -35,7 +39,10 @@ const DEFAULT_COUPONS = [
     validFrom: '2026-01-01',
     validTo: '2027-12-31',
     category: '電器雪具',
-    note: '相機、家電、運動用品適用 7% 折扣；藥妝適用 5% 折扣'
+    accent: 'linear-gradient(135deg,#dc2626,#ea580c)',
+    image: './img/auto/kanda-ski-gear.jpg',
+    storeUrl: 'https://www.biccamera.com/bc/main/',
+    note: '相機、家電、鐘錶、運動用品適用 7% 折扣；藥妝與日用品適用 5% 折扣；Apple／遊戲主機等除外'
   },
   {
     id: 'cpn-matsukiyo-jp',
@@ -46,7 +53,10 @@ const DEFAULT_COUPONS = [
     validFrom: '2026-01-01',
     validTo: '2027-12-31',
     category: '購物藥妝',
-    note: '滿 10,000 日圓折 3%、滿 30,000 日圓折 5%、滿 50,000 日圓折 7%'
+    accent: 'linear-gradient(135deg,#ca8a04,#eab308)',
+    image: './img/default-visit.jpg',
+    storeUrl: 'https://www.matsukiyococokara-online.com/',
+    note: '未稅滿 ¥10,000 折 3%、滿 ¥30,000 折 5%、滿 ¥50,000 折 7%，請於結帳前出示'
   },
   {
     id: 'cpn-kanda-ski',
@@ -57,7 +67,10 @@ const DEFAULT_COUPONS = [
     validFrom: '2026-12-01',
     validTo: '2027-03-31',
     category: '滑雪裝備',
-    note: '結帳請出示護照正本辦理免稅'
+    accent: 'linear-gradient(135deg,#0f766e,#0284c7)',
+    image: './img/pass-madarao.jpg',
+    storeUrl: 'https://www.victoria.co.jp/',
+    note: '購買雪鏡、雪衣褲、安全帽與護具請出示護照正本辦理免稅'
   }
 ];
 
@@ -99,9 +112,33 @@ const DEFAULT_SHOPPING = [
 ];
 
 const DEFAULT_CARDS = [
-  { id: 'crd-taxi', title: '🚕 給司機看：前往斑尾高原飯店', zh: '請載我們前往斑尾高原飯店（Madarao Kogen Hotel）', jp: '斑尾高原ホテルまでお願いします。\n（長野県飯山市斑尾高原）', tel: '+81-269-64-3311' },
-  { id: 'crd-allergy', title: '🍽️ 飲食／過敏備忘', zh: '兒童不吃生食、不吃太辣，請協助全熟料理', jp: '子供は生ものと辛いものが食べられません。よく火を通してください。', tel: '' },
-  { id: 'crd-sos', title: '🆘 日本緊急聯絡', zh: '報警 110｜救護車/火警 119｜台北駐日經濟文化代表處緊急聯絡 +81-80-1009-7179', jp: '警察 110 / 救急 119', tel: '119' }
+  {
+    id: 'crd-taxi',
+    title: '🚕 給司機看：前往斑尾高原飯店',
+    localLang: '日本語',
+    local: '斑尾高原ホテルまでお願いします。\n（長野県飯山市斑尾高原）',
+    en: 'Please take us to Madarao Kogen Hotel (Madarao Kogen, Iiyama, Nagano).',
+    zh: '請載我們前往斑尾高原飯店（Madarao Kogen Hotel）',
+    tel: '+81-269-64-3311'
+  },
+  {
+    id: 'crd-allergy',
+    title: '🍽️ 飲食／過敏備忘',
+    localLang: '日本語',
+    local: '子供は生ものと辛いものが食べられません。\nよく火を通してください。',
+    en: 'Our child does not eat raw food or spicy dishes. Please make sure the food is fully cooked.',
+    zh: '兒童不吃生食、不吃太辣，請協助全熟料理',
+    tel: ''
+  },
+  {
+    id: 'crd-sos',
+    title: '🆘 緊急聯絡與醫療求助',
+    localLang: '日本語',
+    local: '助けてください。救急車を呼んでください。\n警察 110 / 救急 119',
+    en: 'Please help. Please call an ambulance. Police: 110 / Ambulance & Fire: 119.',
+    zh: '報警 110｜救護車/火警 119｜台北駐日代表處緊急聯絡 +81-80-1009-7179',
+    tel: '119'
+  }
 ];
 
 function loadCoupons() {
@@ -119,21 +156,23 @@ function loadPackingState() {
   return init;
 }
 
-function openFullscreenModal({ title, subtitle, bigText, subText, qrCode }) {
+function openFullscreenModal({ title, subtitle, bigText, enText, zhText, subText, qrCode }) {
   document.querySelectorAll('.lte-fullscreen-overlay').forEach((n) => n.remove());
   const ov = document.createElement('div');
   ov.className = 'lte-fullscreen-overlay';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:2500;background:rgba(15,23,42,0.92);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px;';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2500;background:rgba(15,23,42,0.92);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px;overflow-y:auto;';
   ov.innerHTML = `
-    <div style="width:min(460px,96vw);background:#fff;color:#0f172a;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.45);display:grid;gap:12px;text-align:center">
+    <div style="width:min(480px,96vw);background:#fff;color:#0f172a;border-radius:24px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.45);display:grid;gap:12px;text-align:center">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span style="font-size:13px;font-weight:800;color:#0284c7">${esc(subtitle || '全螢幕出示')}</span>
         <button type="button" class="icon-btn lte-fs-close" style="background:#e2e8f0;color:#0f172a">✕</button>
       </div>
       <h2 style="margin:0;font-size:20px;line-height:1.35">${esc(title)}</h2>
-      <div style="padding:16px;border-radius:16px;background:#f8fafc;border:2px dashed #94a3b8;font-size:22px;font-weight:800;line-height:1.5;white-space:pre-wrap;word-break:break-word">${esc(bigText)}</div>
+      <div style="padding:16px;border-radius:16px;background:#f8fafc;border:2px dashed #94a3b8;font-size:21px;font-weight:800;line-height:1.5;white-space:pre-wrap;word-break:break-word">${esc(bigText)}</div>
+      ${enText ? `<div style="padding:10px 14px;border-radius:14px;background:#eff6ff;color:#1e3a8a;font-size:14px;font-weight:700;line-height:1.45;text-align:left"><strong>EN</strong> · ${esc(enText)}</div>` : ''}
+      ${zhText ? `<div style="padding:10px 14px;border-radius:14px;background:#f1f5f9;color:#334155;font-size:13.5px;font-weight:600;line-height:1.45;text-align:left"><strong>中文</strong> · ${esc(zhText)}</div>` : ''}
       ${qrCode ? `<img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrCode)}" alt="QR" style="width:160px;height:160px;margin:0 auto;border-radius:12px;border:1px solid #e2e8f0" />` : ''}
-      ${subText ? `<div style="font-size:13px;color:#475569;line-height:1.5">${esc(subText)}</div>` : ''}
+      ${subText ? `<div style="font-size:12.5px;color:#475569;line-height:1.5">${esc(subText)}</div>` : ''}
       <button type="button" class="btn-primary lte-fs-close">關閉</button>
     </div>
   `;
@@ -158,26 +197,23 @@ function parseCsvCoupons(csvText) {
       code: obj.code || 'COUPON',
       category: obj.category || '購物',
       validTo: obj.validto || '2027-12-31',
+      image: obj.image || '',
+      storeUrl: obj.storeurl || '',
       note: obj.note || ''
     };
   });
 }
 
 /* ============================================================================
- * 階段 4：原生折價券分頁（家人專用）
+ * 階段 4：原生折價券分頁（唯讀分享模式可檢視，對標滑雪 APP 豐富圖文）
  * ========================================================================== */
 export function renderCouponsTab(mountEl, cacheData, settings) {
-  if (isReadOnlyMode()) {
-    mountEl.innerHTML = `<div class="card"><p class="muted">👁️ 唯讀分享模式不顯示家人專用折價券。</p></div>`;
-    return;
-  }
-
+  const readOnly = isReadOnlyMode();
   let coupons = loadCoupons();
   let autoFilter = isMicroVisible(settings, 'coupons', 'autoRegion');
   let selectedCat = '全部';
   let searchKw = '';
 
-  // 從行程自動偵測目的地關鍵字
   const tripCorpus = (cacheData?.rollingTrips || [])
     .map((t) => `${t.title || ''} ${t.location || ''} ${t.note || ''}`)
     .join(' ')
@@ -202,32 +238,37 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
     });
 
     mountEl.innerHTML = `
-      <div class="card" style="margin-bottom:10px;padding:14px">
+      <div class="card" style="margin-bottom:12px;padding:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div>
-            <h2 style="margin:0;font-size:17px">🎟️ 折價券（家人專用）</h2>
-            <div class="muted" style="font-size:12px;margin-top:2px">偵測行程地區：${esc(detectedRegions.join('、'))} · 結帳點擊即放大條碼</div>
+            <h2 style="margin:0;font-size:17px">🎟️ 折價券</h2>
+            <div class="muted" style="font-size:12px;margin-top:2px">偵測行程地區：${esc(detectedRegions.join('、'))} · 結帳點擊即可全螢幕放大條碼</div>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" id="cpnAddToggleBtn" class="sr-btn active">＋ 新增折價券</button>
-            <button type="button" id="cpnImportBtn" class="sr-btn">📥 匯入 JSON/CSV</button>
-            <button type="button" id="cpnExportBtn" class="sr-btn">📤 匯出</button>
-          </div>
+          ${!readOnly ? `
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" id="cpnAddToggleBtn" class="sr-btn active">＋ 新增折價券</button>
+              <button type="button" id="cpnImportBtn" class="sr-btn">📂 匯入</button>
+              <button type="button" id="cpnExportBtn" class="sr-btn">💾 備份匯出</button>
+            </div>
+          ` : ''}
         </div>
 
-        <div id="cpnAddPanel" class="hidden" style="margin-top:12px;padding:12px;border-radius:16px;background:rgba(14,165,233,0.08);display:grid;gap:8px">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
-            <input id="cpnStoreIn" type="text" placeholder="店家名稱（如 Bic Camera）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <input id="cpnRegionIn" type="text" placeholder="適用地區（如 東京 / 日本）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <input id="cpnDiscountIn" type="text" placeholder="折扣內容（如 免稅10%+7%）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <input id="cpnCodeIn" type="text" placeholder="折扣碼 / 條碼字串" class="mono" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+        ${!readOnly ? `
+          <div id="cpnAddPanel" class="hidden" style="margin-top:12px;padding:12px;border-radius:16px;background:rgba(14,165,233,0.08);display:grid;gap:8px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+              <input id="cpnStoreIn" type="text" placeholder="店家名稱（如 Bic Camera）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnRegionIn" type="text" placeholder="適用地區（如 東京 / 日本）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnDiscountIn" type="text" placeholder="折扣內容（如 免稅10%+7%）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnCodeIn" type="text" placeholder="折扣碼 / 條碼字串" class="mono" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="cpnCatIn" type="text" placeholder="分類（購物藥妝/電器/滑雪）" style="flex:1;min-width:130px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnUrlIn" type="url" placeholder="店家官網或分店查詢連結（選填）" style="flex:1;min-width:160px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <input id="cpnNoteIn" type="text" placeholder="使用條件備註" style="flex:2;min-width:180px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+              <button type="button" id="cpnSaveNewBtn" class="sr-btn active">🔒 驗證並儲存</button>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="cpnCatIn" type="text" placeholder="分類（購物藥妝/電器/滑雪）" style="flex:1;min-width:130px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <input id="cpnNoteIn" type="text" placeholder="使用條件備註" style="flex:2;min-width:180px;padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <button type="button" id="cpnSaveNewBtn" class="sr-btn active">🔒 驗證並儲存</button>
-          </div>
-        </div>
+        ` : ''}
 
         <div class="chips" style="margin-top:10px">
           <button type="button" id="cpnAutoRegionBtn" class="sr-btn chip ${autoFilter ? 'active' : ''}">🎯 依行程地區自動篩選</button>
@@ -238,22 +279,30 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
         </div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px">
         ${filtered.length ? filtered.map((c) => `
-          <article class="card" style="padding:14px;display:grid;gap:8px;border-left:4px solid #f59e0b">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-              <div>
-                <span class="tag">${esc(c.category || '優惠')}</span>
-                <span class="tag">📍 ${esc(c.region || '日本')}</span>
+          <article class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column">
+            <div style="position:relative;height:118px;background:${esc(c.accent || 'linear-gradient(135deg,#0284c7,#0f766e)')};overflow:hidden">
+              ${c.image ? `<img src="${esc(c.image)}" alt="${esc(c.store)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;opacity:0.42" onerror="this.style.display='none'" />` : ''}
+              <div style="position:absolute;inset:0;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(15,23,42,0.18),rgba(15,23,42,0.72));color:#fff">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:9999px;background:rgba(255,255,255,0.22);backdrop-filter:blur(6px)">${esc(c.category || '優惠')} · ${esc(c.region || '日本')}</span>
+                  ${c.validTo ? `<span class="mono" style="font-size:10.5px;opacity:.9">期限 ${esc(c.validTo)}</span>` : ''}
+                </div>
+                <div>
+                  <h3 style="margin:0;font-size:17px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.4)">${esc(c.store)}</h3>
+                  <div style="font-size:13.5px;font-weight:800;color:#fde047;margin-top:2px">${esc(c.discount)}</div>
+                </div>
               </div>
-              <button type="button" class="sr-btn cpn-del-btn" data-id="${esc(c.id)}" title="刪除折價券">🗑️</button>
             </div>
-            <h3 style="margin:0;font-size:16px">${esc(c.store)}</h3>
-            <div style="font-size:14px;font-weight:800;color:#d97706">${esc(c.discount)}</div>
-            ${c.note ? `<div class="muted" style="font-size:12px;line-height:1.45">${esc(c.note)}</div>` : ''}
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
-              <code class="mono" style="font-size:12px;padding:4px 8px;border-radius:10px;background:rgba(15,23,42,0.06)">${esc(c.code)}</code>
-              <button type="button" class="sr-btn active cpn-show-btn" data-id="${esc(c.id)}">🔍 出示條碼</button>
+            <div style="padding:12px 14px;display:grid;gap:8px;flex:1">
+              ${c.note ? `<div class="muted" style="font-size:12.5px;line-height:1.5">${esc(c.note)}</div>` : ''}
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;padding-top:4px">
+                <button type="button" class="btn booking cpn-show-btn" data-id="${esc(c.id)}" style="flex:1;justify-content:center">🔍 出示條碼 / 折扣碼</button>
+                <a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.store)}" target="_blank" rel="noopener">📍 門市地圖</a>
+                ${c.storeUrl ? `<a class="btn-sec-pill" href="${esc(c.storeUrl)}" target="_blank" rel="noopener">🌐 官網</a>` : ''}
+                ${!readOnly ? `<button type="button" class="sr-btn cpn-del-btn" data-id="${esc(c.id)}" title="刪除折價券">🗑️</button>` : ''}
+              </div>
             </div>
           </article>
         `).join('') : '<div class="card"><p class="muted">目前篩選條件下無折價券。</p></div>'}
@@ -289,6 +338,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
         discount: mountEl.querySelector('#cpnDiscountIn').value.trim() || '免稅 / 折扣優惠',
         code: mountEl.querySelector('#cpnCodeIn').value.trim() || 'SHOW-PASS',
         category: mountEl.querySelector('#cpnCatIn').value.trim() || '購物藥妝',
+        storeUrl: mountEl.querySelector('#cpnUrlIn').value.trim() || '',
         note: mountEl.querySelector('#cpnNoteIn').value.trim()
       };
       coupons = [item, ...coupons];
@@ -351,7 +401,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
 }
 
 /* ============================================================================
- * 階段 5：旅途工具箱（四大微模組）
+ * 階段 5：旅途工具箱（四大微模組，含三語大字卡）
  * ========================================================================== */
 export function renderToolkitTab(mountEl, cacheData, settings) {
   const readOnly = isReadOnlyMode();
@@ -542,7 +592,7 @@ function buildFinanceHtml(readOnly) {
         </div>
         <div style="display:flex;gap:6px;align-items:center">
           <label style="font-size:12px">分攤人數 <input id="finSplitIn" type="number" min="1" max="20" value="${splitCount}" style="width:52px;padding:4px 8px;border-radius:9999px;border:1px solid #cbd5e1" /></label>
-          <button type="button" id="finExportBtn" class="sr-btn">📤 匯出 CSV</button>
+          <button type="button" id="finExportBtn" class="sr-btn">💾 匯出 CSV</button>
         </div>
       </div>
 
@@ -647,7 +697,7 @@ function buildShoppingHtml(readOnly) {
   return `
     <div class="card" style="padding:14px;display:grid;gap:10px">
       <div>
-        <h3 style="margin:0;font-size:16px">🛍️ 日本採購／代購清單（連動折價券）</h3>
+        <h3 style="margin:0;font-size:16px">🛍️ 採購／代購清單（連動折價券）</h3>
         <div class="muted" style="font-size:12px">採買時可直接點開關聯店家的折價券條碼</div>
       </div>
       ${!readOnly ? `
@@ -720,7 +770,7 @@ function bindShoppingEvents(mountEl, rerender, readOnly) {
 
 function buildCardsHtml(readOnly) {
   let cards = getStoredList('cards', null);
-  if (!Array.isArray(cards)) {
+  if (!Array.isArray(cards) || !cards[0]?.en) {
     cards = DEFAULT_CARDS;
     setStoredList('cards', cards);
   }
@@ -728,28 +778,36 @@ function buildCardsHtml(readOnly) {
     <div class="card" style="padding:14px;display:grid;gap:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0;font-size:16px">🪪 旅途大字卡與緊急備忘</h3>
-          <div class="muted" style="font-size:12px">搭計程車、點餐過敏溝通、緊急聯絡一鍵全螢幕放大出示</div>
+          <h3 style="margin:0;font-size:16px">🪪 三語旅途大字卡（當地語言 ＋ EN ＋ 中文）</h3>
+          <div class="muted" style="font-size:12px">支援任意當地語言（日語／泰語／韓語／馬來語等）、英文與中文，一鍵全螢幕出示</div>
         </div>
         ${!readOnly ? '<button type="button" id="crdAddToggleBtn" class="sr-btn active">＋ 新增大字卡</button>' : ''}
       </div>
       <div id="crdAddPanel" class="hidden" style="display:grid;gap:6px;padding:10px;border-radius:14px;background:rgba(14,165,233,0.08)">
-        <input id="crdTitleIn" type="text" placeholder="標題（如：🚕 前往飯店）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-        <input id="crdJpIn" type="text" placeholder="出示大字內容（日文/英文/地址）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-        <input id="crdZhIn" type="text" placeholder="中文說明或電話" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
-        <button type="button" id="crdSaveBtn" class="sr-btn active">儲存大字卡</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input id="crdTitleIn" type="text" placeholder="標題（如：🚕 前往飯店）" style="flex:2;min-width:150px;padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <input id="crdLangIn" type="text" placeholder="當地語言名稱（如 日本語 / ไทย / 한국어）" value="日本語" style="flex:1;min-width:120px;padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+        </div>
+        <input id="crdLocalIn" type="text" placeholder="當地語言內容（給司機／店員看的大字）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+        <input id="crdEnIn" type="text" placeholder="English（英文對照）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+        <input id="crdZhIn" type="text" placeholder="中文說明與電話" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+        <button type="button" id="crdSaveBtn" class="sr-btn active">儲存三語大字卡</button>
       </div>
       <div style="display:grid;gap:8px">
-        ${cards.map((c) => `
-          <div style="padding:12px;border-radius:16px;background:rgba(15,23,42,0.04);display:grid;gap:6px">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <strong style="font-size:14.5px">${esc(c.title)}</strong>
-              <button type="button" class="sr-btn active crd-fs-btn" data-id="${esc(c.id)}">🔍 全螢幕出示</button>
-            </div>
-            <div style="font-size:14px;font-weight:700;white-space:pre-wrap">${esc(c.jp)}</div>
-            <div class="muted" style="font-size:12px">${esc(c.zh)}${c.tel ? ` · 📞 ${esc(c.tel)}` : ''}</div>
-          </div>
-        `).join('')}
+        ${cards.map((c) => {
+          const localText = c.local || c.jp || '';
+          const langLabel = c.localLang || '當地語言';
+          return `
+            <div style="padding:12px;border-radius:16px;background:rgba(15,23,42,0.04);display:grid;gap:6px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <strong style="font-size:14.5px">${esc(c.title)} <span class="tag">${esc(langLabel)}</span></strong>
+                <button type="button" class="btn booking crd-fs-btn" data-id="${esc(c.id)}">🔍 全螢幕出示</button>
+              </div>
+              <div style="font-size:14.5px;font-weight:800;white-space:pre-wrap">${esc(localText)}</div>
+              ${c.en ? `<div style="font-size:12.5px;color:#0284c7;font-weight:600">EN · ${esc(c.en)}</div>` : ''}
+              <div class="muted" style="font-size:12px">中文 · ${esc(c.zh)}${c.tel ? ` · 📞 ${esc(c.tel)}` : ''}</div>
+            </div>`;
+        }).join('')}
       </div>
     </div>
   `;
@@ -761,7 +819,13 @@ function bindCardsEvents(mountEl, rerender, readOnly) {
     btn.addEventListener('click', () => {
       const c = cards.find((x) => x.id === btn.dataset.id);
       if (!c) return;
-      openFullscreenModal({ title: c.title, subtitle: '旅途大字卡', bigText: c.jp, subText: `${c.zh}${c.tel ? ` · 電話：${c.tel}` : ''}` });
+      openFullscreenModal({
+        title: c.title,
+        subtitle: `三語大字卡 · ${c.localLang || '當地語言'} / EN / 中文`,
+        bigText: c.local || c.jp || '',
+        enText: c.en || '',
+        zhText: `${c.zh || ''}${c.tel ? ` · 電話：${c.tel}` : ''}`
+      });
     });
   });
   if (readOnly) return;
@@ -770,10 +834,18 @@ function bindCardsEvents(mountEl, rerender, readOnly) {
   });
   mountEl.querySelector('#crdSaveBtn')?.addEventListener('click', () => {
     const title = mountEl.querySelector('#crdTitleIn').value.trim();
-    const jp = mountEl.querySelector('#crdJpIn').value.trim();
-    if (!title || !jp) return alert('請填寫標題與出示內容');
+    const local = mountEl.querySelector('#crdLocalIn').value.trim();
+    if (!title || !local) return alert('請填寫標題與當地語言內容');
     const list = getStoredList('cards', DEFAULT_CARDS);
-    list.unshift({ id: `crd-${Date.now()}`, title, jp, zh: mountEl.querySelector('#crdZhIn').value.trim(), tel: '' });
+    list.unshift({
+      id: `crd-${Date.now()}`,
+      title,
+      localLang: mountEl.querySelector('#crdLangIn').value.trim() || '當地語言',
+      local,
+      en: mountEl.querySelector('#crdEnIn').value.trim(),
+      zh: mountEl.querySelector('#crdZhIn').value.trim(),
+      tel: ''
+    });
     setStoredList('cards', list);
     rerender();
   });

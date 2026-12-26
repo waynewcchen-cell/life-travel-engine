@@ -11,11 +11,11 @@ export const DEFAULT_MODULE_CONFIG = {
     micro: { keywords: true, leafletMap: true, folders: true }
   },
   coupons: {
-    mounted: false,
+    mounted: true,
     micro: { autoRegion: true, couponList: true }
   },
   toolkit: {
-    mounted: false,
+    mounted: true,
     micro: { packing: true, finance: true, shopping: true, cards: true }
   }
 };

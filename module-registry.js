@@ -31,9 +31,8 @@ export const MODULE_REGISTRY = [
     id: 'coupons',
     label: '折價券',
     icon: 'ticket',
-    defaultMounted: false,
-    familyOnly: true,
-    desc: '家人專用原生折價券分頁：依目的地與日期自動篩選，結帳一秒出示條碼（唯讀分享模式自動隱藏）。',
+    defaultMounted: true,
+    desc: '原生折價券分頁：依目的地與日期自動篩選，結帳一秒出示條碼（唯讀分享模式可檢視不可異動）。',
     microModules: [
       { id: 'autoRegion', label: '地區與日期自動篩選', desc: '自動比對行程目的地（如東京／長野）過濾適用折價券。' },
       { id: 'couponList', label: '折價券清單與條碼放大', desc: '支援手動新增、JSON/CSV 匯入與全螢幕放大條碼／折扣碼。' }
@@ -43,7 +42,7 @@ export const MODULE_REGISTRY = [
     id: 'toolkit',
     label: '工具箱',
     icon: 'toolbox',
-    defaultMounted: false,
+    defaultMounted: true,
     desc: '收納旅途實用微模組：行前與行李、旅費與分攤、日本採購清單、旅途大字卡與緊急備忘。',
     microModules: [
       { id: 'packing', label: '🧳 行前與行李（含憑證）', desc: '依旅程類型生成打包清單，並集中檢視 02-docs-web/ 憑證狀態。' },
@@ -114,12 +113,9 @@ export function detectActivePresetId(rawModules) {
   return 'custom';
 }
 
-export function getMountedTabs(settings, readOnly = false) {
+export function getMountedTabs(settings) {
   const norm = normalizeModulesConfig(settings?.modules);
-  return MODULE_REGISTRY.filter((tab) => {
-    if (readOnly && tab.familyOnly) return false;
-    return norm[tab.id]?.mounted !== false;
-  });
+  return MODULE_REGISTRY.filter((tab) => norm[tab.id]?.mounted !== false);
 }
 
 export function isMicroVisible(settings, tabId, microId) {
