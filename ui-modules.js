@@ -1,4 +1,5 @@
-import { isMicroVisible } from './module-registry.js';
+import { isMicroVisible, MODULE_PRESETS, detectActivePresetId } from './module-registry.js';
+import { isReadOnlyMode } from './core/pin-guard.js';
 import {
   adaptDailyEvents,
   adaptTripPacks,
@@ -151,7 +152,14 @@ function buildMapButtonsHtml(item, showMap) {
   return `<a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(raw)}" target="_blank" rel="noopener noreferrer">📍 Google Maps</a>`;
 }
 
-function renderCard(item, showMap, showQr) {
+function getHiddenEventIds() {
+  try {
+    const raw = localStorage.getItem('life_hidden_event_ids_v1');
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch { return new Set(); }
+}
+
+function renderCard(item, showMap, showQr, readOnly = false) {
   const mapHtml = buildMapButtonsHtml(item, showMap);
   const urlHtml = (item.url || item.officialUrl)
     ? `<a class="btn" href="${esc(item.url || item.officialUrl)}" target="_blank" rel="noopener noreferrer">🌐 官網</a>`
@@ -232,11 +240,13 @@ function renderCard(item, showMap, showQr) {
             ${urlHtml}
             ${telHtml}
         ${qrHtml}
-        ${Array.isArray(item.docs) && item.docs.length ? item.docs.map((d) => `<a class="btn-sem btn-booking" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.label || '📄 憑證')}${d.paidStatus ? ` · ${esc(d.paidStatus)}` : ''}</a>`).join('') : ''}
         ${hasPass ? `<button class="btn-sem btn-booking action-fullscreen-btn" type="button" data-title="${esc(item.title)}" data-code="${esc(item.note || '')}" data-img="${esc(item.qrUrl || '')}">🔍 全螢幕憑證</button>` : ''}
-        <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
-        <button class="btn-sem btn-ghost action-edit-btn" type="button" data-id="${esc(item.id)}">✏️ 修訂</button>
-        <button class="btn-sem btn-ghost action-trash-btn" type="button" data-id="${esc(item.id)}">🗑️</button>
+        ${!readOnly ? `
+          <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
+          <button class="btn-sem btn-ghost action-hide-btn" type="button" data-id="${esc(item.id)}" data-title="${esc(item.title)}" title="僅於頁面隱藏，絕不刪除 Google 行事曆原事件">🙈 隱藏</button>
+          <button class="btn-sem btn-ghost action-edit-btn" type="button" data-id="${esc(item.id)}">✏️ 修訂</button>
+          <button class="btn-sem btn-ghost action-trash-btn" type="button" data-id="${esc(item.id)}">🗑️</button>
+        ` : ''}
       </div>
       ${
         showQr && item.qrUrl
@@ -341,7 +351,9 @@ export function renderPlaceholderSlotTab(mountEl, title, desc) {
 
 export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const calRange = getCalendarRange(settings.rollingDays || 30);
-  const companion = isCompanionRole(settings);
+  const readOnly = isReadOnlyMode();
+  const companion = isCompanionRole(settings) || readOnly;
+  const hiddenIds = getHiddenEventIds();
   const dailyList = adaptDailyEvents(cacheData);
   const mountedL3 = Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
     arr.map((ev) => ({
@@ -356,8 +368,13 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       category: packId
     }))
   );
-  const combined = [...dailyList, ...mountedL3].filter((e) => {
+  const allAccessible = [...dailyList, ...mountedL3].filter((e) => {
     if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
+    return true;
+  });
+  const hiddenEvents = allAccessible.filter((e) => hiddenIds.has(e.id));
+  const combined = allAccessible.filter((e) => {
+    if (hiddenIds.has(e.id)) return false;
     if (!keyword) return true;
     return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
   });
@@ -379,7 +396,52 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const packing = extractPackingItems(events);
   const trashCount = (cacheData.trash || []).length;
 
+  // 智慧掛載偵測：掃描非本地（排除竹北/新加坡/新竹/台北）或跨國航班
+  const hasOverseasOrTrip = combined.some((ev) => {
+    const t = `${ev.title || ''} ${ev.location || ''} ${ev.note || ''}`.toLowerCase();
+    return /tokyo|東京|nrt|成田|madarao|斑尾|長野|nagano|shinkansen|新幹線|eva|br\d+|kl|吉隆坡|singapore|新加坡|滑雪|ski|flight|航班|飯店|hotel/.test(t)
+      && !/竹北|zhubei/.test(t);
+  });
+  const travelMounted = settings?.modules?.coupons?.mounted || settings?.modules?.toolkit?.mounted;
+  const dismissSmart = sessionStorage.getItem('life_dismiss_smart_mount') === '1';
+  let smartBannerHtml = '';
+  if (!readOnly && !dismissSmart) {
+    if (hasOverseasOrTrip && !travelMounted) {
+      smartBannerHtml = `
+        <div class="smart-mount-banner">
+          <span>✈️ 偵測到旅遊／海外行程，建議一鍵掛載【折價券＋工具箱】？</span>
+          <span style="display:inline-flex;gap:6px">
+            <button type="button" class="sr-btn active quick-preset-btn" data-preset="overseas-group">一鍵掛載海外模式</button>
+            <button type="button" class="sr-btn dismiss-smart-btn">暫時忽略</button>
+          </span>
+        </div>`;
+    } else if (!hasOverseasOrTrip && travelMounted) {
+      smartBannerHtml = `
+        <div class="smart-mount-banner">
+          <span>🏠 目前區間皆為本地日常行程，可暫時收合旅遊分頁（保留歷史資料）。</span>
+          <span style="display:inline-flex;gap:6px">
+            <button type="button" class="sr-btn active quick-preset-btn" data-preset="daily-minimal">切回日常極簡</button>
+            <button type="button" class="sr-btn dismiss-smart-btn">維持現狀</button>
+          </span>
+        </div>`;
+    }
+  }
+
+  const toolkitMounted = settings?.modules?.toolkit?.mounted;
+  const toolkitQuickHtml = toolkitMounted ? `
+    <div class="toolkit-quick-bar">
+      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="packing">🧳 行前行李</button>
+      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="finance">💴 旅費分攤</button>
+      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="shopping">🛍️ 採購清單</button>
+      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="cards">🪪 旅途大字卡</button>
+    </div>` : '';
+
+  const activePresetId = detectActivePresetId(settings?.modules);
+
   mountEl.innerHTML = `
+    ${readOnly ? '<div class="smart-mount-banner" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1)"><span>👁️ <strong>唯讀分享模式</strong>：已自動隱藏私人行程、家人專用折價券與修訂按鈕</span></div>' : ''}
+    ${smartBannerHtml}
+    ${toolkitQuickHtml}
     ${isMicroVisible(settings, 'daily', 'weather') ? renderWeatherWidget() : ''}
     ${isMicroVisible(settings, 'daily', 'reminders') ? renderPinnedReminderBanner(events, reminders) : ''}
 
@@ -434,7 +496,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
                        ${isToday ? `<span class="dg-tag">TODAY</span>` : ''}
                      </aside>
                      <div class="puzzle-stack ${viewMode === 'compact' ? 'view-compact' : 'view-detail'}">
-                       ${list.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail')).join('')}
+                       ${list.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), viewMode === 'detail', readOnly)).join('')}
                      </div>
                    </div>`;
                  }).join('');
@@ -489,6 +551,27 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             <span>分享</span>
           </button>
         </div>
+        ${!readOnly && hiddenEvents.length ? `
+          <details class="card" style="padding:12px 14px">
+            <summary style="cursor:pointer;font-weight:700;font-size:13.5px">👁️ 已隱藏項目（${hiddenEvents.length}）— 不影響原行事曆</summary>
+            <div style="display:grid;gap:6px;margin-top:8px">
+              ${hiddenEvents.map((he) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:6px 8px;border-radius:10px;background:rgba(15,23,42,0.04)">
+                  <span>${esc(he.date || '')} ${esc(he.title)}</span>
+                  <button type="button" class="sr-btn action-unhide-btn" data-id="${esc(he.id)}">恢復顯示</button>
+                </div>`).join('')}
+            </div>
+          </details>
+        ` : ''}
+        ${!readOnly ? `
+          <div class="card preset-footer-card" style="padding:12px 14px">
+            <div style="font-size:13.5px;font-weight:800;margin-bottom:6px">🎛️ 情境一鍵切換（即時預覽底部導覽列）</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${MODULE_PRESETS.map((p) => `<button type="button" class="sr-btn quick-preset-btn ${activePresetId === p.id ? 'active' : ''}" data-preset="${p.id}" title="${esc(p.desc)}" style="flex:1;min-width:92px">${esc(p.label)}</button>`).join('')}
+            </div>
+            <div class="muted" style="font-size:11.5px;margin-top:6px">${esc(MODULE_PRESETS.find((p) => p.id === activePresetId)?.desc || '目前為自訂分頁組合')}</div>
+          </div>
+        ` : ''}
       </aside>
     </div>
   `;

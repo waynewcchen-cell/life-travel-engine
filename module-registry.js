@@ -5,13 +5,14 @@ export const MODULE_REGISTRY = [
     icon: 'calendar',
     defaultMounted: true,
     locked: true,
+    desc: '核心行程與行事曆時間軸（日常與旅遊皆常駐固定顯示）。',
     microModules: [
-      { id: 'reminders', label: '近期提醒' },
-      { id: 'weather', label: '天氣方塊' },
-      { id: 'keywords', label: '地區 / 分類篩選' },
-      { id: 'timeline', label: '交錯行程卡片' },
-      { id: 'passes', label: '票證與大字卡' },
-      { id: 'routeMap', label: '路線地圖' }
+      { id: 'reminders', label: '近期提醒', desc: '在頁面頂部置頂顯示即將到來的班機、接送或重要行程提醒。' },
+      { id: 'weather', label: '天氣方塊', desc: '顯示可自訂城市的 3 日互動天氣預報，點擊直連官方氣象站。' },
+      { id: 'keywords', label: '地區 / 分類篩選', desc: '提供關鍵字搜尋列與快速分類膠囊篩選行程卡片。' },
+      { id: 'timeline', label: '交錯行程卡片', desc: '依日期分組呈現行程卡片，支援展開細節、地圖導航與軟隱藏。' },
+      { id: 'passes', label: '票證與大字卡', desc: '支援切換「🎫 旅遊票證大字卡」模式與全螢幕 QR/代碼放大出示。' },
+      { id: 'routeMap', label: '路線地圖', desc: '在行程下方自動繪製編號標記與虛線移動路徑的互動地圖。' }
     ]
   },
   {
@@ -19,10 +20,11 @@ export const MODULE_REGISTRY = [
     label: '探索與地圖',
     icon: 'compass',
     defaultMounted: true,
+    desc: '互動式地圖與周邊推薦資料夾（自動分析非本地旅遊地點）。',
     microModules: [
-      { id: 'keywords', label: '搜尋與標籤' },
-      { id: 'leafletMap', label: '互動地圖' },
-      { id: 'folders', label: '分類資料夾' }
+      { id: 'keywords', label: '搜尋與標籤', desc: '依地區、店名或分類標籤快速過濾探索景點。' },
+      { id: 'leafletMap', label: '互動地圖', desc: '全區 Leaflet 地圖標記與手機版可收合浮動地圖。' },
+      { id: 'folders', label: '分類資料夾', desc: '以可折疊資料夾整理餐飲、雪具、備案店家與觀光景點。' }
     ]
   },
   {
@@ -31,9 +33,10 @@ export const MODULE_REGISTRY = [
     icon: 'ticket',
     defaultMounted: false,
     familyOnly: true,
+    desc: '家人專用原生折價券分頁：依目的地與日期自動篩選，結帳一秒出示條碼（唯讀分享模式自動隱藏）。',
     microModules: [
-      { id: 'autoRegion', label: '地區與日期自動篩選' },
-      { id: 'couponList', label: '折價券清單與條碼放大' }
+      { id: 'autoRegion', label: '地區與日期自動篩選', desc: '自動比對行程目的地（如東京／長野）過濾適用折價券。' },
+      { id: 'couponList', label: '折價券清單與條碼放大', desc: '支援手動新增、JSON/CSV 匯入與全螢幕放大條碼／折扣碼。' }
     ]
   },
   {
@@ -41,11 +44,12 @@ export const MODULE_REGISTRY = [
     label: '工具箱',
     icon: 'toolbox',
     defaultMounted: false,
+    desc: '收納旅途實用微模組：行前與行李、旅費與分攤、日本採購清單、旅途大字卡與緊急備忘。',
     microModules: [
-      { id: 'packing', label: '🧳 行前與行李（含憑證）' },
-      { id: 'finance', label: '💴 旅費與分攤' },
-      { id: 'shopping', label: '🛍️ 採購 / 代購清單' },
-      { id: 'cards', label: '🪪 旅途大字卡與緊急備忘' }
+      { id: 'packing', label: '🧳 行前與行李（含憑證）', desc: '依旅程類型生成打包清單，並集中檢視 02-docs-web/ 憑證狀態。' },
+      { id: 'finance', label: '💴 旅費與分攤', desc: '旅費記帳、墊付人標記、人均分攤試算與匯出。' },
+      { id: 'shopping', label: '🛍️ 採購 / 代購清單', desc: '記錄必買商品並直接關聯對應折價券，採買完打勾。' },
+      { id: 'cards', label: '🪪 旅途大字卡與緊急備忘', desc: '飯店日文地址、過敏備註、雪具尺碼與緊急聯絡全螢幕大字出示。' }
     ]
   }
 ];
@@ -110,9 +114,12 @@ export function detectActivePresetId(rawModules) {
   return 'custom';
 }
 
-export function getMountedTabs(settings) {
+export function getMountedTabs(settings, readOnly = false) {
   const norm = normalizeModulesConfig(settings?.modules);
-  return MODULE_REGISTRY.filter((tab) => norm[tab.id]?.mounted !== false);
+  return MODULE_REGISTRY.filter((tab) => {
+    if (readOnly && tab.familyOnly) return false;
+    return norm[tab.id]?.mounted !== false;
+  });
 }
 
 export function isMicroVisible(settings, tabId, microId) {

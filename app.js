@@ -16,11 +16,15 @@ import {
 } from './module-registry.js';
 import {
   requirePin,
+  ensurePinInitialized,
+  isUsingDefaultPin,
   isPinConfigured,
   isPinUnlocked,
+  isReadOnlyMode,
+  getReadOnlyShareUrl,
   lockPinSession,
   setupOrChangePin,
-  resetPinConfig
+  resetPinToDefault
 } from './core/pin-guard.js';
 import { getZeroAiBackdrop } from './adapter.js';
 import {
@@ -179,7 +183,8 @@ function setStatusBadge(state) {
 }
 
 function renderBnav() {
-  const mounted = getMountedTabs(currentSettings);
+  const readOnly = isReadOnlyMode();
+  const mounted = getMountedTabs(currentSettings, readOnly);
   if (!mounted.some((t) => t.id === activeTab)) {
     activeTab = mounted[0]?.id || 'daily';
   }
@@ -198,8 +203,17 @@ let renderSeq = 0;
 
 function renderActiveTab() {
   const token = ++renderSeq;
+  const readOnly = isReadOnlyMode();
   document.documentElement.setAttribute('data-tab', activeTab);
-  el.userPill.textContent = currentSettings.user;
+  document.documentElement.toggleAttribute('data-readonly', readOnly);
+  if (readOnly) {
+    el.settingsDrawerBtn?.classList.add('hidden');
+    el.manualSyncBtn?.classList.add('hidden');
+    document.getElementById('roleToggleBtn')?.classList.add('hidden');
+    el.userPill.textContent = '唯讀訪客';
+  } else {
+    el.userPill.textContent = currentSettings.user;
+  }
   renderBnav();
 
   // 卸載分頁不建立任何 DOM
@@ -208,8 +222,28 @@ function renderActiveTab() {
   try {
     if (activeTab === 'daily') renderDailyTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
     else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword, token);
-    else if (activeTab === 'coupons') renderPlaceholderSlotTab(el.tabMountPoint, '折價券（家人專用）', '階段 4 即將掛載：地區／日期自動篩選 ＋ 手動新增 ＋ JSON/CSV 匯入 ＋ 結帳條碼放大。');
+    else if (activeTab === 'coupons' && !readOnly) renderPlaceholderSlotTab(el.tabMountPoint, '折價券（家人專用）', '階段 4 即將掛載：地區／日期自動篩選 ＋ 手動新增 ＋ JSON/CSV 匯入 ＋ 結帳條碼放大。');
     else if (activeTab === 'toolkit') renderPlaceholderSlotTab(el.tabMountPoint, '旅途工具箱', '階段 5 即將掛載：🧳 行前與行李（含憑證）、💴 旅費與分攤、🛍️ 採購清單連動折價券、🪪 旅途大字卡。');
+
+    if (!readOnly && isUsingDefaultPin() && sessionStorage.getItem('life_dismiss_default_pin_alert') !== '1') {
+      const alertBar = document.createElement('div');
+      alertBar.className = 'default-pin-alert';
+      alertBar.innerHTML = `
+        <span>⚠️ 目前家庭修訂密碼仍為起始密碼 <strong>0000</strong>，建議立即設定個人密碼以保護行程與設定。</span>
+        <span style="display:inline-flex;gap:6px">
+          <button type="button" id="alertSetPinBtn" class="sr-btn active">🔑 立即設定密碼</button>
+          <button type="button" id="alertDismissPinBtn" class="sr-btn">稍後提醒</button>
+        </span>`;
+      el.tabMountPoint.prepend(alertBar);
+      alertBar.querySelector('#alertSetPinBtn')?.addEventListener('click', async () => {
+        const res = await setupOrChangePin();
+        if (res.ok) renderActiveTab();
+      });
+      alertBar.querySelector('#alertDismissPinBtn')?.addEventListener('click', () => {
+        sessionStorage.setItem('life_dismiss_default_pin_alert', '1');
+        alertBar.remove();
+      });
+    }
   } catch (err) {
     console.error('[renderActiveTab]', err);
     if (el.tabMountPoint) {
@@ -243,28 +277,43 @@ function renderActiveTab() {
 function closeSettingsDrawer() {
   el.settingsDrawer.classList.add('hidden');
   document.getElementById('settingsBackdrop')?.classList.add('hidden');
+  document.body.classList.remove('drawer-open');
+  document.querySelectorAll('.info-tip-pop').forEach((n) => n.remove());
+}
+
+function showFloatingTooltip(anchorEl, text) {
+  document.querySelectorAll('.info-tip-pop').forEach((n) => n.remove());
+  if (!text) return;
+  const pop = document.createElement('div');
+  pop.className = 'info-tip-pop';
+  pop.textContent = text;
+  document.body.appendChild(pop);
+  const r = anchorEl.getBoundingClientRect();
+  const left = Math.min(Math.max(10, r.left - 80), window.innerWidth - pop.offsetWidth - 12);
+  const top = r.bottom + 8 + pop.offsetHeight > window.innerHeight ? Math.max(10, r.top - pop.offsetHeight - 8) : r.bottom + 8;
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function infoTipHtml(desc) {
+  if (!desc) return '';
+  const safe = String(desc).replace(/"/g, '&quot;');
+  return `<span class="info-tip-wrap"><button type="button" class="info-tip-btn" data-tip="${safe}" aria-label="說明">i</button></span>`;
 }
 
 function openSettingsDrawer() {
+  if (isReadOnlyMode()) return;
   currentSettings.modules = normalizeModulesConfig(currentSettings.modules);
-  const activePresetId = detectActivePresetId(currentSettings.modules);
-  const pinConfigured = isPinConfigured();
+  const usingDefault = isUsingDefaultPin();
   const pinUnlocked = isPinUnlocked();
-  const pinBadge = !pinConfigured
-    ? '<span class="pill" style="background:#e2e8f0;color:#475569">尚未設定</span>'
+  const pinBadge = usingDefault
+    ? '<span class="pill" style="background:#fef3c7;color:#92400e">⚠️ 起始密碼 0000</span>'
     : pinUnlocked
-      ? '<span class="pill" style="background:#dcfce7;color:#166534">🔓 已解鎖</span>'
-      : '<span class="pill" style="background:#fef3c7;color:#92400e">🔒 已上鎖</span>';
+      ? '<span class="pill" style="background:#dcfce7;color:#166534">🔓 本機已信任</span>'
+      : '<span class="pill" style="background:#e2e8f0;color:#475569">🔒 需首次驗證</span>';
 
   const latestSync = currentCache?.latestSync || {};
   const nasAuto = localStorage.getItem('life_nas_auto_sync') === '1';
-
-  const presetsHtml = MODULE_PRESETS.map(
-    (p) => `
-      <button type="button" class="sr-btn preset-pick-btn ${activePresetId === p.id ? 'active' : ''}" data-preset="${p.id}" title="${p.desc}" style="flex:1;min-width:96px;text-align:center">
-        ${p.label}
-      </button>`
-  ).join('');
 
   const treeHtml = MODULE_REGISTRY.map((tab) => {
     const modCfg = currentSettings.modules[tab.id] || { mounted: true, micro: {} };
@@ -273,7 +322,7 @@ function openSettingsDrawer() {
       .map(
         (m) => `
         <label class="toggle-row">
-          <span>${m.label}</span>
+          <span>${m.label}${infoTipHtml(m.desc)}</span>
           <input type="checkbox" data-micro="${tab.id}.${m.id}" ${microCfg[m.id] !== false ? 'checked' : ''} />
         </label>`
       )
@@ -281,7 +330,7 @@ function openSettingsDrawer() {
     return `
       <div class="settings-group" data-group="${tab.id}">
         <label class="toggle-row">
-          <strong>${tab.label}${tab.locked ? '（核心固定）' : '（掛載）'}${tab.familyOnly ? ' · 家人專用' : ''}</strong>
+          <strong>${tab.label}${tab.locked ? '（固定）' : ''}${tab.familyOnly ? ' · 家人專用' : ''}${infoTipHtml(tab.desc)}</strong>
           <input type="checkbox" data-mount="${tab.id}" ${modCfg.mounted !== false ? 'checked' : ''} ${tab.locked ? 'disabled' : ''} />
         </label>
         <div class="micro-indent ${modCfg.mounted === false ? 'hidden' : ''}">
@@ -296,110 +345,100 @@ function openSettingsDrawer() {
 
   el.settingsDrawer.innerHTML = `
     <div class="drawer-panel">
-      <div class="trip-card-top">
-        <h2>⚙️ 系統、權限與模組設定</h2>
+      <div class="trip-card-top settings-head" style="padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid rgba(15,23,42,0.08)">
+        <h2 style="margin:0;font-size:17px">⚙️ 系統、權限與即時模組</h2>
         <button id="close-drawer-btn" class="icon-btn" type="button">✕</button>
-      </div>
-
-      <div class="settings-group" style="display:grid;gap:8px;padding:12px;background:rgba(14,165,233,0.08);border-radius:16px;border:1px solid rgba(14,165,233,0.22)">
-        <div style="font-size:12.5px;font-weight:800">🎛️ 情境一鍵預設檔（Presets）</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">${presetsHtml}</div>
-        <div id="presetDescHint" class="muted" style="font-size:11.5px">${MODULE_PRESETS.find((p) => p.id === activePresetId)?.desc || '目前為自訂分頁組合'}</div>
       </div>
 
       <div class="settings-group" style="display:grid;gap:8px;padding:12px;background:rgba(245,158,11,0.08);border-radius:16px;border:1px solid rgba(245,158,11,0.25)">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span style="font-size:12.5px;font-weight:800">🔐 修訂權限密碼（PIN Lock）</span>
+          <span style="font-size:12.5px;font-weight:800">🔐 家庭修訂密碼（PIN）</span>
           ${pinBadge}
         </div>
-        <div class="muted" style="font-size:11.5px">瀏覽與展開免密碼；修改行程、解除隱藏、匯入資料與變更設定需驗證（相容滑雪 APP Apps Script PIN）。</div>
+        <div class="muted" style="font-size:11.5px">起始密碼為 0000；本機驗證過一次後自動記住，改密碼後可隨同步機制更新至已信任裝置。</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           ${pinUnlocked
-            ? '<button type="button" id="pinLockNowBtn" class="sr-btn" style="flex:1">🔒 立即上鎖</button>'
-            : '<button type="button" id="pinUnlockBtn" class="sr-btn active" style="flex:1">🔓 解鎖驗證</button>'}
-          <button type="button" id="pinChangeBtn" class="sr-btn" style="flex:1">🔑 設定 / 變更</button>
-          ${pinConfigured ? '<button type="button" id="pinResetBtn" class="sr-btn" title="清除本機 PIN 設定">重設</button>' : ''}
+            ? '<button type="button" id="pinLockNowBtn" class="sr-btn" style="flex:1">🔒 暫時上鎖</button>'
+            : '<button type="button" id="pinUnlockBtn" class="sr-btn active" style="flex:1">🔓 驗證本機</button>'}
+          <button type="button" id="pinChangeBtn" class="sr-btn" style="flex:1">🔑 更改密碼</button>
+          <button type="button" id="pinResetBtn" class="sr-btn" title="重設回起始密碼 0000">重設 0000</button>
         </div>
       </div>
 
-      <div class="settings-group" style="display:grid;gap:8px;padding:12px;background:rgba(15,23,42,0.04);border-radius:16px;border:1px solid rgba(15,23,42,0.08)">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span style="font-size:12.5px;font-weight:800">🩺 系統診斷與同步</span>
-          <span class="mono" style="font-size:11px;opacity:.75">${latestSync.pingOk ? '🟢 NAS Online' : '⚪ 本機快取優先'}</span>
-        </div>
-        <div class="setting-row">
-          <label for="drawer-user">家庭成員</label>
-          <select id="drawer-user">
-            <option value="wayne" ${currentSettings.user === 'wayne' ? 'selected' : ''}>wayne</option>
-            <option value="tammy" ${currentSettings.user === 'tammy' ? 'selected' : ''}>tammy</option>
-          </select>
-        </div>
-        <div class="setting-row">
-          <label for="drawer-nas">NAS URL</label>
-          <input id="drawer-nas" type="url" value="${currentSettings.nasUrl}" />
-        </div>
-        <label class="toggle-row" style="font-size:12px">
-          <span>啟動時自動探測 NAS（關閉可避免離線紅字）</span>
-          <input id="drawer-nas-auto" type="checkbox" ${nasAuto ? 'checked' : ''} />
-        </label>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <span class="mono muted" style="font-size:11px">最後檢查：${latestSync.checkedAt ? new Date(latestSync.checkedAt).toLocaleString('zh-TW') : '尚未探測'}</span>
-          <button type="button" id="drawerProbeNasBtn" class="sr-btn">↻ 立即探測</button>
-        </div>
+      <div class="settings-group" style="display:grid;gap:8px;padding:12px;background:rgba(16,185,129,0.08);border-radius:16px;border:1px solid rgba(16,185,129,0.25)">
+        <div style="font-size:12.5px;font-weight:800">🔗 分享給非家人（唯讀模式）</div>
+        <div class="muted" style="font-size:11.5px">唯讀連結會自動隱藏私人行程、家人專用折價券與所有修訂／設定功能。</div>
+        <button type="button" id="copyReadOnlyUrlBtn" class="sr-btn active">📋 複製唯讀分享連結</button>
       </div>
 
-      <div id="v14DraftPanel" class="settings-group" style="display:grid;gap:8px;padding:10px;background:#f8fafc;border-radius:16px;border:1px solid rgba(15,23,42,.08)">
-        <div style="font-size:12px;font-weight:700;color:#334155">📝 離線草稿新增</div>
-        <input id="draftTitleInput" type="text" placeholder="輸入行程標題" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:9999px;font-size:12.5px" />
-        <div style="display:flex;gap:6px">
-          <select id="draftTypeInput" style="flex:1;padding:5px 8px;border:1px solid #cbd5e1;border-radius:9999px;font-size:12px">
-            <option value="transit">transit</option><option value="stay">stay</option><option value="dining">dining</option><option value="task">task</option>
-          </select>
-          <input id="draftCodeInput" type="text" placeholder="代碼如 BR198" class="mono" style="flex:1;padding:5px 10px;border:1px solid #cbd5e1;border-radius:9999px;font-size:12px" />
-        </div>
-        <button type="button" id="v14AddDraftBtn" class="sr-btn active">＋ 加入離線草稿</button>
-        <div style="font-size:12px;font-weight:700;color:#334155;margin-top:4px">⏱️ 時間戳合併模擬器</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" id="v14SimRemoteBtn" class="sr-btn" style="flex:1">模擬遠端較新</button>
-          <button type="button" id="v14SimLocalBtn" class="sr-btn" style="flex:1">模擬本機較新</button>
-          <button type="button" id="v17ClearDraftBtn" class="sr-btn" style="flex:1">🗑️ 清空草稿</button>
-        </div>
-        <div id="mergeSimLog" class="mono" style="font-size:11px;color:#475569;min-height:16px">尚未執行合併模擬</div>
+      <div class="settings-group" style="padding:10px 12px;background:rgba(14,165,233,0.07);border-radius:16px;border:1px solid rgba(14,165,233,0.2)">
+        <div style="font-size:12px;font-weight:800;margin-bottom:4px">🧩 模組與區塊即時開關</div>
+        <div class="muted" style="font-size:11.5px">勾選或取消時，背景畫面與底部導覽列會<strong>立即同步變化</strong>；點 <strong>i</strong> 可看說明。</div>
       </div>
 
       ${treeHtml}
-      <button id="save-drawer-btn" class="btn-primary" type="button">🔒 驗證並儲存設定</button>
+
+      <details class="settings-group" style="padding:10px 12px;background:rgba(15,23,42,0.04);border-radius:16px;border:1px solid rgba(15,23,42,0.08)">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:800">🔧 進階／NAS 連線與成員設定（一般免調）</summary>
+        <div style="display:grid;gap:8px;margin-top:10px">
+          <div class="setting-row">
+            <label for="drawer-user">家庭成員</label>
+            <select id="drawer-user">
+              <option value="wayne" ${currentSettings.user === 'wayne' ? 'selected' : ''}>wayne</option>
+              <option value="tammy" ${currentSettings.user === 'tammy' ? 'selected' : ''}>tammy</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="drawer-nas">NAS URL（內網/Tailscale 測試用）</label>
+            <input id="drawer-nas" type="url" value="${currentSettings.nasUrl}" />
+          </div>
+          <label class="toggle-row" style="font-size:12px">
+            <span>啟動時自動探測 NAS（預設關閉，免等逾時）</span>
+            <input id="drawer-nas-auto" type="checkbox" ${nasAuto ? 'checked' : ''} />
+          </label>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span class="mono muted" style="font-size:11px">${latestSync.pingOk ? '🟢 Online' : '⚪ 本機優先'} · ${latestSync.checkedAt ? new Date(latestSync.checkedAt).toLocaleTimeString('zh-TW') : '未探測'}</span>
+            <button type="button" id="drawerProbeNasBtn" class="sr-btn">↻ 手動探測</button>
+          </div>
+        </div>
+      </details>
+
+      <button id="save-drawer-btn" class="btn-primary" type="button" style="margin-top:8px">✅ 確認並關閉設定</button>
     </div>
   `;
   el.settingsDrawer.classList.remove('hidden');
   document.getElementById('settingsBackdrop')?.classList.remove('hidden');
+  document.body.classList.add('drawer-open');
 
   document.getElementById('close-drawer-btn').onclick = closeSettingsDrawer;
   const backdrop = document.getElementById('settingsBackdrop');
   if (backdrop) backdrop.onclick = closeSettingsDrawer;
 
-  // 情境一鍵預設檔即時預覽勾選狀態
-  el.settingsDrawer.querySelectorAll('.preset-pick-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const pid = btn.dataset.preset;
-      const preset = MODULE_PRESETS.find((p) => p.id === pid);
-      if (!preset) return;
-      el.settingsDrawer.querySelectorAll('.preset-pick-btn').forEach((b) => b.classList.toggle('active', b === btn));
-      const hint = document.getElementById('presetDescHint');
-      if (hint) hint.textContent = preset.desc;
-      for (const [tabId, isMounted] of Object.entries(preset.mounted)) {
-        const cb = el.settingsDrawer.querySelector(`[data-mount="${tabId}"]`);
-        if (cb && !cb.disabled) {
-          cb.checked = Boolean(isMounted);
-          cb.dispatchEvent(new Event('change'));
-        }
-      }
+  // ⓘ 浮動說明提示（hover + click）
+  el.settingsDrawer.querySelectorAll('.info-tip-btn').forEach((btn) => {
+    btn.addEventListener('mouseenter', () => showFloatingTooltip(btn, btn.dataset.tip));
+    btn.addEventListener('mouseleave', () => document.querySelectorAll('.info-tip-pop').forEach((n) => n.remove()));
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      showFloatingTooltip(btn, btn.dataset.tip);
     });
+  });
+
+  // 唯讀分享連結
+  document.getElementById('copyReadOnlyUrlBtn')?.addEventListener('click', async () => {
+    const url = getReadOnlyShareUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      alert(`✅ 已複製唯讀分享連結：\n${url}`);
+    } catch {
+      window.prompt('請複製唯讀分享連結：', url);
+    }
   });
 
   // PIN 控制鈕
   document.getElementById('pinUnlockBtn')?.addEventListener('click', async () => {
-    const res = await requirePin('解鎖修訂權限');
+    const res = await requirePin('驗證本機權限');
     if (res.ok) openSettingsDrawer();
   });
   document.getElementById('pinLockNowBtn')?.addEventListener('click', () => {
@@ -408,47 +447,25 @@ function openSettingsDrawer() {
   });
   document.getElementById('pinChangeBtn')?.addEventListener('click', async () => {
     const res = await setupOrChangePin();
-    if (res.ok) openSettingsDrawer();
+    if (res.ok) {
+      openSettingsDrawer();
+      renderActiveTab();
+    }
   });
   document.getElementById('pinResetBtn')?.addEventListener('click', async () => {
-    const ok = await requirePin('重設本機 PIN 設定');
+    const ok = await requirePin('重設回起始密碼 0000');
     if (!ok.ok) return;
-    resetPinConfig();
+    await resetPinToDefault();
     openSettingsDrawer();
+    renderActiveTab();
   });
   document.getElementById('drawerProbeNasBtn')?.addEventListener('click', async () => {
     await runBackgroundSync(true);
     openSettingsDrawer();
   });
 
-  el.settingsDrawer.querySelectorAll('[data-mount]').forEach((cb) => {
-    cb.addEventListener('change', () => {
-      const group = cb.closest('.settings-group');
-      const indent = group?.querySelector('.micro-indent');
-      if (indent) indent.classList.toggle('hidden', !cb.checked);
-      if (cb.checked && indent) {
-        const micros = Array.from(indent.querySelectorAll('[data-micro]'));
-        if (micros.length > 0 && micros.every((m) => !m.checked)) {
-          micros.forEach((m) => { m.checked = true; });
-        }
-      }
-    });
-  });
-  el.settingsDrawer.querySelectorAll('[data-select-all]').forEach((allCb) => {
-    allCb.addEventListener('change', () => {
-      const group = allCb.closest('.settings-group');
-      group?.querySelectorAll('[data-micro]').forEach((m) => { m.checked = allCb.checked; });
-    });
-  });
-  document.getElementById('save-drawer-btn').onclick = async () => {
-    const auth = await requirePin('儲存系統與模組設定');
-    if (!auth.ok) return;
-
-    const nextUser = document.getElementById('drawer-user').value;
-    const nextNas = document.getElementById('drawer-nas').value.trim() || 'http://100.67.210.65:8765';
-    const nextNasAuto = document.getElementById('drawer-nas-auto')?.checked;
-    localStorage.setItem('life_nas_auto_sync', nextNasAuto ? '1' : '0');
-
+  // 即時套用模組開關並重繪背景頁面
+  const applyLiveModulesFromDrawer = async () => {
     const nextModules = normalizeModulesConfig(currentSettings.modules);
     el.settingsDrawer.querySelectorAll('[data-mount]').forEach((cb) => {
       if (nextModules[cb.dataset.mount] && !cb.disabled) {
@@ -461,13 +478,50 @@ function openSettingsDrawer() {
         nextModules[tabId].micro[microId] = cb.checked;
       }
     });
+    currentSettings = { ...currentSettings, modules: nextModules };
+    await saveSettings(currentSettings);
+    renderActiveTab();
+  };
 
-    currentSettings = { ...currentSettings, user: nextUser, nasUrl: nextNas, modules: nextModules };
+  el.settingsDrawer.querySelectorAll('[data-mount]').forEach((cb) => {
+    cb.addEventListener('change', async () => {
+      const group = cb.closest('.settings-group');
+      const indent = group?.querySelector('.micro-indent');
+      if (indent) indent.classList.toggle('hidden', !cb.checked);
+      if (cb.checked && indent) {
+        const micros = Array.from(indent.querySelectorAll('[data-micro]'));
+        if (micros.length > 0 && micros.every((m) => !m.checked)) {
+          micros.forEach((m) => { m.checked = true; });
+        }
+      }
+      await applyLiveModulesFromDrawer();
+    });
+  });
+  el.settingsDrawer.querySelectorAll('[data-micro]').forEach((cb) => {
+    cb.addEventListener('change', applyLiveModulesFromDrawer);
+  });
+  el.settingsDrawer.querySelectorAll('[data-select-all]').forEach((allCb) => {
+    allCb.addEventListener('change', async () => {
+      const group = allCb.closest('.settings-group');
+      group?.querySelectorAll('[data-micro]').forEach((m) => { m.checked = allCb.checked; });
+      await applyLiveModulesFromDrawer();
+    });
+  });
+  document.getElementById('save-drawer-btn').onclick = async () => {
+    const auth = await requirePin('儲存成員與連線設定');
+    if (!auth.ok) return;
+
+    const nextUser = document.getElementById('drawer-user')?.value || currentSettings.user;
+    const nextNas = document.getElementById('drawer-nas')?.value.trim() || currentSettings.nasUrl;
+    const nextNasAuto = document.getElementById('drawer-nas-auto')?.checked;
+    localStorage.setItem('life_nas_auto_sync', nextNasAuto ? '1' : '0');
+
+    await applyLiveModulesFromDrawer();
+    currentSettings = { ...currentSettings, user: nextUser, nasUrl: nextNas };
     await saveSettings(currentSettings);
     await enqueuePendingOp({ type: 'UPDATE_SETTINGS', payload: currentSettings });
     closeSettingsDrawer();
     renderActiveTab();
-    runBackgroundSync();
   };
 }
 
@@ -534,6 +588,55 @@ function bindGlobalEvents() {
       return;
     }
 
+    const hideBtn = e.target.closest('.action-hide-btn');
+    if (hideBtn) {
+      const id = hideBtn.dataset.id;
+      try {
+        const list = JSON.parse(localStorage.getItem('life_hidden_event_ids_v1') || '[]');
+        if (!list.includes(id)) list.push(id);
+        localStorage.setItem('life_hidden_event_ids_v1', JSON.stringify(list));
+      } catch {}
+      renderActiveTab();
+      return;
+    }
+
+    const unhideBtn = e.target.closest('.action-unhide-btn');
+    if (unhideBtn) {
+      const auth = await requirePin('恢復顯示已隱藏行程');
+      if (!auth.ok) return;
+      const id = unhideBtn.dataset.id;
+      try {
+        const list = JSON.parse(localStorage.getItem('life_hidden_event_ids_v1') || '[]').filter((x) => x !== id);
+        localStorage.setItem('life_hidden_event_ids_v1', JSON.stringify(list));
+      } catch {}
+      renderActiveTab();
+      return;
+    }
+
+    const presetBtn = e.target.closest('.quick-preset-btn');
+    if (presetBtn) {
+      const pid = presetBtn.dataset.preset;
+      currentSettings = { ...currentSettings, modules: applyPresetToModules(currentSettings.modules, pid) };
+      await saveSettings(currentSettings);
+      renderActiveTab();
+      return;
+    }
+
+    if (e.target.closest('.dismiss-smart-btn')) {
+      sessionStorage.setItem('life_dismiss_smart_mount', '1');
+      e.target.closest('.smart-mount-banner')?.remove();
+      return;
+    }
+
+    const toolkitJumpBtn = e.target.closest('.toolkit-jump-btn');
+    if (toolkitJumpBtn) {
+      localStorage.setItem('life_toolkit_subtab', toolkitJumpBtn.dataset.subtab || 'packing');
+      activeTab = 'toolkit';
+      renderActiveTab();
+      window.scrollTo(0, 0);
+      return;
+    }
+
     const editBtn = e.target.closest('.action-edit-btn');
     if (editBtn) {
       const auth = await requirePin('修訂行程地點');
@@ -590,6 +693,7 @@ async function init() {
   try {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
     if (el.brandLogo) el.brandLogo.innerHTML = BRAND_SVG;
+    await ensurePinInitialized();
     [currentSettings, currentCache] = await Promise.all([loadSettings(), loadDashboardCache()]);
     currentSettings.modules = normalizeModulesConfig(currentSettings.modules);
     applySkyMode();
