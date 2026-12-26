@@ -659,6 +659,25 @@ function bindGlobalEvents() {
       return;
     }
 
+    const nearbyCpnBtn = e.target.closest('.action-nearby-coupons-btn');
+    if (nearbyCpnBtn) {
+      e.stopPropagation();
+      const loc = nearbyCpnBtn.dataset.loc || '';
+      const kw = /成田|nrt/i.test(loc) ? '成田'
+        : /羽田|hnd/i.test(loc) ? '羽田'
+        : /神田|kanda/i.test(loc) ? '神田'
+        : /銀座|ginza|八丁堀|mimaru/i.test(loc) ? '銀座'
+        : /新宿|shinjuku/i.test(loc) ? '新宿'
+        : /池袋|ikebukuro/i.test(loc) ? '池袋'
+        : /斑尾|長野|飯山|madarao/i.test(loc) ? '長野'
+        : /東京|tokyo/i.test(loc) ? '東京' : '';
+      sessionStorage.setItem('life_coupon_prefill_kw', kw);
+      activeTab = 'coupons';
+      renderActiveTab();
+      window.scrollTo(0, 0);
+      return;
+    }
+
     const passBigBtn = e.target.closest('.action-pass-bigcard-btn');
     if (passBigBtn) {
       e.stopPropagation();
@@ -831,6 +850,15 @@ import('./pack-engine.js').then(({ loadAndMergeTimeline, renderSettingsDrawerV7 
     if (modePop && !modePop.classList.contains('hidden') && !e.target.closest('.mode-menu-wrap')) {
       modePop.classList.add('hidden');
       document.getElementById('presetModeBtn')?.setAttribute('aria-expanded', 'false');
+    }
+    const calPop = document.getElementById('calRangeMenuPop');
+    if (calPop && !calPop.classList.contains('hidden') && !e.target.closest('.mode-menu-wrap')) {
+      calPop.classList.add('hidden');
+      document.getElementById('calRangeMenuBtn')?.setAttribute('aria-expanded', 'false');
+    }
+    const expPop = document.getElementById('cpnExportMenuPop');
+    if (expPop && !expPop.classList.contains('hidden') && !e.target.closest('.mode-menu-wrap')) {
+      expPop.classList.add('hidden');
     }
     const drawer = document.getElementById('settingsDrawer');
     if (drawer && !drawer.classList.contains('hidden') && !e.target.closest('#settingsDrawer') && !e.target.closest('#settings-drawer-btn') && !e.target.closest('#bnavBar, .bnav, .info-tip-pop')) {
@@ -1245,6 +1273,9 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       // Pure gear/checklist: intentionally zero map buttons
     } else {
       if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 景點地圖</a>`);
+    }
+    if (/東京|tokyo|成田|nrt|羽田|新宿|銀座|池袋|澀谷|上野|神田|斑尾|長野|日本|mimaru/i.test(combined)) {
+      secBtns.push(`<button type="button" class="btn-sec-pill action-nearby-coupons-btn" data-loc="${loc || title}">🎟️ 附近折價券</button>`);
     }
     if (itemUrl) secBtns.push(`<a class="btn-sec-pill" href="${itemUrl}" target="_blank" rel="noopener">🌐 官網</a>`);
     if (itemTel) secBtns.push(`<a class="btn-sec-pill" href="tel:${itemTel}">📞 電話</a>`);

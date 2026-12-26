@@ -242,6 +242,7 @@ function renderCard(item, showMap, showQr, readOnly = false) {
             ${telHtml}
         ${qrHtml}
         ${(hasPass || showQr) ? `<button class="btn booking action-pass-bigcard-btn" type="button" data-title="${esc(item.title)}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-loc="${esc(item.location || '')}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}">🎫 票證大字卡</button>` : ''}
+        ${/東京|tokyo|成田|nrt|羽田|新宿|銀座|池袋|澀谷|上野|神田|斑尾|長野|日本|mimaru/i.test(`${item.title || ''} ${item.location || ''}`) ? `<button class="btn-sec-pill action-nearby-coupons-btn" type="button" data-loc="${esc(item.location || item.title)}">🎟️ 附近折價券</button>` : ''}
         ${!readOnly ? `
           <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
           <button class="btn-sem btn-ghost action-hide-btn" type="button" data-id="${esc(item.id)}" data-title="${esc(item.title)}" title="僅於頁面隱藏，絕不刪除 Google 行事曆原事件">🙈 隱藏</button>
@@ -440,6 +441,10 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
 
   const activePresetId = detectActivePresetId(settings?.modules);
 
+  const rangeText = calRange.mode === 'custom'
+    ? `自訂區間`
+    : calRange.mode === '7' ? '未來 7 天' : calRange.mode === '14' ? '未來 14 天' : '未來 30 天';
+
   mountEl.innerHTML = `
     ${readOnly ? '<div class="smart-mount-banner" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1)"><span>👁️ <strong>唯讀分享模式</strong>：已自動隱藏私人行程與所有修訂／設定按鈕</span></div>' : ''}
     ${smartBannerHtml}
@@ -448,10 +453,15 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     ${isMicroVisible(settings, 'daily', 'reminders') ? renderPinnedReminderBanner(events, reminders) : ''}
 
     <div class="cal-range-bar chips">
-      <button type="button" class="sr-btn chip ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
-      <button type="button" class="sr-btn chip ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
-      <button type="button" class="sr-btn chip ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
-      <button type="button" class="sr-btn chip ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+      <div class="mode-menu-wrap">
+        <button type="button" id="calRangeMenuBtn" class="sr-btn chip active" aria-expanded="false" aria-haspopup="menu">📅 ${esc(rangeText)} ▾</button>
+        <div id="calRangeMenuPop" class="mode-menu-pop hidden" role="menu" style="left:0;right:auto">
+          <button type="button" class="mode-menu-item ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
+          <button type="button" class="mode-menu-item ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
+          <button type="button" class="mode-menu-item ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
+          <button type="button" class="mode-menu-item ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+        </div>
+      </div>
       <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
         ${!readOnly ? `
@@ -471,7 +481,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="${viewMode === 'detail' ? 'compact' : 'detail'}">🎫 旅遊票證大字卡</button>
       </span>
       ${calRange.mode === 'custom' ? `
-        <div class="cal-date-inputs">
+        <div class="cal-date-inputs" style="width:100%;margin-top:4px">
           <input type="date" id="calStartDate" value="${esc(calRange.startDate || '')}" aria-label="起始日" />
           <span class="muted">～</span>
           <input type="date" id="calEndDate" value="${esc(calRange.endDate || '')}" aria-label="結束日" />
@@ -582,8 +592,18 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     </div>
   `;
 
+  mountEl.querySelector('#calRangeMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = mountEl.querySelector('#calRangeMenuPop');
+    if (pop) {
+      const willOpen = pop.classList.contains('hidden');
+      pop.classList.toggle('hidden', !willOpen);
+      e.currentTarget.setAttribute('aria-expanded', String(willOpen));
+    }
+  });
   mountEl.querySelectorAll('[data-cal-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const next = { ...calRange, mode: btn.dataset.calMode };
       saveCalendarRange(next);
       renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
