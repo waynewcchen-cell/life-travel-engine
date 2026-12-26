@@ -382,6 +382,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const viewMode = getViewMode();
   const isPassOrStayEvent = (e) => {
     const t = `${e.title || ''} ${e.type || ''} ${e.location || ''} ${e.note || ''}`.toLowerCase();
+    if (/晚餐|午餐|早餐|餐廳|燒肉|拉麵|壽司|美食|dinner|lunch|dining|food|裝備|檢查|打包|露營/.test(t)) return false;
     return Boolean(
       e.qrUrl || e.bookingRef || e.code ||
       /代碼|br\d+|wk\d+|flight|eva|長榮|航班|機票|新幹線|shinkansen|willer|巴士|接送|飯店|住宿|check-in|mimaru|hotel|stay/.test(t)
@@ -440,7 +441,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const activePresetId = detectActivePresetId(settings?.modules);
 
   mountEl.innerHTML = `
-    ${readOnly ? '<div class="smart-mount-banner" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1)"><span>👁️ <strong>唯讀分享模式</strong>：已自動隱藏私人行程、家人專用折價券與修訂按鈕</span></div>' : ''}
+    ${readOnly ? '<div class="smart-mount-banner" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1)"><span>👁️ <strong>唯讀分享模式</strong>：已自動隱藏私人行程與所有修訂／設定按鈕</span></div>' : ''}
     ${smartBannerHtml}
     ${toolkitQuickHtml}
     ${isMicroVisible(settings, 'daily', 'weather') ? renderWeatherWidget() : ''}

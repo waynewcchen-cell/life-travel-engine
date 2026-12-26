@@ -202,6 +202,11 @@ function renderBnav() {
 
 let renderSeq = 0;
 
+function formatUserName(u) {
+  const s = String(u || 'Wayne').trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : 'Wayne';
+}
+
 function renderActiveTab() {
   const token = ++renderSeq;
   const readOnly = isReadOnlyMode();
@@ -213,7 +218,7 @@ function renderActiveTab() {
     document.getElementById('roleToggleBtn')?.classList.add('hidden');
     el.userPill.textContent = '唯讀訪客';
   } else {
-    el.userPill.textContent = currentSettings.user;
+    el.userPill.textContent = formatUserName(currentSettings.user);
   }
   renderBnav();
 
@@ -367,8 +372,8 @@ function openSettingsDrawer() {
       </div>
 
       <div class="settings-group" style="display:grid;gap:8px;padding:12px;background:rgba(16,185,129,0.08);border-radius:16px;border:1px solid rgba(16,185,129,0.25)">
-        <div style="font-size:12.5px;font-weight:800">🔗 分享給非家人（唯讀模式）</div>
-        <div class="muted" style="font-size:11.5px">唯讀連結會自動隱藏私人行程、家人專用折價券與所有修訂／設定功能。</div>
+        <div style="font-size:12.5px;font-weight:800">🔗 唯讀分享連結</div>
+        <div class="muted" style="font-size:11.5px">唯讀連結會自動隱藏私人行程與所有修訂／設定功能，方便分享給同行親友檢視。</div>
         <button type="button" id="copyReadOnlyUrlBtn" class="sr-btn active">📋 複製唯讀分享連結</button>
       </div>
 
@@ -385,8 +390,8 @@ function openSettingsDrawer() {
           <div class="setting-row">
             <label for="drawer-user">家庭成員</label>
             <select id="drawer-user">
-              <option value="wayne" ${currentSettings.user === 'wayne' ? 'selected' : ''}>wayne</option>
-              <option value="tammy" ${currentSettings.user === 'tammy' ? 'selected' : ''}>tammy</option>
+              <option value="Wayne" ${String(currentSettings.user).toLowerCase() === 'wayne' ? 'selected' : ''}>Wayne</option>
+              <option value="Tammy" ${String(currentSettings.user).toLowerCase() === 'tammy' ? 'selected' : ''}>Tammy</option>
             </select>
           </div>
           <div class="setting-row">
@@ -548,9 +553,19 @@ async function runBackgroundSync(force = false) {
 }
 
 function bindGlobalEvents() {
+  // 全域輸入框保護：確保所有 input / textarea / select 點擊與輸入絕不被卡片收合或抽屜事件干擾
+  ['mousedown', 'pointerdown', 'click'].forEach((evt) => {
+    el.tabMountPoint.addEventListener(evt, (e) => {
+      if (e.target.closest('input, select, textarea')) {
+        e.stopPropagation();
+      }
+    }, false);
+  });
+
   el.bnavBar.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-tab]');
     if (!btn) return;
+    e.stopPropagation();
     tabScrollMap[activeTab] = window.scrollY;
     activeTab = btn.dataset.tab;
     searchKeyword = '';
@@ -1189,6 +1204,7 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
       infoNote = isFromTpe
         ? '✈️ 桃園 T2 · 3F 出境大廳：\n★ 星空聯盟金卡（太太）：19–20 號皇璽桂冠／星盟金卡專屬（同行家人可併同優先報到）\n★ 長榮銀卡：18 號專屬 ｜ 一般經濟艙：16–17 自助託運／21–24 號櫃台'
         : '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5h 開櫃、40m 關櫃）：\n★ 星空聯盟金卡（太太）：Zone I Star Alliance Gold 優先通道\n★ 長榮銀卡／一般經濟艙：Zone I 經濟艙櫃台與自助報到機';
+      primaryBtns.push(`<button type="button" class="btn booking action-pass-bigcard-btn" data-title="${title}" data-date="${card.dataset.date || ''}" data-time="${badgeTime}" data-loc="${loc}" data-note="${noteText}" data-url="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx">🎫 票證大字卡</button>`);
       primaryBtns.push(`<a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>`);
       if (/nrt|東京|成田|日本/i.test(combined)) {
         primaryBtns.push(`<a class="btn primary" href="https://vjw-lp.digital.go.jp/zh-hant/" target="_blank" rel="noopener">🇯🇵 Visit Japan Web</a>`);
@@ -1202,9 +1218,11 @@ import('./pack-engine.js').then(({ addDraftEvent, clearDraftQueue, setSyncPillV9
         : 'https://www.narita-airport.jp/en/map';
       secBtns.push(`<a class="btn-sec-pill" href="${floorUrl}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>`);
     } else if (catType === 'stay') {
+      primaryBtns.push(`<button type="button" class="btn booking action-pass-bigcard-btn" data-title="${title}" data-date="${card.dataset.date || ''}" data-time="${badgeTime}" data-loc="${loc}" data-note="${noteText}">🎫 住宿憑證大字卡</button>`);
       if (loc) primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(loc)}" target="_blank" rel="noopener">📍 飯店地圖</a>`);
       primaryBtns.push(`<button type="button" class="btn booking" data-big-card-title="${title}" data-big-card-loc="${loc || title}">🚕 司機大字卡</button>`);
     } else if (catType === 'transfer') {
+      primaryBtns.push(`<button type="button" class="btn booking action-pass-bigcard-btn" data-title="${title}" data-date="${card.dataset.date || ''}" data-time="${badgeTime}" data-loc="${loc}" data-note="${noteText}">🎫 車票大字卡</button>`);
       if (origLoc && destLoc) {
         primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(origLoc)}" target="_blank" rel="noopener">🛫 出發地圖</a>`);
         primaryBtns.push(`<a class="btn map-nav" href="${mapUrl(destLoc)}" target="_blank" rel="noopener">🏁 目的地圖</a>`);

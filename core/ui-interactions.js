@@ -72,7 +72,7 @@ export function initOutsideClickCollapse({
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
-    if (ignoreSelectors.some((sel) => target.closest(sel))) {
+    if (target.closest('input, select, textarea, button, a, label') || ignoreSelectors.some((sel) => target.closest(sel))) {
       return;
     }
 

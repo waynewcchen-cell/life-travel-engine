@@ -771,7 +771,25 @@ body.drawer-open { overflow: hidden; }
 #settingsDrawer.hidden { display: flex !important; pointer-events: none; transform: translateX(100%); }
 #settingsDrawer .drawer-panel { width: 100%; height: 100%; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem; box-sizing: border-box; }
 .bnav { z-index: 1002 !important; }
-.hero .hero-bg { background-image: url('./img/hero-family-banner.jpg') !important; background-position: center 26% !important; background-size: cover !important; opacity: 0.92 !important; }
+.hero { min-height: 152px !important; }
+.hero .hero-bg {
+  background-image: url('./img/hero-family-banner.jpg') !important;
+  background-position: center 42% !important;
+  background-size: auto 128% !important;
+  background-repeat: no-repeat !important;
+  opacity: 0.96 !important;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+@media (max-width: 640px) {
+  .hero { min-height: 136px !important; }
+  .hero .hero-bg {
+    background-size: cover !important;
+    background-position: center 48% !important;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
 .hero .hero-skiers-wrap { display: none !important; }
 .mode-menu-wrap { position: relative; display: inline-flex; }
 .mode-menu-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1200; min-width: 210px; padding: 6px; border-radius: 16px; background: #ffffff; color: #0f172a; border: 1px solid rgba(15,23,42,0.14); box-shadow: 0 14px 36px rgba(15,23,42,0.22); display: grid; gap: 4px; }

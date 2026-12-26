@@ -22,7 +22,7 @@ export const DEFAULT_MODULE_CONFIG = {
 
 export const DEFAULT_SETTINGS = {
   id: 'app-settings',
-  user: 'wayne',
+  user: 'Wayne',
   rollingDays: 30,
   nasUrl: 'http://100.67.210.65:8765',
   skyMode: 'auto',
