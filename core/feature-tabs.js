@@ -436,6 +436,8 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
   let finCur = 'JPY';
   let finCat = '餐飲';
   let finPayer = 'Wayne';
+  let finSplitType = 'equal'; // 'equal' | 'exact'
+  let finParticipants = null; // Set<string> or null (all members)
 
   const render = () => {
     localStorage.setItem('life_toolkit_subtab', activeSub);
@@ -448,7 +450,7 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
 
     let bodyHtml = '';
     if (activeSub === 'packing') bodyHtml = buildPackingHtml(readOnly, packingToast);
-    else if (activeSub === 'finance') bodyHtml = buildFinanceHtml(readOnly, { finCur, finCat, finPayer });
+    else if (activeSub === 'finance') bodyHtml = buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants });
     else if (activeSub === 'shopping') bodyHtml = buildShoppingHtml(readOnly);
     else if (activeSub === 'cards') bodyHtml = buildCardsHtml(readOnly);
 
@@ -464,10 +466,12 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
 
     if (activeSub === 'packing') bindPackingEvents(mountEl, render, readOnly, (msg) => { packingToast = msg; });
     else if (activeSub === 'finance') bindFinanceEvents(mountEl, render, readOnly, {
-      getState: () => ({ finCur, finCat, finPayer }),
+      getState: () => ({ finCur, finCat, finPayer, finSplitType, finParticipants }),
       setCur: (v) => { finCur = v; },
       setCat: (v) => { finCat = v; },
-      setPayer: (v) => { finPayer = v; }
+      setPayer: (v) => { finPayer = v; },
+      setSplitType: (v) => { finSplitType = v; },
+      setParticipants: (v) => { finParticipants = v; }
     });
     else if (activeSub === 'shopping') bindShoppingEvents(mountEl, render, readOnly);
     else if (activeSub === 'cards') bindCardsEvents(mountEl, render, readOnly);
@@ -629,24 +633,77 @@ function bindPackingEvents(mountEl, rerender, readOnly, setToast) {
   });
 }
 
-function buildFinanceHtml(readOnly, { finCur, finCat, finPayer }) {
+function loadFinanceMembers() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('life_finance_members_v2') || 'null');
+    if (Array.isArray(raw) && raw.length) return raw;
+  } catch {}
+  const def = ['Wayne', 'Tammy'];
+  localStorage.setItem('life_finance_members_v2', JSON.stringify(def));
+  return def;
+}
+
+function saveFinanceMembers(list) {
+  localStorage.setItem('life_finance_members_v2', JSON.stringify(list));
+}
+
+function computeSplitwiseBalances(expenses, members, toTwd) {
+  const paid = {};
+  const owed = {};
+  members.forEach((m) => { paid[m] = 0; owed[m] = 0; });
+
+  expenses.forEach((ex) => {
+    const twd = toTwd(ex);
+    const payer = ex.payer === 'wayne' ? 'Wayne' : ex.payer === 'tammy' ? 'Tammy' : (ex.payer || members[0] || 'Wayne');
+    paid[payer] = (paid[payer] || 0) + twd;
+
+    if (ex.exactShares && typeof ex.exactShares === 'object' && Object.keys(ex.exactShares).length) {
+      const rate = ex.amount > 0 ? twd / Number(ex.amount) : 1;
+      Object.entries(ex.exactShares).forEach(([m, shareAmt]) => {
+        owed[m] = (owed[m] || 0) + Number(shareAmt || 0) * rate;
+      });
+    } else {
+      const parts = Array.isArray(ex.participants) && ex.participants.length ? ex.participants : members;
+      const each = parts.length ? twd / parts.length : twd;
+      parts.forEach((m) => {
+        owed[m] = (owed[m] || 0) + each;
+      });
+    }
+  });
+
+  const allNames = Array.from(new Set([...members, ...Object.keys(paid), ...Object.keys(owed)]));
+  const net = allNames.map((name) => ({
+    name,
+    paid: Math.round(paid[name] || 0),
+    owed: Math.round(owed[name] || 0),
+    balance: Math.round((paid[name] || 0) - (owed[name] || 0))
+  }));
+
+  // Splitwise 最小化轉帳結算演算法（Greedy Simplify Debts）
+  const debtors = net.filter((x) => x.balance < -1).map((x) => ({ name: x.name, amt: -x.balance })).sort((a, b) => b.amt - a.amt);
+  const creditors = net.filter((x) => x.balance > 1).map((x) => ({ name: x.name, amt: x.balance })).sort((a, b) => b.amt - a.amt);
+  const transfers = [];
+  let i = 0;
+  let j = 0;
+  while (i < debtors.length && j < creditors.length) {
+    const payAmt = Math.min(debtors[i].amt, creditors[j].amt);
+    if (payAmt >= 1) {
+      transfers.push({ from: debtors[i].name, to: creditors[j].name, amount: Math.round(payAmt) });
+    }
+    debtors[i].amt -= payAmt;
+    creditors[j].amt -= payAmt;
+    if (debtors[i].amt < 1) i += 1;
+    if (creditors[j].amt < 1) j += 1;
+  }
+  return { net, transfers };
+}
+
+function buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants }) {
   const expenses = getStoredList('expenses', []);
-  const splitMode = localStorage.getItem('life_finance_split_mode') || 'equal';
-  const splitCount = Number(localStorage.getItem('life_finance_split_n') || 3);
-  const manualSplits = (() => {
-    try {
-      const parsed = JSON.parse(localStorage.getItem('life_finance_manual_splits') || 'null');
-      if (parsed && typeof parsed === 'object') {
-        const out = {};
-        for (const [k, v] of Object.entries(parsed)) {
-          const cap = k === 'wayne' ? 'Wayne' : k === 'tammy' ? 'Tammy' : k;
-          out[cap] = v;
-        }
-        return out;
-      }
-    } catch {}
-    return { Wayne: 0, Tammy: 0, '其他成員': 0 };
-  })();
+  const members = loadFinanceMembers();
+  const activePayer = members.includes(finPayer) ? finPayer : members[0];
+  const activeParts = finParticipants instanceof Set && finParticipants.size ? finParticipants : new Set(members);
+  const ledgerMode = localStorage.getItem('life_finance_ledger_mode') || 'group'; // 'group' (Splitwise) | 'family' (純家庭記帳)
   const jpyRate = Number(localStorage.getItem('life_finance_jpy_rate') || 0.215);
   const toTwd = (ex) => {
     const amt = Number(ex.amount || 0);
@@ -656,84 +713,99 @@ function buildFinanceHtml(readOnly, { finCur, finCat, finPayer }) {
     return amt * jpyRate;
   };
   const totalTwd = Math.round(expenses.reduce((s, e) => s + toTwd(e), 0));
-  const perPerson = splitCount > 0 ? Math.round(totalTwd / splitCount) : totalTwd;
-  const manualSum = Object.values(manualSplits).reduce((s, v) => s + (Number(v) || 0), 0);
-  const manualDiff = totalTwd - manualSum;
-
-  const byPayer = {};
-  expenses.forEach((e) => {
-    const rawP = e.payer || 'Wayne';
-    const p = rawP === 'wayne' ? 'Wayne' : rawP === 'tammy' ? 'Tammy' : rawP;
-    byPayer[p] = (byPayer[p] || 0) + Math.round(toTwd(e));
-  });
-
+  const { net, transfers } = computeSplitwiseBalances(expenses, members, toTwd);
   const curOpts = ['JPY', 'TWD', 'USD', 'SGD'];
-  const catOpts = ['餐飲', '交通', '住宿', '雪票教練', '購物'];
-  const payerOpts = ['Wayne', 'Tammy', '其他成員'];
+  const catOpts = ['餐飲', '交通', '住宿', '雪票教練', '購物', '其他'];
 
   return `
     <div class="card" style="padding:14px;display:grid;gap:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div>
-          <h3 style="margin:0;font-size:16px">💴 旅費紀錄與分攤</h3>
-          <div class="muted" style="font-size:12px">累計約 <strong>NT$ ${totalTwd.toLocaleString()}</strong> · ${splitMode === 'equal' ? `均分每人約 <strong>NT$ ${perPerson.toLocaleString()}</strong>（÷ ${splitCount} 人）` : `手動分攤已分配 NT$ ${manualSum.toLocaleString()}（差額 NT$ ${manualDiff.toLocaleString()}）`}</div>
+          <h3 style="margin:0;font-size:16px">💴 旅費記帳與群組分攤（Splitwise 模式）</h3>
+          <div class="muted" style="font-size:12px">總支出約 <strong>NT$ ${totalTwd.toLocaleString()}</strong> · 共 ${expenses.length} 筆（匯率 1 JPY ≈ ${jpyRate} TWD）</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <button type="button" class="sr-btn fin-mode-btn ${splitMode === 'equal' ? 'active' : ''}" data-mode="equal">均分人數</button>
-          <button type="button" class="sr-btn fin-mode-btn ${splitMode === 'manual' ? 'active' : ''}" data-mode="manual">手動輸入分攤</button>
+          <button type="button" class="sr-btn fin-ledger-btn ${ledgerMode === 'group' ? 'active' : ''}" data-lmode="group">👥 朋友分攤</button>
+          <button type="button" class="sr-btn fin-ledger-btn ${ledgerMode === 'family' ? 'active' : ''}" data-lmode="family">🏠 家庭記帳</button>
           <button type="button" id="finExportBtn" class="sr-btn">📊 匯出 CSV</button>
         </div>
       </div>
 
-      ${splitMode === 'equal' ? `
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:14px;background:rgba(15,23,42,0.05)">
-          <label for="finSplitIn" style="font-size:13px;font-weight:700">分攤人數：</label>
-          <input id="finSplitIn" type="text" inputmode="numeric" value="${splitCount}" style="width:76px;padding:6px 12px;border-radius:9999px;border:1px solid #cbd5e1;text-align:center;font-weight:700" />
-          <button type="button" id="finSplitApplyBtn" class="sr-btn active">套用</button>
-        </div>
-      ` : `
-        <div style="display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(14,165,233,0.08)">
-          <div style="font-size:12.5px;font-weight:800">✍️ 手動輸入各成員應分攤金額（NT$）</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
-            ${Object.entries(manualSplits).map(([name, val]) => `
-              <div style="display:grid;gap:4px;font-size:12px;font-weight:700">
-                <span>${esc(name)}</span>
-                <input type="text" inputmode="numeric" class="fin-manual-in" data-member="${esc(name)}" value="${val}" placeholder="輸入金額" style="padding:7px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-              </div>
-            `).join('')}
-          </div>
+      ${ledgerMode === 'group' ? `
+        <div style="padding:10px 12px;border-radius:14px;background:rgba(15,23,42,0.05);display:grid;gap:8px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-            <span class="muted" style="font-size:12px">尚餘未分配差額：<strong style="color:${manualDiff === 0 ? '#10b981' : '#f59e0b'}">NT$ ${manualDiff.toLocaleString()}</strong></span>
-            <button type="button" id="finManualSaveBtn" class="sr-btn active">計算更新分攤</button>
+            <span style="font-size:12.5px;font-weight:800">👥 參與旅伴名單（可自由增減朋友）</span>
+            ${!readOnly ? `
+              <div style="display:flex;gap:6px">
+                <input id="finNewMemberIn" type="text" placeholder="新增朋友（如 Kevin）" style="width:145px;padding:5px 10px;border-radius:9999px;border:1px solid #cbd5e1;font-size:12px" />
+                <button type="button" id="finAddMemberBtn" class="sr-btn active">＋ 加入</button>
+              </div>
+            ` : ''}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${members.map((m) => `
+              <span class="tag" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px">
+                <strong>${esc(m)}</strong>
+                ${!readOnly && members.length > 1 ? `<button type="button" class="fin-rm-member" data-name="${esc(m)}" style="border:0;background:none;color:inherit;cursor:pointer;padding:0 2px;font-weight:800" title="移除">✕</button>` : ''}
+              </span>`).join('')}
           </div>
         </div>
-      `}
 
-      ${Object.keys(byPayer).length ? `
-        <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
-          ${Object.entries(byPayer).map(([p, amt]) => `<span class="tag">${esc(p)} 已墊付：NT$ ${amt.toLocaleString()}</span>`).join('')}
-        </div>` : ''}
+        ${expenses.length ? `
+          <div style="padding:10px 12px;border-radius:14px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);display:grid;gap:6px">
+            <div style="font-size:12.5px;font-weight:800">⚖️ 自動結算建議（最少轉帳次數）</div>
+            ${transfers.length ? transfers.map((t) => `
+              <div style="font-size:13px;font-weight:700">👉 <span>${esc(t.from)}</span> 應轉給 <span>${esc(t.to)}</span>：<strong style="color:#059669">NT$ ${t.amount.toLocaleString()}</strong></div>
+            `).join('') : '<div class="muted" style="font-size:12px">✅ 目前所有成員帳目已結清！</div>'}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
+              ${net.map((n) => `<span class="tag">${esc(n.name)}：墊 ${n.paid.toLocaleString()} / 擔 ${n.owed.toLocaleString()}（${n.balance >= 0 ? '+' : ''}${n.balance.toLocaleString()}）</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+      ` : ''}
 
       ${!readOnly ? `
         <div style="display:grid;gap:8px;padding:12px;border-radius:16px;background:rgba(14,165,233,0.08)">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
-            <input id="finTitleIn" type="text" placeholder="支出項目（如 晚餐 / 纜車票）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
-            <input id="finAmtIn" type="text" inputmode="decimal" placeholder="輸入金額（如 12000）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+            <input id="finTitleIn" type="text" placeholder="支出項目（如 燒肉聚餐 / 包車）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
+            <input id="finAmtIn" type="text" inputmode="decimal" placeholder="輸入金額（如 18000）" style="padding:8px 12px;border-radius:9999px;border:1px solid #cbd5e1" />
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
             <span class="muted" style="font-size:11.5px;font-weight:700">幣別：</span>
             ${curOpts.map((c) => `<button type="button" class="sr-btn fin-cur-pick ${finCur === c ? 'active' : ''}" data-val="${c}">${c}</button>`).join('')}
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <span class="muted" style="font-size:11.5px;font-weight:700">分類：</span>
+            <span class="muted" style="font-size:11.5px;font-weight:700;margin-left:6px">分類：</span>
             ${catOpts.map((c) => `<button type="button" class="sr-btn fin-cat-pick ${finCat === c ? 'active' : ''}" data-val="${c}">${c}</button>`).join('')}
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-              <span class="muted" style="font-size:11.5px;font-weight:700">墊付人：</span>
-              ${payerOpts.map((p) => `<button type="button" class="sr-btn fin-payer-pick ${finPayer === p ? 'active' : ''}" data-val="${p}">${p}</button>`).join('')}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            <span class="muted" style="font-size:11.5px;font-weight:700">誰先墊付：</span>
+            ${members.map((p) => `<button type="button" class="sr-btn fin-payer-pick ${activePayer === p ? 'active' : ''}" data-val="${esc(p)}">${esc(p)}</button>`).join('')}
+          </div>
+          ${ledgerMode === 'group' ? `
+            <div style="display:grid;gap:6px;padding-top:4px;border-top:1px dashed rgba(15,23,42,0.12)">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <span class="muted" style="font-size:11.5px;font-weight:700">分攤方式：</span>
+                <button type="button" class="sr-btn fin-stype-pick ${finSplitType === 'equal' ? 'active' : ''}" data-val="equal">均分（可選參與者）</button>
+                <button type="button" class="sr-btn fin-stype-pick ${finSplitType === 'exact' ? 'active' : ''}" data-val="exact">✍️ 自訂每人金額</button>
+              </div>
+              ${finSplitType === 'equal' ? `
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                  <span class="muted" style="font-size:11.5px;font-weight:700">參與分攤：</span>
+                  ${members.map((m) => `<button type="button" class="sr-btn fin-part-toggle ${activeParts.has(m) ? 'active' : ''}" data-name="${esc(m)}">${activeParts.has(m) ? '✓ ' : ''}${esc(m)}</button>`).join('')}
+                </div>
+              ` : `
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px">
+                  ${members.map((m) => `
+                    <div style="display:grid;gap:3px;font-size:11.5px;font-weight:700">
+                      <span>${esc(m)} 分攤（${finCur}）</span>
+                      <input type="text" inputmode="decimal" class="fin-exact-in" data-member="${esc(m)}" placeholder="輸入金額" style="padding:6px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+                    </div>
+                  `).join('')}
+                </div>
+              `}
             </div>
-            <button type="button" id="finAddBtn" class="btn primary">＋ 記一筆</button>
+          ` : ''}
+          <div style="display:flex;justify-content:flex-end">
+            <button type="button" id="finAddBtn" class="btn primary">＋ 新增支出</button>
           </div>
         </div>
       ` : ''}
@@ -741,54 +813,39 @@ function buildFinanceHtml(readOnly, { finCur, finCat, finPayer }) {
       <div style="display:grid;gap:6px">
         ${expenses.length ? expenses.map((ex) => {
           const p = ex.payer === 'wayne' ? 'Wayne' : ex.payer === 'tammy' ? 'Tammy' : ex.payer;
+          const shareDesc = ex.exactShares
+            ? Object.entries(ex.exactShares).map(([k, v]) => `${k}:${v}`).join(' / ')
+            : (Array.isArray(ex.participants) && ex.participants.length ? `分攤：${ex.participants.join('、')}` : '全員均分');
           return `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.05);font-size:13px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;background:rgba(15,23,42,0.05);font-size:13px">
               <div>
                 <strong>${esc(ex.title)}</strong>
                 <span class="tag">${esc(ex.category)}</span>
-                <span class="tag">${esc(p)}</span>
-                <div class="muted" style="font-size:11px">${esc((ex.createdAt || '').slice(0, 10))}</div>
+                <span class="tag">${esc(p)} 墊付</span>
+                <div class="muted" style="font-size:11px;margin-top:2px">${esc((ex.createdAt || '').slice(0, 10))} · ${esc(shareDesc)}</div>
               </div>
               <div style="display:flex;align-items:center;gap:8px">
                 <strong class="mono">${esc(ex.currency)} ${Number(ex.amount).toLocaleString()}</strong>
                 ${!readOnly ? `<button type="button" class="sr-btn fin-del-btn" data-id="${esc(ex.id)}">✕</button>` : ''}
               </div>
             </div>`;
-        }).join('') : '<p class="muted" style="margin:4px 0">尚無旅費紀錄，隨時可記一筆。</p>'}
+        }).join('') : '<p class="muted" style="margin:4px 0">尚無旅費紀錄；上方可自由新增朋友名單並記錄分攤，或切換「🏠 家庭記帳」。</p>'}
       </div>
     </div>
   `;
 }
 
 function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
-  mountEl.querySelectorAll('.fin-mode-btn').forEach((btn) => {
+  mountEl.querySelectorAll('.fin-ledger-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-      localStorage.setItem('life_finance_split_mode', btn.dataset.mode);
+      localStorage.setItem('life_finance_ledger_mode', btn.dataset.lmode);
       rerender();
     });
-  });
-  const applySplit = () => {
-    const raw = (mountEl.querySelector('#finSplitIn')?.value || '').replace(/[^0-9]/g, '');
-    const n = Math.max(1, Number(raw || 1));
-    localStorage.setItem('life_finance_split_n', String(n));
-    rerender();
-  };
-  mountEl.querySelector('#finSplitApplyBtn')?.addEventListener('click', applySplit);
-  mountEl.querySelector('#finSplitIn')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') applySplit(); });
-
-  mountEl.querySelector('#finManualSaveBtn')?.addEventListener('click', () => {
-    const next = {};
-    mountEl.querySelectorAll('.fin-manual-in').forEach((inp) => {
-      const cleaned = (inp.value || '').replace(/[^0-9.]/g, '');
-      next[inp.dataset.member] = Number(cleaned || 0);
-    });
-    localStorage.setItem('life_finance_manual_splits', JSON.stringify(next));
-    rerender();
   });
 
   mountEl.querySelector('#finExportBtn')?.addEventListener('click', () => {
     const list = getStoredList('expenses', []);
-    const csv = ['date,category,title,currency,amount,payer', ...list.map((e) => `${(e.createdAt || '').slice(0, 10)},${e.category},${e.title},${e.currency},${e.amount},${e.payer}`)].join('\n');
+    const csv = ['date,category,title,currency,amount,payer,participants', ...list.map((e) => `${(e.createdAt || '').slice(0, 10)},${e.category},"${e.title}",${e.currency},${e.amount},${e.payer},"${(e.participants || []).join('|')}"`)].join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
     a.download = 'travel-expenses.csv';
@@ -796,6 +853,29 @@ function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
   });
 
   if (readOnly) return;
+
+  mountEl.querySelector('#finAddMemberBtn')?.addEventListener('click', () => {
+    const name = (mountEl.querySelector('#finNewMemberIn')?.value || '').trim();
+    if (!name) return;
+    const members = loadFinanceMembers();
+    if (!members.includes(name)) {
+      members.push(name);
+      saveFinanceMembers(members);
+      ctrl.setParticipants(new Set(members));
+      rerender();
+    }
+  });
+  mountEl.querySelectorAll('.fin-rm-member').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const members = loadFinanceMembers().filter((m) => m !== btn.dataset.name);
+      if (members.length) {
+        saveFinanceMembers(members);
+        ctrl.setParticipants(new Set(members));
+        rerender();
+      }
+    });
+  });
+
   mountEl.querySelectorAll('.fin-cur-pick').forEach((b) => b.addEventListener('click', () => {
     ctrl.setCur(b.dataset.val);
     mountEl.querySelectorAll('.fin-cur-pick').forEach((x) => x.classList.toggle('active', x === b));
@@ -808,6 +888,19 @@ function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
     ctrl.setPayer(b.dataset.val);
     mountEl.querySelectorAll('.fin-payer-pick').forEach((x) => x.classList.toggle('active', x === b));
   }));
+  mountEl.querySelectorAll('.fin-stype-pick').forEach((b) => b.addEventListener('click', () => {
+    ctrl.setSplitType(b.dataset.val);
+    rerender();
+  }));
+  mountEl.querySelectorAll('.fin-part-toggle').forEach((b) => b.addEventListener('click', () => {
+    const members = loadFinanceMembers();
+    const cur = ctrl.getState().finParticipants instanceof Set ? new Set(ctrl.getState().finParticipants) : new Set(members);
+    const n = b.dataset.name;
+    if (cur.has(n) && cur.size > 1) cur.delete(n);
+    else cur.add(n);
+    ctrl.setParticipants(cur);
+    rerender();
+  }));
 
   mountEl.querySelector('#finAddBtn')?.addEventListener('click', () => {
     const title = mountEl.querySelector('#finTitleIn').value.trim();
@@ -815,6 +908,22 @@ function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
     const amount = Number(amtRaw);
     if (!title || !amount) return alert('請輸入支出項目與有效金額');
     const st = ctrl.getState();
+    const members = loadFinanceMembers();
+    const ledgerMode = localStorage.getItem('life_finance_ledger_mode') || 'group';
+    let exactShares = null;
+    let participants = members;
+    if (ledgerMode === 'group' && st.finSplitType === 'exact') {
+      exactShares = {};
+      mountEl.querySelectorAll('.fin-exact-in').forEach((inp) => {
+        const v = Number((inp.value || '').replace(/[^0-9.]/g, '') || 0);
+        if (v > 0) exactShares[inp.dataset.member] = v;
+      });
+      if (!Object.keys(exactShares).length) return alert('請至少為一位成員輸入自訂分攤金額');
+      participants = Object.keys(exactShares);
+    } else if (ledgerMode === 'group') {
+      participants = st.finParticipants instanceof Set && st.finParticipants.size ? Array.from(st.finParticipants) : members;
+    }
+
     const list = getStoredList('expenses', []);
     list.unshift({
       id: `exp-${Date.now()}`,
@@ -822,7 +931,9 @@ function bindFinanceEvents(mountEl, rerender, readOnly, ctrl) {
       amount,
       currency: st.finCur,
       category: st.finCat,
-      payer: st.finPayer,
+      payer: members.includes(st.finPayer) ? st.finPayer : members[0],
+      participants,
+      exactShares,
       createdAt: new Date().toISOString()
     });
     setStoredList('expenses', list);

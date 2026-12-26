@@ -771,23 +771,21 @@ body.drawer-open { overflow: hidden; }
 #settingsDrawer.hidden { display: flex !important; pointer-events: none; transform: translateX(100%); }
 #settingsDrawer .drawer-panel { width: 100%; height: 100%; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem; box-sizing: border-box; }
 .bnav { z-index: 1002 !important; }
-.hero { min-height: 152px !important; }
+.hero { min-height: 215px !important; }
 .hero .hero-bg {
   background-image: url('./img/hero-family-banner.jpg') !important;
-  background-position: center 42% !important;
-  background-size: auto 128% !important;
+  background-position: center 46% !important;
+  background-size: cover !important;
   background-repeat: no-repeat !important;
   opacity: 0.96 !important;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
 }
 @media (max-width: 640px) {
-  .hero { min-height: 136px !important; }
+  .hero { min-height: 152px !important; }
   .hero .hero-bg {
     background-size: cover !important;
-    background-position: center 48% !important;
-    -webkit-mask-image: none;
-    mask-image: none;
+    background-position: 60% 44% !important;
   }
 }
 .hero .hero-skiers-wrap { display: none !important; }
