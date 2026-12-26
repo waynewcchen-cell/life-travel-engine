@@ -1,5 +1,6 @@
 import { isMicroVisible, MODULE_PRESETS, detectActivePresetId } from './module-registry.js';
-import { isReadOnlyMode } from './core/pin-guard.js';
+import { isReadOnlyMode, requirePin } from './core/pin-guard.js';
+import { getStoredList, setStoredList } from './core/data-store.js';
 import {
   adaptDailyEvents,
   adaptTripPacks,
@@ -954,6 +955,26 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
     collected.push({ ...b, image: '' });
   }
 
+  for (const custom of getStoredList('exploreCustom', [])) {
+    if (!custom || !custom.name) continue;
+    collected.push({
+      name: custom.name,
+      cat: normalizeExploreCat(custom.cat || 'spot'),
+      packTitle: custom.packTitle || '手動 / 匯入推薦',
+      date: custom.date || '',
+      backupLocation: custom.backupLocation || '',
+      image: custom.image || ''
+    });
+  }
+
+  // 非本地（排除竹北 / 新加坡）地緣智慧分析
+  const readOnly = isReadOnlyMode();
+  const nonLocalKeywords = Array.from(new Set(
+    (cacheData?.rollingTrips || [])
+      .map((t) => (t.location || '').trim())
+      .filter((loc) => loc && !/竹北|zhubei|新加坡|singapore/i.test(loc))
+  ));
+
   const dedupMap = new Map();
   for (const item of collected) {
     const key = item.name.trim().toLowerCase();
@@ -1032,6 +1053,34 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
   }).join('');
 
   mountEl.innerHTML = `
+    <div class="card" style="margin-bottom:10px;padding:12px 14px;display:grid;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="font-size:12.5px">
+          <strong>🧭 地緣智慧推薦</strong>
+          <span class="muted">（排除竹北／新加坡）：${nonLocalKeywords.length ? esc(nonLocalKeywords.join('、')) : '已彙整預設日本／旅遊熱點'}</span>
+        </div>
+        ${!readOnly ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" id="expAddToggleBtn" class="sr-btn active">＋ 新增地點</button>
+            <button type="button" id="expImportBtn" class="sr-btn">📥 匯入 JSON/CSV</button>
+            <button type="button" id="expExportBtn" class="sr-btn">📤 匯出</button>
+          </div>
+        ` : ''}
+      </div>
+      ${!readOnly ? `
+        <div id="expAddPanel" class="hidden" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;padding:10px;border-radius:14px;background:rgba(14,165,233,0.08)">
+          <input id="expNameIn" type="text" placeholder="地點名稱（如 銀座一蘭拉麵）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <select id="expCatIn" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1">
+            <option value="dining">🍽️ 餐飲</option>
+            <option value="spot">🛍️ 購物／景點</option>
+            <option value="stay">🏨 住宿</option>
+            <option value="transit">🚆 交通</option>
+          </select>
+          <input id="expBackupIn" type="text" placeholder="備案店家或備註（選填）" style="padding:7px 10px;border-radius:9999px;border:1px solid #cbd5e1" />
+          <button type="button" id="expSaveNewBtn" class="sr-btn active">🔒 驗證並加入</button>
+        </div>
+      ` : ''}
+    </div>
     <input id="exploreSearchInput" class="search-bar" type="search" placeholder="搜尋地點名稱、旅程或備案..." value="${esc(keyword)}" />
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin:0.6rem 0">
       ${cats.map((c) => `<button type="button" class="sr-btn ${exploreCategory === c.id ? 'active' : ''}" data-exp-cat="${c.id}">${c.label}</button>`).join('')}
@@ -1079,6 +1128,60 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
     const isMini = mapBox.classList.toggle('is-mini');
     collapseBtn.textContent = isMini ? '展開地圖 ▾' : '收合地圖 ▴';
     updateExploreOffset();
+  });
+
+  // 三軌並行：手動新增 / 匯入 / 匯出
+  mountEl.querySelector('#expAddToggleBtn')?.addEventListener('click', () => {
+    mountEl.querySelector('#expAddPanel')?.classList.toggle('hidden');
+  });
+  mountEl.querySelector('#expSaveNewBtn')?.addEventListener('click', async () => {
+    const auth = await requirePin('新增探索推薦地點');
+    if (!auth.ok) return;
+    const name = mountEl.querySelector('#expNameIn')?.value.trim();
+    if (!name) return alert('請輸入地點名稱');
+    const customList = getStoredList('exploreCustom', []);
+    customList.unshift({
+      name,
+      cat: mountEl.querySelector('#expCatIn')?.value || 'spot',
+      backupLocation: mountEl.querySelector('#expBackupIn')?.value.trim() || '',
+      packTitle: '手動新增'
+    });
+    setStoredList('exploreCustom', customList);
+    renderExploreTab(mountEl, cacheData, settings, mountEl.querySelector('#exploreSearchInput')?.value || keyword);
+  });
+  mountEl.querySelector('#expExportBtn')?.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' }));
+    a.download = 'explore-spots.json';
+    a.click();
+  });
+  mountEl.querySelector('#expImportBtn')?.addEventListener('click', async () => {
+    const auth = await requirePin('匯入探索推薦地點');
+    if (!auth.ok) return;
+    const raw = window.prompt('請貼上地點 JSON 陣列或 CSV（首列含 name,cat,backupLocation）：');
+    if (!raw) return;
+    try {
+      let imported = [];
+      if (raw.trim().startsWith('[') || raw.trim().startsWith('{')) {
+        const parsed = JSON.parse(raw);
+        imported = Array.isArray(parsed) ? parsed : (parsed.spots || []);
+      } else {
+        const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const headers = (lines[0] || '').split(',').map((h) => h.trim().toLowerCase());
+        imported = lines.slice(1).map((line) => {
+          const cols = line.split(',').map((c) => c.trim());
+          const o = {};
+          headers.forEach((h, i) => { o[h] = cols[i] || ''; });
+          return { name: o.name || o.title, cat: o.cat || 'spot', backupLocation: o.backuplocation || o.note || '', packTitle: 'CSV 匯入' };
+        }).filter((x) => x.name);
+      }
+      if (!imported.length) return alert('未解析到有效地點');
+      const cur = getStoredList('exploreCustom', []);
+      setStoredList('exploreCustom', [...imported, ...cur]);
+      renderExploreTab(mountEl, cacheData, settings, mountEl.querySelector('#exploreSearchInput')?.value || keyword);
+    } catch (err) {
+      alert(`匯入失敗：${err.message}`);
+    }
   });
 
   // 資料夾折疊
