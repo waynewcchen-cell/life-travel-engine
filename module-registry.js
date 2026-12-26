@@ -10,7 +10,7 @@ export const MODULE_REGISTRY = [
       { id: 'reminders', label: '近期提醒', desc: '在頁面頂部置頂顯示即將到來的班機、接送或重要行程提醒。' },
       { id: 'weather', label: '天氣方塊', desc: '顯示可自訂城市的 3 日互動天氣預報，點擊直連官方氣象站。' },
       { id: 'keywords', label: '地區 / 分類篩選', desc: '提供關鍵字搜尋列與快速分類膠囊篩選行程卡片。' },
-      { id: 'timeline', label: '交錯行程卡片', desc: '依日期分組呈現行程卡片，支援展開細節、地圖導航與軟隱藏。' },
+      { id: 'timeline', label: '行程卡片', desc: '依日期分組呈現行程卡片，支援展開細節、地圖導航與軟隱藏。' },
       { id: 'passes', label: '票證與大字卡', desc: '支援切換「🎫 旅遊票證大字卡」模式與全螢幕 QR/代碼放大出示。' },
       { id: 'routeMap', label: '路線地圖', desc: '在行程下方自動繪製編號標記與虛線移動路徑的互動地圖。' }
     ]

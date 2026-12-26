@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v31.1';
+const CACHE_VERSION = 'life-engine-v31.2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -15,6 +15,8 @@ const STATIC_ASSETS = [
   './core/ui-interactions.js',
   './core/leaflet-map.js',
   './core/pin-guard.js',
+  './core/data-store.js',
+  './core/feature-tabs.js',
   './img/bg-wave-desk.jpg',
   './img/bg-wave-mob.jpg',
   './img/bg-ski.jpg',

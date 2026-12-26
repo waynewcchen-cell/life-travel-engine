@@ -37,6 +37,7 @@ import {
   renderPlaceholderSlotTab,
   setupMediaMemoryManager
 } from './ui-modules.js';
+import { renderCouponsTab, renderToolkitTab } from './core/feature-tabs.js';
 
 const el = {
   brandLogo: document.getElementById('brandLogo'),
@@ -222,8 +223,8 @@ function renderActiveTab() {
   try {
     if (activeTab === 'daily') renderDailyTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword);
     else if (activeTab === 'explore') renderExploreTab(el.tabMountPoint, currentCache, currentSettings, searchKeyword, token);
-    else if (activeTab === 'coupons' && !readOnly) renderPlaceholderSlotTab(el.tabMountPoint, '折價券（家人專用）', '階段 4 即將掛載：地區／日期自動篩選 ＋ 手動新增 ＋ JSON/CSV 匯入 ＋ 結帳條碼放大。');
-    else if (activeTab === 'toolkit') renderPlaceholderSlotTab(el.tabMountPoint, '旅途工具箱', '階段 5 即將掛載：🧳 行前與行李（含憑證）、💴 旅費與分攤、🛍️ 採購清單連動折價券、🪪 旅途大字卡。');
+    else if (activeTab === 'coupons' && !readOnly) renderCouponsTab(el.tabMountPoint, currentCache, currentSettings);
+    else if (activeTab === 'toolkit') renderToolkitTab(el.tabMountPoint, currentCache, currentSettings);
 
     if (!readOnly && isUsingDefaultPin() && sessionStorage.getItem('life_dismiss_default_pin_alert') !== '1') {
       const alertBar = document.createElement('div');
@@ -602,8 +603,6 @@ function bindGlobalEvents() {
 
     const unhideBtn = e.target.closest('.action-unhide-btn');
     if (unhideBtn) {
-      const auth = await requirePin('恢復顯示已隱藏行程');
-      if (!auth.ok) return;
       const id = unhideBtn.dataset.id;
       try {
         const list = JSON.parse(localStorage.getItem('life_hidden_event_ids_v1') || '[]').filter((x) => x !== id);

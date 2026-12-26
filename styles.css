@@ -767,9 +767,10 @@ html[data-role="companion"] [data-visibility="private"] { display: none !importa
 body.drawer-open { overflow: hidden; }
 .settings-backdrop { position: fixed; inset: 0; z-index: 999; background: rgba(15, 23, 42, 0.35); }
 .settings-backdrop.hidden { display: none; }
-#settingsDrawer { position: fixed; top: 0; right: 0; left: auto; width: min(390px, 92vw); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; z-index: 1000; background: var(--surface-solid, #fff); box-shadow: -8px 0 28px rgba(15, 23, 42, 0.16); padding: 0; transform: translateX(0); transition: transform .22s ease; }
+#settingsDrawer { position: fixed; top: 0; right: 0; left: auto; width: min(390px, 92vw); height: calc(100dvh - 64px); display: flex; flex-direction: column; overflow: hidden; z-index: 1000; background: var(--surface-solid, #fff); box-shadow: -8px 0 28px rgba(15, 23, 42, 0.16); padding: 0; transform: translateX(0); transition: transform .22s ease; }
 #settingsDrawer.hidden { display: flex !important; pointer-events: none; transform: translateX(100%); }
 #settingsDrawer .drawer-panel { width: 100%; height: 100%; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem; box-sizing: border-box; }
+.bnav { z-index: 1002 !important; }
 .info-tip-wrap { position: relative; display: inline-flex; align-items: center; margin-left: 4px; vertical-align: middle; }
 .info-tip-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 9999px; border: 1px solid rgba(2,132,199,0.45); background: rgba(2,132,199,0.1); color: #0284c7; font-size: 10.5px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
 .info-tip-pop { position: fixed; z-index: 2200; max-width: min(260px, 80vw); padding: 8px 11px; border-radius: 12px; background: #0f172a; color: #f8fafc; font-size: 12px; line-height: 1.45; box-shadow: 0 10px 26px rgba(15,23,42,0.28); pointer-events: none; }
