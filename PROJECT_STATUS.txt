@@ -100,3 +100,12 @@
 ## v32.19 (2026-12-27 19:15，已正式部署至 GitHub Pages) — 現地定位快取免重複詢問
 - **一次授權、不再重複跳窗**：於 [core/weather-widget.js](./core/weather-widget.js) 快取已授權之現地座標與天氣預報（`life_wx_local_cache_v1`）及授權狀態（`life_wx_geo_pref_v1`）。首次授權取得座標後，日後開啟網頁直接沿用已存座標靜默更新現地天氣，不再於啟動時反覆呼叫 `navigator.geolocation.getCurrentPosition()` 跳出權限視窗。
 - **手動更新定位入口**：展開天氣預報抽屜可點擊「📍 重新取得現地定位」，於移動到新城市時手動重新定位。
+
+## v32.20 (2026-12-27 21:15，已正式部署至 GitHub Pages) — 接送機／新幹線／晚餐／樂園分類與配圖修正、星夜檢視器對比修復、信用卡官方頁按鈕
+- **接送機／新幹線／晚餐／主題樂園分類與配圖修復**：
+  - 修正「接機／送機」因標題含航班編號而被誤判為飛機圖示與航班配圖的問題，改為優先歸類為 `transfer`（小巴／車輛圖示 ＋ `./img/banner-van.jpg`）。
+  - 補齊 `Hakutaka`／新幹線關鍵字對應 `./img/banner-shinkansen.jpg`，避免落入 Wikimedia 誤抓書法圖片。
+  - 調整餐飲與滑雪判定順序（`Dinner with Madarao group` 優先歸為 `dining` 餐飲與 `./img/scene-dining-jp.jpg`，不再誤判為滑雪）。
+  - 新增內建第 10 類 **`🎡 景點／樂園 (attraction)`**，自動匹配哈利波特影城、迪士尼、teamLab 等樂園景點，並過濾 Wikimedia `logo/hbo/poster/calligraphy` 雜訊圖。
+- **星夜模式右側檢視器對比修復**：修正 `#v25DeskInspector` 在星夜模式下淺冰藍底搭配白字的對比錯誤，全面改為深墨藍高對比文字。
+- **折價券信用卡官方頁面直達**：為所有含外部連結之折價券（含中國信託 CTBC 旅日優惠）加上獨立 **`🌐 官方頁面`** 按鈕，點擊即可開啟活動官網。

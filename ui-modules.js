@@ -218,11 +218,12 @@ function renderCard(item, showMap, showQr, readOnly = false) {
   const explicitCat = normalizeCanonicalType(item._explicitType || (item.isCustom ? item.type : ''));
   const catType = explicitCat || (() => {
     const cleanCat = String(item.category || '').replace(/^L\d-[^\s]+/i, '');
-    const t = `${item.title || ''} ${item.type || ''} ${cleanCat}`.toLowerCase();
-    if (/transfer|transport|\bbus\b|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
+    const t = `${item.title || ''} ${item.location || ''} ${item.type || ''} ${cleanCat}`.toLowerCase();
+    if (/接機|送機|接送|包車|專車|transfer|transport|\bbus\b|willer|shinkansen|hakutaka|はくたか|n'ex|narita\s*express|van|交通|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
     if (/flight|eva|\bbr\s?\d+|\bci\s?\d+|\bjx\s?\d+|長榮|華航|航班|飛機|機票|\bkhh\b|\btpe\b|\bnrt\b|\bhnd\b/.test(t)) return 'flight';
-    if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t)) return 'dining';
+    if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|早餐|下午茶|拉麵|燒肉|壽司|すき焼き|しゃぶ|火鍋|dinner|lunch|breakfast|cafe/.test(t)) return 'dining';
     if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) return 'stay';
+    if (/harry\s*potter|哈利波特|studio\s*tour|影城|樂園|disney|迪士尼|usj|環球影城|teamlab|晴空塔|skytree|東京鐵塔|tokyo\s*tower|水族館|動物園|博物館|美術館|展望台|觀光|景點|theme\s*park/.test(t)) return 'attraction';
     if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
     if (/ski|madarao|滑雪|斑尾|雪具/.test(t)) return 'ski';
     if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) return 'medical';
@@ -234,6 +235,7 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     transfer: '交通／接送',
     stay: '住宿',
     dining: '餐飲',
+    attraction: '景點／樂園',
     ski: '滑雪',
     family: '家庭／拜訪',
     medical: '醫療',

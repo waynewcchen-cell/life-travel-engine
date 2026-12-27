@@ -38,7 +38,7 @@ const CTBC_COUPON = {
   cond: '刷中國信託信用卡（LINE Pay 卡／ANA 聯名卡／商旅卡）',
   how: '出發前先至中國信託活動頁完成登錄',
   combo: '可與免稅 10% 併用',
-  img: ['./img/default-business.jpg'],
+  img: [],
   link: 'https://www.ctbcbank.com/twrbo/zh_tw/cc_index/cc_offer.html',
   tip: '建議於刷卡前確認當月回饋上限與登錄資格'
 };
@@ -409,6 +409,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
             ${c.tip ? `<div style="padding:7px 10px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11.5px;line-height:1.45">💡 ${esc(c.tip)}</div>` : ''}
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;padding-top:6px;border-top:1px solid rgba(15,23,42,0.07)">
               <button type="button" class="btn booking cpn-view-btn" data-id="${esc(c.id)}" style="flex:1;justify-content:center">${imgs.length ? '🔍 開啟券面' : (isPdf ? '📄 開啟 PDF' : '🌐 開啟優惠頁')}</button>
+              ${linkUrl ? `<a class="btn primary" href="${esc(linkUrl)}" target="_blank" rel="noopener" style="justify-content:center">${isPdf ? '📄 官方 PDF' : '🌐 官方頁面'}</a>` : ''}
               <a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name)}" target="_blank" rel="noopener">📍 門市地圖</a>
             </div>
           </div>

@@ -1226,6 +1226,7 @@ document.addEventListener('click', async (e) => {
     ['dining', '🍽️ 餐飲 (dining)'],
     ['transfer', '🚗 交通／接送 (transfer)'],
     ['flight', '✈️ 航班 (flight)'],
+    ['attraction', '🎡 景點／樂園 (attraction)'],
     ['ski', '⛷️ 滑雪 (ski)'],
     ['family', '👨‍👩‍👦 家庭／拜訪 (family)'],
     ['stay', '🏨 住宿 (stay)'],
@@ -1805,8 +1806,12 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   // 4. Online Wikimedia Commons Auto-Media for Generic-Fallback Cards (e.g. 週末山林露營)
   const wikiCache = new Map();
   const ZH_TO_EN = [
+    [/harry\s*potter|哈利波特|studio\s*tour/i, 'Warner Bros Studio Tour Tokyo Hogwarts'],
+    [/disney|迪士尼/i, 'Tokyo Disneyland castle'],
+    [/teamlab/i, 'teamLab Planets Tokyo digital art'],
+    [/skytree|晴空塔/i, 'Tokyo Skytree tower'],
     [/露營|營地|帳篷/, 'modern campsite tent pine forest landscape'],
-    [/山林|登山|步道|健行/, 'green mountain forest trail scenic'],
+    [/山林|登山|步道|健行/, 'green mountain forest trail'],
     [/溫泉|泡湯/, 'japanese onsen hot spring'],
     [/海邊|沙灘|海灘/, 'tropical beach ocean coast'],
     [/咖啡|下午茶/, 'coffee cafe afternoon tea'],
@@ -1815,7 +1820,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   async function fetchWikiThumb(query) {
     if (wikiCache.has(query)) return wikiCache.get(query);
     try {
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=${encodeURIComponent(query)}&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&origin=*`;
       const res = await fetch(url);
       if (!res.ok) return null;
       const data = await res.json();
@@ -1823,7 +1828,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       const thumb = pages.find((p) => {
         const t = p.title || '';
         const u = p.imageinfo?.[0]?.thumburl || '';
-        return u && !/\.svg$|\.tif$|\b18\d\d\b|\b19[0-7]\d\b|vintage|historic|b&w|black.?and.?white|army|military|soldiers|war/i.test(t);
+        return u && !/\.svg$|\.tif$|\.pdf$|\b18\d\d\b|\b19[0-7]\d\b|vintage|historic|b&w|black.?and.?white|army|military|soldiers|war|logo|wordmark|hbo|poster|calligraphy|scroll|manuscript|大觀/i.test(t);
       })?.imageinfo?.[0]?.thumburl || null;
       wikiCache.set(query, thumb);
       return thumb;
@@ -1904,18 +1909,21 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     const t = exp ? exp : cleanSemanticText(item);
     let color = '#64748b';
     let path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
-    if (exp === 'flight' || (!exp && /flight|eva|br\d+|長榮|航班|飛機|機票/.test(t))) {
-      color = '#026aa2';
-      path = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>';
-    } else if (exp === 'transfer' || exp === 'transport' || (!exp && /transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t))) {
+    if (exp === 'transfer' || exp === 'transport' || (!exp && /接機|送機|接送|包車|專車|transfer|transport|\bbus\b|willer|shinkansen|hakutaka|はくたか|n'ex|narita\s*express|van|交通|巴士|客運|新幹線|高鐵/.test(t))) {
       color = '#0d9488';
       path = '<rect x="4" y="5" width="16" height="11" rx="3"/><path d="M7 16v2M17 16v2M4 11h16M7.5 13.5h.01M16.5 13.5h.01"/>';
-    } else if (exp === 'dining' || exp === 'food' || (!exp && /dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t))) {
+    } else if (exp === 'flight' || (!exp && /flight|eva|\bbr\s?\d+|長榮|航班|飛機|機票/.test(t))) {
+      color = '#026aa2';
+      path = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>';
+    } else if (exp === 'dining' || exp === 'food' || (!exp && /dining|food|ramen|sushi|餐廳|晚餐|午餐|早餐|下午茶|拉麵|燒肉|壽司|すき焼き|しゃぶ|火鍋|dinner|lunch|breakfast|cafe/.test(t))) {
       color = '#ea580c';
       path = '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2 0 3 2 3 5s-1 5-3 5"/>';
     } else if (exp === 'stay' || exp === 'hotel' || (!exp && /stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t))) {
       color = '#15803d';
       path = '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>';
+    } else if (exp === 'attraction' || (!exp && /harry\s*potter|哈利波特|studio\s*tour|影城|樂園|disney|迪士尼|usj|環球影城|teamlab|晴空塔|skytree|東京鐵塔|tokyo\s*tower|水族館|動物園|博物館|美術館|展望台|觀光|景點|theme\s*park/.test(t))) {
+      color = '#9333ea';
+      path = '<circle cx="12" cy="11" r="7"/><circle cx="12" cy="11" r="2"/><path d="M7 20l5-9 5 9M5 20h14"/>';
     } else if (exp === 'option' || (!exp && /裝備|檢查|打包|行李|gear|packing|option/.test(t))) {
       color = '#64748b';
       path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
@@ -1954,26 +1962,31 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       const et = String(item._explicitType).toLowerCase();
       if (et === 'flight') return './img/banner-eva.jpg';
       if (et === 'transfer' || et === 'transport') {
-        if (/shinkansen|新幹線/.test(t)) return './img/banner-shinkansen.jpg';
+        if (/shinkansen|新幹線|hakutaka|はくたか|nozomi|hayabusa|kagayaki/.test(t)) return './img/banner-shinkansen.jpg';
+        if (/n'ex|成田特快|narita\s*express/.test(t)) return './img/scene-nex.jpg';
+        if (/高鐵|thsr/.test(t)) return './img/scene-thsr.jpg';
         if (/willer|bus|巴士|客運/.test(t)) return './img/pass-willer.jpg';
         return './img/banner-van.jpg';
       }
-      if (et === 'dining' || et === 'food') return /台灣|新竹|台北|竹北/.test(t) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
+      if (et === 'dining' || et === 'food') return /台灣|新竹|台北|竹北|高雄/.test(t) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
       if (et === 'stay' || et === 'hotel') return './img/pass-mimaru.jpg';
+      if (et === 'attraction') return './img/default-visit.jpg';
       if (et === 'ski') return './img/pass-madarao.jpg';
       if (et === 'medical') return /牙醫|dentist/.test(t) ? './img/scene-dentist.png' : './img/scene-clinic.jpg';
       if (et === 'civic') return './img/default-business.jpg';
       if (et === 'family') return './img/default-family.jpg';
       if (et === 'option') return './img/default-visit.jpg';
     }
-    // Tier 1: Specific Venue / Institution (Dining & Hotel checked BEFORE generic resort name!)
-    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) return './img/banner-eva.jpg';
-    if (/shinkansen|新幹線/.test(t)) return './img/banner-shinkansen.jpg';
-    if (/willer|bus|巴士|客運/.test(t)) return './img/pass-willer.jpg';
-    if (/van|接送|包車|機場接送/.test(t)) return './img/banner-van.jpg';
-    if (/餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司|dining|food/.test(t)) {
-      return /台灣|新竹|台北|竹北/.test(t) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
+    // Tier 1: Specific Venue / Institution (Transfer/Shinkansen & Dining checked BEFORE flight & resort!)
+    if (/接機|送機|接送|包車|專車|機場接送|\bvan\b/.test(t)) return './img/banner-van.jpg';
+    if (/shinkansen|新幹線|hakutaka|はくたか|nozomi|hayabusa|kagayaki/.test(t)) return './img/banner-shinkansen.jpg';
+    if (/n'ex|成田特快|narita\s*express/.test(t)) return './img/scene-nex.jpg';
+    if (/高鐵|thsr/.test(t)) return './img/scene-thsr.jpg';
+    if (/willer|\bbus\b|巴士|客運/.test(t)) return './img/pass-willer.jpg';
+    if (/餐廳|晚餐|午餐|早餐|下午茶|拉麵|燒肉|壽司|すき焼き|北斗|hokuto|しゃぶ通|牛老大|翠園|鵝肉亭|德昌羊肉|dining|food|dinner|lunch|breakfast/.test(t)) {
+      return /台灣|新竹|台北|竹北|高雄/.test(t) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
     }
+    if (/flight|eva|\bbr\s?\d+|長榮|航班|飛機|機票/.test(t)) return './img/banner-eva.jpg';
     if (/飯店|民宿|住宿|check-in|mimaru|hotel|stay/.test(t)) return './img/pass-mimaru.jpg';
     if (/牙醫|dentist/.test(t)) return './img/scene-dentist.png';
     if (/診所|醫院|醫療|clinic|medical/.test(t)) return './img/scene-clinic.jpg';
