@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v32.5';
+const CACHE_VERSION = 'life-engine-v32.17';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -16,11 +16,13 @@ const STATIC_ASSETS = [
   './core/leaflet-map.js',
   './core/pin-guard.js',
   './core/data-store.js',
+  './core/calendar-provider.js',
   './core/feature-tabs.js',
   './core/weather-widget.js',
   './core/fx-widget.js',
   './core/layout-editor.js',
   './data/japan-coupons.js',
+  './data/japan-coupon-brands.js',
   './img/icon-192.png',
   './img/icon-512.png',
   './img/hero-family-banner.jpg',

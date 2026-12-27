@@ -771,10 +771,10 @@ body.drawer-open { overflow: hidden; }
 #settingsDrawer.hidden { display: flex !important; pointer-events: none; transform: translateX(100%); }
 #settingsDrawer .drawer-panel { width: 100%; height: 100%; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem; box-sizing: border-box; }
 .bnav { z-index: 1002 !important; }
-.hero { min-height: 230px !important; }
+.hero { height: clamp(240px, 24vw, 390px) !important; min-height: 240px !important; }
 .hero .hero-bg {
-  background-image: url('./img/hero-family-banner.jpg?v=32.5') !important;
-  background-position: center 36% !important;
+  background-image: url('./img/hero-family-banner.jpg') !important;
+  background-position: center 68% !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
   opacity: 0.98 !important;
@@ -782,10 +782,10 @@ body.drawer-open { overflow: hidden; }
   mask-image: none !important;
 }
 @media (max-width: 640px) {
-  .hero { min-height: 175px !important; }
+  .hero { height: 210px !important; min-height: 210px !important; }
   .hero .hero-bg {
     background-size: cover !important;
-    background-position: 78% 36% !important;
+    background-position: 78% 66% !important;
   }
 }
 .hero .hero-skiers-wrap { display: none !important; }
@@ -817,6 +817,10 @@ html[data-sky="night"] #v25DeskInspector { background: linear-gradient(160deg, #
 html[data-sky="night"] #v25DeskInspector .insp-title-row { color: #f8fafc !important; }
 html[data-sky="night"] #v25DeskInspector .insp-loc-row { color: #cbd5e1 !important; }
 html[data-sky="night"] #v25DeskInspector .insp-info-note { background: rgba(56, 189, 248, 0.14) !important; color: #e0f2fe !important; border-color: rgba(56, 189, 248, 0.35) !important; }
+.hero .wrap { justify-content: flex-start !important; gap: 10px !important; }
+.hero .hero-acts { margin-left: 0 !important; }
+html[data-sky="night"] .card.cpn-wallet-card,
+.card.cpn-wallet-card { background: linear-gradient(180deg, #ffffff 0%, #eef6ff 100%) !important; color: #0f172a !important; }
 html[data-sky="night"] #v25DeskInspector .insp-sec-label { color: #e2e8f0 !important; }
 .info-tip-wrap { position: relative; display: inline-flex; align-items: center; margin-left: 4px; vertical-align: middle; }
 .info-tip-btn { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 9999px; border: 1px solid rgba(2,132,199,0.45); background: rgba(2,132,199,0.1); color: #0284c7; font-size: 10.5px; font-weight: 800; line-height: 1; cursor: pointer; padding: 0; }
@@ -1066,14 +1070,85 @@ html[data-sky="night"] .puzzle-card.is-open::after {
   flex-direction: column;
   gap: 0.65rem;
 }
+.v25-modal .v25-row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+}
+.v25-modal .v25-row2 > div { min-width: 0; }
+.v25-modal .v25-lbl {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+  line-height: 1.35;
+  opacity: 0.85;
+}
 .v25-modal input, .v25-modal select, .v25-modal textarea {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.5rem 0.65rem;
   border-radius: 10px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
   font-size: 0.88rem;
+}
+.v25-modal input:not([type="checkbox"]):not([type="radio"]),
+.v25-modal select {
+  height: 40px;
+  line-height: 1.25;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.v25-modal input[type="date"],
+.v25-modal input[type="time"] {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 0 0.65rem;
+}
+.v25-modal select {
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5-5 5 5M7 14l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px 12px;
+}
+.v25-modal input.hidden { display: none; }
+.edit-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  color: #0e4c7a;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(12, 24, 44, 0.18);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.edit-time-pill:hover { background: #ffffff; transform: translateY(-1px); }
+.edit-time-pill:active { transform: scale(0.95); }
+html[data-sky="night"] .v25-modal {
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+html[data-sky="night"] .v25-modal input,
+html[data-sky="night"] .v25-modal select,
+html[data-sky="night"] .v25-modal textarea {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.38);
 }
 
 /* === v26: Explore Split-Pane Leaflet Map, Trip Route Map, Ceramic Share & FX Calc === */
@@ -2331,26 +2406,22 @@ html[data-sky="night"][data-tab="explore"] body {
 
 /* Weather Widget & Reminder Banner: Bright Frost in Light Modes, Luminous Sapphire in Night Mode */
 html:not([data-sky="night"]) .weather-widget,
-html:not([data-sky="night"]) .pinned-reminder-banner,
-html:not([data-sky="night"]) .card:not(.desk-inspector-card):not(.p-node) {
+html:not([data-sky="night"]) .pinned-reminder-banner {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(240, 248, 255, 0.94)) !important;
-  color: #1e235c !important;
-  border: 1px solid rgba(14, 76, 122, 0.14) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(14, 76, 122, 0.16) !important;
 }
-html:not([data-sky="night"]) .weather-widget .muted,
-html:not([data-sky="night"]) .card:not(.desk-inspector-card):not(.p-node) .muted {
+html:not([data-sky="night"]) .weather-widget .muted {
   color: #334155 !important;
 }
 
 html[data-sky="night"] .weather-widget,
-html[data-sky="night"] .pinned-reminder-banner,
-html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) {
-  background: linear-gradient(135deg, rgba(28, 56, 104, 0.88), rgba(36, 72, 128, 0.84)) !important;
+html[data-sky="night"] .pinned-reminder-banner {
+  background: linear-gradient(135deg, rgba(24, 52, 98, 0.94), rgba(32, 68, 122, 0.92)) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(125, 211, 252, 0.28) !important;
+  border: 1px solid rgba(125, 211, 252, 0.36) !important;
 }
-html[data-sky="night"] .weather-widget .muted,
-html[data-sky="night"] .card:not(.desk-inspector-card):not(.p-node) .muted {
+html[data-sky="night"] .weather-widget .muted {
   color: #bae6fd !important;
 }
 
@@ -2671,4 +2742,496 @@ html[data-sky="night"] .exp-map-box {
 .swap-thumb.is-cur {
   border-color: #0284c7;
   box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.35);
+}
+
+
+/* ============================================================================
+ * v32.7: 全站卡片統一高對比系統（4 檔天色：晨曦 / 白晝 / 黃昏 / 星夜全適用）
+ * 確保行程總覽、探索與地圖、折價券、工具箱與右側檢視器所有卡片皆清晰銳利
+ * ========================================================================== */
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node),
+#tabMountPoint .desk-inspector-card,
+#tabMountPoint .cpn-wallet-card,
+#tabMountPoint .exp-item {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.97) 0%, rgba(240, 248, 255, 0.95) 100%) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(14, 76, 122, 0.18) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node) h2,
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node) h3,
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node) strong,
+#tabMountPoint .desk-inspector-card .insp-title-row,
+#tabMountPoint .desk-inspector-card .insp-sec-label {
+  color: #0f172a !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node) .muted,
+#tabMountPoint .desk-inspector-card .insp-loc-row {
+  color: #475569 !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) .tag {
+  background: #e2e8f0 !important;
+  color: #1e293b !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) .sr-btn {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.22) !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) .sr-btn:hover {
+  background: #f1f5f9 !important;
+  border-color: #0284c7 !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) .sr-btn.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) input[type="text"],
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) input[type="search"],
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) input[type="url"],
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) input[type="number"],
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) select,
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) textarea {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8 !important;
+}
+
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) input::placeholder,
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) textarea::placeholder {
+  color: #64748b !important;
+}
+
+#tabMountPoint .desk-inspector-card .insp-info-note {
+  background: #e0f2fe !important;
+  color: #0c4a6e !important;
+  border: 1px solid #7dd3fc !important;
+}
+
+/* 星夜模式下的行程卡片（.puzzle-card）保持高對比清晰文字 */
+html[data-sky="night"] .puzzle-card.p-node {
+  border: 1px solid rgba(125, 211, 252, 0.32) !important;
+}
+
+
+/* ============================================================================
+ * v32.8: 全站按鈕防爆字、輸入框邊界保護與設定抽屜 4 天色高對比
+ * ========================================================================== */
+.btn,
+.sr-btn,
+.btn-sec-pill,
+.btn-sem,
+.chip,
+.mode-menu-item,
+.tag {
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.3;
+  height: auto;
+  min-height: 32px;
+}
+
+.tag {
+  min-height: 22px;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* 設定抽屜在所有 4 檔天色（含星夜）一律保持清晰高對比白底深字 */
+#settingsDrawer,
+#settingsDrawer .drawer-panel,
+#settingsDrawer .settings-head {
+  background: #ffffff !important;
+  color: #0f172a !important;
+}
+#settingsDrawer h2,
+#settingsDrawer strong,
+#settingsDrawer label,
+#settingsDrawer summary {
+  color: #0f172a !important;
+}
+#settingsDrawer .muted {
+  color: #475569 !important;
+}
+#settingsDrawer input,
+#settingsDrawer select {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #94a3b8 !important;
+}
+#settingsDrawer .sr-btn {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.22) !important;
+}
+#settingsDrawer .sr-btn.active {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+}
+
+/* ============================================================================
+ * v32.11: 精簡表頭合併列（近期重點 ＋ 未來天數 ＋ 版面／模式緊湊同列，4 天色高對比）
+ * ========================================================================== */
+.cal-range-bar.pinned-combined-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 6px 10px !important;
+  padding: 7px 12px !important;
+  margin-bottom: 6px !important;
+  border-radius: 16px !important;
+  border-left: 4px solid #38bdf8 !important;
+}
+.pinned-combined-bar .pinned-inline-text {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.pinned-combined-bar .cal-range-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-left: auto;
+}
+.pinned-combined-bar .sr-btn.chip {
+  padding: 4px 10px !important;
+  min-height: 28px !important;
+  font-size: 12px !important;
+}
+html:not([data-sky="night"]) .cal-range-bar.pinned-combined-bar {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(240, 248, 255, 0.94)) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(14, 76, 122, 0.16) !important;
+  border-left: 4px solid #0284c7 !important;
+}
+html[data-sky="night"] .cal-range-bar.pinned-combined-bar {
+  background: linear-gradient(135deg, rgba(24, 52, 98, 0.94), rgba(32, 68, 122, 0.92)) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(125, 211, 252, 0.36) !important;
+  border-left: 4px solid #38bdf8 !important;
+}
+html[data-sky="night"] .cal-range-bar.pinned-combined-bar .pinned-inline-text {
+  color: #f8fafc !important;
+}
+
+/* ============================================================================
+ * v32.12: 滑雪 App A～F 全站設計與互動動畫升級（4 分頁＋檢視器＋抽屜統一）
+ * 純 CSS GPU 合成動畫（零 JS 輪詢、低記憶體耗電），兼顧在外省流量與流暢手感
+ * ========================================================================== */
+
+/* C. 3D 水晶立體厚底邊（保留 4 天色高對比清晰文字） */
+#tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node),
+#tabMountPoint .desk-inspector-card,
+#tabMountPoint .cpn-wallet-card,
+#tabMountPoint .exp-item {
+  border-top-color: rgba(255, 255, 255, 0.96) !important;
+  border-right-color: rgba(165, 188, 216, 0.56) !important;
+  border-bottom-color: rgba(142, 170, 204, 0.72) !important;
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.96),
+    0 4px 0 rgba(176, 198, 224, 0.72),
+    0 12px 24px -4px rgba(22, 44, 78, 0.16) !important;
+  transition:
+    transform 0.28s cubic-bezier(0.18, 1.15, 0.32, 1),
+    box-shadow 0.24s ease,
+    border-color 0.2s ease,
+    opacity 0.24s ease;
+}
+
+/* E. 星夜模式：滑雪 App 同款柔和冰晶青（夜間護眼＋深藍黑字高對比） */
+html[data-sky="night"] #tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node),
+html[data-sky="night"] #tabMountPoint .desk-inspector-card,
+html[data-sky="night"] #tabMountPoint .cpn-wallet-card,
+html[data-sky="night"] #tabMountPoint .exp-item {
+  background: linear-gradient(160deg, #e2f4f8 0%, #d1ebf2 56%, #c3e2ec 100%) !important;
+  color: #0f172a !important;
+  border-color: rgba(186, 230, 253, 0.65) !important;
+  border-bottom-color: rgba(125, 182, 204, 0.85) !important;
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.88),
+    0 4px 0 rgba(102, 165, 192, 0.62),
+    0 14px 28px -4px rgba(2, 12, 28, 0.42) !important;
+}
+html[data-sky="night"] #settingsDrawer,
+html[data-sky="night"] #settingsDrawer .drawer-panel,
+html[data-sky="night"] #settingsDrawer .settings-head {
+  background: linear-gradient(170deg, #e4f5f9 0%, #d3ecf3 100%) !important;
+  color: #0f172a !important;
+}
+
+/* A. 全站 4 分頁「互動卡片」懸浮凸起（Hover Lift & Scale）＋點擊按壓回彈
+ * 嚴格限定於項目卡片，不套用在頂部篩選列或純容器，避免滑過篩選列時位移干擾點擊 */
+@media (hover: hover) {
+  .p-node:hover,
+  .exp-item:hover,
+  .cpn-wallet-card:hover,
+  .pass-wrap:hover {
+    z-index: 4;
+    transform: translateY(-3px) scale(1.006);
+    border-color: #0284c7 !important;
+    box-shadow:
+      inset 0 2px 1px rgba(255, 255, 255, 0.98),
+      0 6px 0 rgba(14, 116, 176, 0.24),
+      0 16px 30px -6px rgba(14, 34, 68, 0.26) !important;
+  }
+}
+
+/* 折價券篩選列（比照滑雪 APP 優惠券夾：橫向俐落＋明確選取狀態＋色點） */
+#cpnFilterCard .cpn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(15, 23, 42, 0.22) !important;
+}
+#cpnFilterCard .cpn-chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+#cpnFilterCard .cpn-chip.active,
+#cpnFilterCard .cpn-chip[aria-pressed="true"] {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.3) !important;
+}
+#cpnFilterCard .cpn-chip.active .dot,
+#cpnFilterCard .cpn-chip[aria-pressed="true"] .dot {
+  background: #ffffff !important;
+}
+#cpnFilterCard .cpn-chip.fav.active,
+#cpnFilterCard .cpn-chip.fav[aria-pressed="true"] {
+  background: #f59e0b !important;
+  color: #0f172a !important;
+  border-color: #d97706 !important;
+}
+.cpn-swap-btn {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.cpn-swap-btn:hover {
+  background: rgba(2, 132, 199, 0.92);
+}
+
+.p-node:active,
+.exp-item:active,
+.cpn-wallet-card:active {
+  transform: scale(0.986);
+  transition-duration: 0.08s;
+}
+
+/* B. 展開卡片跳出堆疊＋玻璃掃光（walletSheen）＋同組未展開卡片退焦 */
+.p-node,
+.exp-item {
+  position: relative;
+}
+.p-node::after,
+.exp-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(108deg, transparent 25%, rgba(255, 255, 255, 0.56) 48%, transparent 70%);
+  transform: translateX(-120%);
+  opacity: 0;
+}
+.p-node.is-open::after,
+.exp-item.is-open::after {
+  animation: walletSheen 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes walletSheen {
+  0% { transform: translateX(-110%); opacity: 0.92; }
+  100% { transform: translateX(120%); opacity: 0; }
+}
+
+.p-node.is-open,
+.exp-item.is-open {
+  z-index: 8;
+  border-color: #0284c7 !important;
+  transform: translateY(-4px) scale(1.012);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 20px 38px -10px rgba(10, 32, 68, 0.32),
+    0 0 0 1.5px rgba(2, 132, 199, 0.42) !important;
+}
+.puzzle-stack:has(.p-node.is-open) .p-node:not(.is-open),
+.exp-folder-body:has(.exp-item.is-open) .exp-item:not(.is-open) {
+  transform: scale(0.986);
+  opacity: 0.78;
+}
+
+/* D. 全站按鈕、膠囊與縮圖統一微互動（Hover 浮起＋Active 彈壓） */
+.btn,
+.sr-btn,
+.btn-sec-pill,
+.btn-sem,
+.chip,
+.sky-btn,
+.icon-btn,
+.swap-thumb,
+.wx-sf-pill {
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s ease,
+    filter 0.14s ease,
+    border-color 0.14s ease;
+}
+@media (hover: hover) {
+  .btn:hover,
+  .sr-btn:hover,
+  .btn-sec-pill:hover,
+  .btn-sem:hover,
+  .chip:hover,
+  .sky-btn:hover,
+  .icon-btn:hover,
+  .swap-thumb:hover,
+  .wx-sf-pill:hover {
+    transform: translateY(-1.5px);
+    filter: brightness(1.04);
+  }
+}
+.btn:active,
+.sr-btn:active,
+.btn-sec-pill:active,
+.btn-sem:active,
+.chip:active,
+.sky-btn:active,
+.icon-btn:active,
+.swap-thumb:active,
+.wx-sf-pill:active {
+  transform: scale(0.95);
+}
+
+/* F. 展開配圖與全螢幕檢視器抽卡進場動畫（cardDraw） */
+@keyframes cardDraw {
+  from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.p-node.is-open .mob-photo,
+.exp-item.is-open .exp-det,
+.desk-inspector-card .insp-photo,
+.cpn-viewer-card {
+  animation: cardDraw 0.3s cubic-bezier(0.22, 1.08, 0.36, 1);
+}
+
+/* 尊重系統減少動態偏好（兼顧省電與舒適度） */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================================
+ * v32.15: Google 行事曆原生分類色彩（卡片右側）＋上方聯集（OR）多選按鈕列
+ * ========================================================================== */
+.cal-right-badge {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  white-space: nowrap;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-union-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cal-union-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border: 1.5px solid rgba(15, 23, 42, 0.2);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.cal-union-chip:hover {
+  transform: translateY(-1.5px);
+  filter: brightness(1.03);
+}
+
+.cal-union-chip:active {
+  transform: scale(0.95);
+}
+
+.cal-union-chip.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.28);
+}
+
+.cal-union-chip .cal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
 }

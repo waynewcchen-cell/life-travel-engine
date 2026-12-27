@@ -7,6 +7,7 @@ import { isMicroVisible } from '../module-registry.js';
 import { requirePin, isReadOnlyMode } from './pin-guard.js';
 import { getStoredList, setStoredList } from './data-store.js';
 import { JAPAN_COUPONS_RAW, JAPAN_COUPONS_TRIP } from '../data/japan-coupons.js';
+import { renderOfficialBrandCover } from '../data/japan-coupon-brands.js';
 import { mountFxWidget } from './fx-widget.js';
 
 const COUPON_MEDIA_BASE = 'https://waynewcchen-cell.github.io/japan-coupons/';
@@ -232,6 +233,121 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
     localStorage.setItem('life_coupon_favs_v1', JSON.stringify([...s]));
   };
 
+  const getCouponImgOverrides = () => {
+    try { return JSON.parse(localStorage.getItem('life_coupon_img_overrides_v1') || '{}') || {}; }
+    catch { return {}; }
+  };
+  const setCouponImgOverride = (id, urlOrNull) => {
+    const map = getCouponImgOverrides();
+    if (urlOrNull) map[id] = urlOrNull;
+    else delete map[id];
+    try { localStorage.setItem('life_coupon_img_overrides_v1', JSON.stringify(map)); } catch {}
+  };
+
+  const openCouponSwapModal = (coupon) => {
+    document.querySelectorAll('.lte-cpn-swap-modal').forEach((n) => n.remove());
+    const overrides = getCouponImgOverrides();
+    const curUrl = overrides[coupon.id] || '';
+    const presets = [
+      { label: '商務／信用卡', src: './img/default-business.jpg' },
+      { label: '日本美食', src: './img/scene-dining-jp.jpg' },
+      { label: '飯店住宿', src: './img/pass-mimaru.jpg' },
+      { label: '雪場優惠', src: './img/pass-madarao.jpg' },
+      { label: '機場／航空', src: './img/banner-eva.jpg' },
+      { label: '新幹線交通', src: './img/banner-shinkansen.jpg' }
+    ];
+    const ov = document.createElement('div');
+    ov.className = 'lte-cpn-swap-modal lte-fullscreen-overlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2650;background:rgba(15,23,42,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = `
+      <div style="width:min(460px,96vw);background:#ffffff;color:#0f172a;border-radius:22px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,0.42);display:grid;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <strong style="font-size:15.5px">🖼️ 更換折價券封面（${esc(coupon.name)}）</strong>
+          <button type="button" class="sr-btn cpn-sw-close">✕ 關閉</button>
+        </div>
+        <div style="display:grid;gap:6px">
+          <label style="font-size:12px;font-weight:700;color:#334155">1. 上傳本機圖片（自動壓縮省空間）</label>
+          <input type="file" id="cpnSwapFileIn" accept="image/*" style="font-size:12.5px" />
+        </div>
+        <div style="display:grid;gap:6px">
+          <label style="font-size:12px;font-weight:700;color:#334155">2. 或貼上圖片網址</label>
+          <div style="display:flex;gap:6px">
+            <input type="url" id="cpnSwapUrlIn" placeholder="https://..." value="${esc(curUrl.startsWith('data:') ? '' : curUrl)}" style="flex:1;padding:7px 12px;border-radius:9999px;border:1px solid #94a3b8" />
+            <button type="button" id="cpnSwapUrlSave" class="sr-btn active">套用</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px">3. 快速選用內建圖庫</div>
+          <div class="swap-grid">
+            ${presets.map((p) => `<button type="button" class="swap-thumb cpn-sw-preset ${curUrl === p.src ? 'is-cur' : ''}" data-src="${esc(p.src)}"><img src="${esc(p.src)}" alt="${esc(p.label)}" /><span>${esc(p.label)}</span></button>`).join('')}
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid #e2e8f0">
+          <button type="button" id="cpnSwapResetBtn" class="sr-btn">↩ 還原原版封面／品牌招牌</button>
+          <button type="button" class="sr-btn cpn-sw-close">完成</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+
+    const close = () => ov.remove();
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    ov.querySelectorAll('.cpn-sw-close').forEach((b) => b.addEventListener('click', close));
+    ov.querySelectorAll('.cpn-sw-preset').forEach((b) => {
+      b.addEventListener('click', () => {
+        setCouponImgOverride(coupon.id, b.dataset.src);
+        renderGridOnly();
+        close();
+      });
+    });
+    ov.querySelector('#cpnSwapUrlSave')?.addEventListener('click', () => {
+      const u = ov.querySelector('#cpnSwapUrlIn')?.value.trim();
+      if (!u) return;
+      setCouponImgOverride(coupon.id, u);
+      renderGridOnly();
+      close();
+    });
+    ov.querySelector('#cpnSwapResetBtn')?.addEventListener('click', () => {
+      setCouponImgOverride(coupon.id, null);
+      renderGridOnly();
+      close();
+    });
+    ov.querySelector('#cpnSwapFileIn')?.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 720;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          setCouponImgOverride(coupon.id, dataUrl);
+          renderGridOnly();
+          close();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const CAT_DOT_COLORS = {
+    '全部': '#0284c7',
+    '信用卡': '#0f766e',
+    '百貨': '#b45309',
+    '免稅店': '#7c3aed',
+    '美食・景點': '#ea580c',
+    '電器': '#2563eb',
+    '藥妝': '#db2777',
+    '服飾': '#4f46e5',
+    '運動・戶外': '#15803d',
+    '其他・線上': '#475569'
+  };
+
   const allCoupons = () => getAllCoupons();
   const areaLabels = { all: '🌏 全部地區', tokyo: '🗼 東京', nationwide: '🏪 全國連鎖', airport: '✈️ 機場免稅', other: '📍 其他地區' };
   const hotspots = ['池袋', '銀座', '新宿', '東京站', '神田', '成田', '羽田', '長野'];
@@ -250,33 +366,29 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
         if (!hay.includes(searchKw.toLowerCase())) return false;
       }
       return true;
+    }).sort((a, b) => {
+      const aHas = Array.isArray(a.img) && a.img.length > 0 ? 1 : 0;
+      const bHas = Array.isArray(b.img) && b.img.length > 0 ? 1 : 0;
+      return bHas - aHas;
     });
     if (countEl) countEl.textContent = `共 ${list.length} 張`;
 
+    const imgOverrides = getCouponImgOverrides();
     grid.innerHTML = list.length ? list.map((c) => {
       const imgs = (Array.isArray(c.img) ? c.img : []).map(resolveCouponMedia).filter(Boolean);
-      const cover = imgs[0] || '';
+      const customCover = imgOverrides[c.id] || '';
+      const cover = customCover || imgs[0] || '';
       const linkUrl = resolveCouponMedia(c.link || '');
       const isPdf = linkUrl && /\.pdf(\?|$)/i.test(linkUrl);
       const isFav = favs.has(c.id);
+      const fallbackBrandHtml = renderOfficialBrandCover(c, esc);
       return `
         <article class="card cpn-wallet-card" data-cpn-id="${esc(c.id)}" style="padding:0;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,#ffffff 0%,#eef6ff 100%);color:#0f172a;border:1px solid rgba(14,76,122,0.16);cursor:pointer;box-shadow:0 8px 24px rgba(15,23,42,0.12)">
-          <div style="position:relative;height:132px;background:#ffffff;border-bottom:1px solid rgba(15,23,42,0.08);overflow:hidden;display:flex;align-items:center;justify-content:center">
+          <div style="position:relative;height:142px;background:#ffffff;border-bottom:1px solid rgba(15,23,42,0.08);overflow:hidden;display:flex;align-items:center;justify-content:center">
             ${cover
-              ? `<img src="${esc(cover)}" alt="${esc(c.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:top center" onerror="this.style.display='none'" />`
-              : (() => {
-                  const enMatch = (c.name || '').match(/[A-Za-z0-9&\- ]{2,}/);
-                  const enSub = enMatch ? enMatch[0].trim().toUpperCase() : (c.cat || 'COUPON');
-                  const monogram = enSub.split(/\s+/).map((w) => w[0]).join('').slice(0, 3) || (c.name || '券').slice(0, 2);
-                  const catAccent = { '百貨': '#0f172a', '免稅店': '#0369a1', '電器': '#dc2626', '藥妝': '#059669', '運動・戶外': '#0284c7', '信用卡': '#0f766e', '服飾': '#7c3aed' }[c.cat] || '#1e3a5f';
-                  return `<div style="display:flex;align-items:center;gap:14px;padding:0 18px;width:100%;height:100%;background:linear-gradient(135deg,#ffffff 0%,#f1f5f9 100%)">
-                    <div style="width:58px;height:58px;border-radius:16px;border:2.5px solid ${catAccent};color:${catAccent};display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;letter-spacing:-0.5px;flex-shrink:0;background:#fff">${esc(monogram)}</div>
-                    <div style="min-width:0">
-                      <div style="font-size:16px;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((c.name || '').split(' ')[0])}</div>
-                      <div style="font-size:11px;font-weight:700;color:#64748b;letter-spacing:0.6px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(enSub)}</div>
-                    </div>
-                  </div>`;
-                })()}
+              ? `<img src="${esc(cover)}" alt="${esc(c.name)}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;object-position:top center" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div style="display:none;width:100%;height:100%">${fallbackBrandHtml}</div>`
+              : fallbackBrandHtml}
+            ${!readOnly ? `<button type="button" class="cpn-swap-btn" data-id="${esc(c.id)}" aria-label="更換封面圖">🔄 換圖</button>` : ''}
             <button type="button" class="cpn-fav-btn" data-id="${esc(c.id)}" aria-label="收藏最愛" style="position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:9999px;border:0;background:rgba(15,23,42,0.65);color:${isFav ? '#fde047' : '#ffffff'};font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center">${isFav ? '★' : '☆'}</button>
             <span style="position:absolute;left:8px;bottom:8px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:9999px;background:rgba(15,23,42,0.78);color:#fff">${imgs.length ? '⊞ 離線券面' : '🌐 電子券'}</span>
             ${imgs.length > 1 ? `<span style="position:absolute;right:8px;bottom:8px;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:9999px;background:rgba(15,23,42,0.78);color:#fff">${imgs.length} 頁</span>` : ''}
@@ -316,6 +428,13 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
       });
     };
 
+    grid.querySelectorAll('.cpn-swap-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const target = allCoupons().find((x) => x.id === btn.dataset.id);
+        if (target) openCouponSwapModal(target);
+      });
+    });
     grid.querySelectorAll('.cpn-fav-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -339,9 +458,14 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
 
   const renderShell = () => {
     const list = allCoupons();
+    const catCounts = { '全部': list.length };
+    list.forEach((c) => {
+      const k = c.cat || '其他';
+      catCounts[k] = (catCounts[k] || 0) + 1;
+    });
     const cats = ['全部', ...Array.from(new Set(list.map((c) => c.cat || '其他')))];
     mountEl.innerHTML = `
-      <div class="card" style="margin-bottom:12px;padding:14px">
+      <div id="cpnFilterCard" class="card cpn-filter-card" style="margin-bottom:12px;padding:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div>
             <h2 style="margin:0;font-size:17px">🎟️ 日本優惠券夾 <span id="cpnCountBadge" class="tag" style="vertical-align:middle">共 ${list.length} 張</span></h2>
@@ -386,18 +510,71 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
         <div class="search-wrap" style="margin-top:10px">
           <input id="cpnSearchInput" class="search-bar" type="search" placeholder="搜尋店名、地點（如 池袋、銀座、Bic、中國信託）..." value="${esc(searchKw)}" />
         </div>
-        <div class="chips" style="margin-top:8px">
-          <button type="button" id="cpnFavFilterBtn" class="sr-btn chip ${favOnly ? 'active' : ''}">☆ 我的最愛</button>
-          ${cats.map((cat) => `<button type="button" class="sr-btn chip cpn-cat-btn ${selectedCat === cat ? 'active' : ''}" data-cat="${esc(cat)}">${esc(cat)}</button>`).join('')}
+        <div class="chips" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
+          <button type="button" id="cpnFavFilterBtn" class="cpn-chip fav ${favOnly ? 'active' : ''}" aria-pressed="${favOnly ? 'true' : 'false'}">☆ 我的最愛</button>
+          ${cats.map((cat) => `<button type="button" class="cpn-chip cpn-cat-btn ${selectedCat === cat ? 'active' : ''}" aria-pressed="${selectedCat === cat ? 'true' : 'false'}" data-cat="${esc(cat)}"><span class="dot" style="background:${CAT_DOT_COLORS[cat] || '#64748b'}"></span>${esc(cat)} <small style="opacity:0.75">(${catCounts[cat] || 0})</small></button>`).join('')}
         </div>
-        <div class="chips" style="margin-top:6px">
-          ${Object.entries(areaLabels).map(([k, lbl]) => `<button type="button" class="sr-btn chip cpn-area-btn ${selectedArea === k ? 'active' : ''}" data-area="${k}">${lbl}</button>`).join('')}
-          ${hotspots.map((h) => `<button type="button" class="sr-btn chip cpn-hot-btn ${searchKw === h ? 'active' : ''}" data-hot="${h}">📍 ${h}</button>`).join('')}
+        <div class="chips" style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">
+          ${Object.entries(areaLabels).map(([k, lbl]) => `<button type="button" class="cpn-chip cpn-area-btn ${selectedArea === k ? 'active' : ''}" aria-pressed="${selectedArea === k ? 'true' : 'false'}" data-area="${k}">${lbl}</button>`).join('')}
+          ${hotspots.map((h) => `<button type="button" class="cpn-chip cpn-hot-btn ${searchKw === h ? 'active' : ''}" aria-pressed="${searchKw === h ? 'true' : 'false'}" data-hot="${h}">📍 ${h}</button>`).join('')}
         </div>
       </div>
 
       <div id="cpnCardsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px"></div>
     `;
+
+    const filterCard = mountEl.querySelector('#cpnFilterCard');
+    filterCard?.addEventListener('click', (e) => {
+      const favBtn = e.target.closest('#cpnFavFilterBtn');
+      if (favBtn) {
+        e.stopPropagation();
+        favOnly = !favOnly;
+        favBtn.classList.toggle('active', favOnly);
+        favBtn.setAttribute('aria-pressed', String(favOnly));
+        renderGridOnly();
+        return;
+      }
+      const catBtn = e.target.closest('.cpn-cat-btn');
+      if (catBtn) {
+        e.stopPropagation();
+        const nextCat = catBtn.dataset.cat;
+        selectedCat = (selectedCat === nextCat && nextCat !== '全部') ? '全部' : nextCat;
+        filterCard.querySelectorAll('.cpn-cat-btn').forEach((b) => {
+          const on = b.dataset.cat === selectedCat;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        renderGridOnly();
+        return;
+      }
+      const areaBtn = e.target.closest('.cpn-area-btn');
+      if (areaBtn) {
+        e.stopPropagation();
+        selectedArea = areaBtn.dataset.area;
+        filterCard.querySelectorAll('.cpn-area-btn').forEach((b) => {
+          const on = b.dataset.area === selectedArea;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        renderGridOnly();
+        return;
+      }
+      const hotBtn = e.target.closest('.cpn-hot-btn');
+      if (hotBtn) {
+        e.stopPropagation();
+        const h = hotBtn.dataset.hot;
+        searchKw = searchKw === h ? '' : h;
+        const inp = mountEl.querySelector('#cpnSearchInput');
+        if (inp) inp.value = searchKw;
+        filterCard.querySelectorAll('.cpn-hot-btn').forEach((b) => {
+          const on = b.dataset.hot === searchKw;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        renderGridOnly();
+        return;
+      }
+    });
 
     mountEl.querySelector('#cpnAddToggleBtn')?.addEventListener('click', () => {
       mountEl.querySelector('#cpnAddPanel')?.classList.toggle('hidden');
@@ -405,35 +582,6 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
     mountEl.querySelector('#cpnExportMenuBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       mountEl.querySelector('#cpnExportMenuPop')?.classList.toggle('hidden');
-    });
-    mountEl.querySelector('#cpnFavFilterBtn')?.addEventListener('click', (e) => {
-      favOnly = !favOnly;
-      e.currentTarget.classList.toggle('active', favOnly);
-      renderGridOnly();
-    });
-    mountEl.querySelectorAll('.cpn-area-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectedArea = btn.dataset.area;
-        mountEl.querySelectorAll('.cpn-area-btn').forEach((b) => b.classList.toggle('active', b === btn));
-        renderGridOnly();
-      });
-    });
-    mountEl.querySelectorAll('.cpn-cat-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        selectedCat = btn.dataset.cat;
-        mountEl.querySelectorAll('.cpn-cat-btn').forEach((b) => b.classList.toggle('active', b === btn));
-        renderGridOnly();
-      });
-    });
-    mountEl.querySelectorAll('.cpn-hot-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const h = btn.dataset.hot;
-        searchKw = searchKw === h ? '' : h;
-        const inp = mountEl.querySelector('#cpnSearchInput');
-        if (inp) inp.value = searchKw;
-        mountEl.querySelectorAll('.cpn-hot-btn').forEach((b) => b.classList.toggle('active', b.dataset.hot === searchKw));
-        renderGridOnly();
-      });
     });
     mountEl.querySelector('#cpnSearchInput')?.addEventListener('input', (e) => {
       searchKw = e.target.value;

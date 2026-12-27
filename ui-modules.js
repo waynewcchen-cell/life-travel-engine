@@ -160,6 +160,39 @@ function getHiddenEventIds() {
   } catch { return new Set(); }
 }
 
+const LEGACY_TYPE_ALIAS = {
+  transport: 'transfer',
+  hotel: 'stay',
+  food: 'dining'
+};
+
+function normalizeCanonicalType(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return LEGACY_TYPE_ALIAS[s.toLowerCase()] || s;
+}
+
+function getEventOverridesMap() {
+  try {
+    const obj = JSON.parse(localStorage.getItem('life_event_overrides_v1') || '{}');
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch { return {}; }
+}
+
+function getCustomEventCats() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('life_custom_ev_cats_v1') || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function getStoredCustomEvents() {
+  try {
+    const arr = JSON.parse(localStorage.getItem('life_custom_events_v25') || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
 function renderCard(item, showMap, showQr, readOnly = false) {
   const mapHtml = buildMapButtonsHtml(item, showMap);
   const urlHtml = (item.url || item.officialUrl)
@@ -182,14 +215,12 @@ function renderCard(item, showMap, showQr, readOnly = false) {
 
   const visualLabel = pickCardVisual(item);
   const hasPass = Boolean(item.qrUrl || item.bookingRef || item.code || (item.note && /代碼|BR\d+|確認|[A-Z0-9]{5,}/.test(item.note)));
-  const bgImg = (typeof window.resolveEventBanner === 'function')
-    ? window.resolveEventBanner(item, calType)
-    : './img/default-family.jpg';
-  const catType = (() => {
+  const explicitCat = normalizeCanonicalType(item._explicitType || (item.isCustom ? item.type : ''));
+  const catType = explicitCat || (() => {
     const cleanCat = String(item.category || '').replace(/^L\d-[^\s]+/i, '');
     const t = `${item.title || ''} ${item.type || ''} ${cleanCat}`.toLowerCase();
-    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) return 'flight';
-    if (/transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
+    if (/transfer|transport|\bbus\b|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
+    if (/flight|eva|\bbr\s?\d+|\bci\s?\d+|\bjx\s?\d+|長榮|華航|航班|飛機|機票|\bkhh\b|\btpe\b|\bnrt\b|\bhnd\b/.test(t)) return 'flight';
     if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t)) return 'dining';
     if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) return 'stay';
     if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
@@ -209,22 +240,37 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     civic: '公務／證件',
     option: '裝備／備忘'
   };
-  const catLabel = CAT_LABELS[catType] || '行程';
+  const customCatObj = getCustomEventCats().find((c) => c.id === catType);
+  const catLabel = CAT_LABELS[catType] || customCatObj?.label || '行程';
+  const mediaItem = {
+    ...item,
+    type: catType,
+    _explicitType: explicitCat,
+    _typeEdited: Boolean(item._typeEdited || item.isCustom),
+    _catLabel: catLabel
+  };
+  const bgImg = (typeof window.resolveEventBanner === 'function')
+    ? window.resolveEventBanner(mediaItem, calType)
+    : './img/default-family.jpg';
   const timeLabel = item.time || '全天';
   const isFallbackImg = bgImg.includes('default-visit.jpg') || bgImg.includes('default-family.jpg');
 
+  const calName = item.calendarName || (calType === 'personal' ? '私人' : '共用');
+  const calColor = item.calendarColor || (calType === 'personal' ? '#8e24aa' : '#039be5');
+
   return `
-    <article class="puzzle-card p-node cal-type-${calType}" data-type="${catType}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-bg-index="${item.bgIndex || 0}">
+    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
       <div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>
       <div class="p-hd">
-        <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(item) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
+        <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(mediaItem) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
         <div class="c-main">
           <div class="c-top">
             <span class="c-time tnum">${esc(timeLabel)}</span>
             <h3 class="c-title trip-title">${esc(item.title)}</h3>
           </div>
-          ${item.note ? `<div class="c-pills"><span class="mpill">${esc(item.note)}</span></div>` : ''}
+          ${(item.note || customCatObj) ? `<div class="c-pills">${customCatObj ? `<span class="mpill blue">🏷️ ${esc(customCatObj.label)}</span>` : ''}${item.note ? `<span class="mpill" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.note.slice(0, 72))}</span>` : ''}</div>` : ''}
         </div>
+        <span class="cal-right-badge" style="background:${esc(calColor)}" title="Google 行事曆分類：${esc(calName)}">${esc(calName)}</span>
       </div>
       <div class="puzzle-expand p-det">
         <div class="puzzle-expand-inner p-det-inner">
@@ -320,17 +366,16 @@ function syncViewModeClasses(mountEl, viewMode) {
 }
 
 function renderWeatherWidget() {
-  return `<div id="wxInteractiveHost" class="card weather-widget" data-block-id="weather" data-block-label="天氣預報" style="margin-bottom:10px;padding:10px 14px"></div>`;
+  return `<div id="wxInteractiveHost" class="card weather-widget" data-block-id="weather" data-block-label="天氣預報" style="margin-bottom:6px;padding:8px 12px"></div>`;
 }
 
-function renderPinnedReminderBanner(events, reminders) {
+function getPinnedReminderText(events, reminders) {
   const nextImportant = events.find((e) => /br\d+|送機|接機|班機|入住|雪/i.test(`${e.title} ${e.note || ''}`));
   const topReminder = reminders[0];
   if (!nextImportant && !topReminder) return '';
-  const text = nextImportant
+  return nextImportant
     ? `📌 近期重點：${nextImportant.date || ''} ${nextImportant.time || ''} ${nextImportant.title}`
     : `🔔 提醒：${topReminder.text || topReminder.title || ''}`;
-  return `<div class="card pinned-reminder-banner" data-block-id="reminders" data-block-label="近期重點" style="border-left:4px solid #38bdf8;margin-bottom:10px;font-weight:700;font-size:13.5px">${esc(text)}</div>`;
 }
 
 export function renderPlaceholderSlotTab(mountEl, title, desc) {
@@ -357,7 +402,10 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const companion = isCompanionRole(settings) || readOnly;
   const hiddenIds = getHiddenEventIds();
   const dailyList = adaptDailyEvents(cacheData);
-  const mountedL3 = Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
+  const hasRealCalendar = (Array.isArray(cacheData.nasCalendarEvents) && cacheData.nasCalendarEvents.length > 0)
+    || (Array.isArray(cacheData.gcalEvents) && cacheData.gcalEvents.length > 0);
+  // 若已同步真實 Google 行事曆，不再混入 BUILTIN_L3_FALLBACK 測試範本卡片
+  const mountedL3 = hasRealCalendar ? [] : Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
     arr.map((ev) => ({
       id: ev.id,
       title: ev.title,
@@ -367,30 +415,78 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       note: ev.code ? `代碼：${ev.code}` : '',
       scope: ev.visibility === 'private' ? 'private' : 'shared',
       calendarType: ev.calendarType || (ev.visibility === 'private' ? 'personal' : 'family'),
+      calendarName: ev.visibility === 'private' ? '私人' : '共用',
+      calendarColor: ev.visibility === 'private' ? '#8e24aa' : '#039be5',
       category: packId
     }))
   );
-  const allAccessible = [...dailyList, ...mountedL3].filter((e) => {
+  const evOverrides = getEventOverridesMap();
+  const customAdded = getStoredCustomEvents().map((ev, idx) => ({
+    id: ev.id || `custom-${idx}`,
+    title: ev.title || '未命名事件',
+    date: ev.date || new Date().toISOString().slice(0, 10),
+    time: ev.time || '',
+    location: ev.location || '',
+    note: ev.note || '',
+    type: normalizeCanonicalType(ev.type) || 'option',
+    category: normalizeCanonicalType(ev.type) || 'option',
+    scope: 'shared',
+    calendarType: 'family',
+    calendarName: '手動新增',
+    calendarColor: '#0284c7',
+    isCustom: true
+  }));
+  const allAccessible = [...dailyList, ...mountedL3, ...customAdded].filter((e) => {
     if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
     return true;
+  }).map((e) => {
+    const ov = evOverrides[e.id];
+    if (!ov) return e;
+    const next = { ...e };
+    if (ov.type) {
+      const normT = normalizeCanonicalType(ov.type);
+      next.type = normT;
+      next._explicitType = normT;
+      next._typeEdited = true;
+    }
+    if (ov.location !== undefined) {
+      next.location = ov.location;
+    }
+    return next;
   });
   const hiddenEvents = allAccessible.filter((e) => hiddenIds.has(e.id));
-  const combined = allAccessible.filter((e) => {
-    if (hiddenIds.has(e.id)) return false;
-    if (!keyword) return true;
-    return `${e.title} ${e.location} ${e.note}`.toLowerCase().includes(keyword.toLowerCase());
+  const nonHidden = allAccessible.filter((e) => !hiddenIds.has(e.id));
+
+  // 統計所有可用的行事曆分類與原生色彩（供上方聯集多選按鈕使用）
+  const rangedBeforeUnion = filterEventsByRange(nonHidden, calRange);
+  const calCatMap = new Map();
+  rangedBeforeUnion.forEach((ev) => {
+    const name = ev.calendarName || (ev.scope === 'private' ? '私人' : '共用');
+    const color = ev.calendarColor || (ev.scope === 'private' ? '#8e24aa' : '#039be5');
+    if (!calCatMap.has(name)) calCatMap.set(name, { name, color, count: 0 });
+    calCatMap.get(name).count += 1;
   });
-  const viewMode = getViewMode();
-  const isPassOrStayEvent = (e) => {
-    const t = `${e.title || ''} ${e.type || ''} ${e.location || ''} ${e.note || ''}`.toLowerCase();
-    if (/晚餐|午餐|早餐|餐廳|燒肉|拉麵|壽司|美食|dinner|lunch|dining|food|裝備|檢查|打包|露營/.test(t)) return false;
-    return Boolean(
-      e.qrUrl || e.bookingRef || e.code ||
-      /代碼|br\d+|wk\d+|flight|eva|長榮|航班|機票|新幹線|shinkansen|willer|巴士|接送|飯店|住宿|check-in|mimaru|hotel|stay/.test(t)
-    );
-  };
+  const calCategories = Array.from(calCatMap.values());
+  let selectedCalSet = new Set();
+  try {
+    const saved = JSON.parse(localStorage.getItem('life_cal_union_filters_v1') || '[]');
+    if (Array.isArray(saved)) {
+      selectedCalSet = new Set(saved.filter((n) => calCatMap.has(n)));
+    }
+  } catch {}
+
+  const combined = nonHidden.filter((e) => {
+    // 聯集（OR）篩選：若使用者有勾選分類，符合任一挑選分類即顯示；未勾選則全部顯示
+    if (selectedCalSet.size > 0) {
+      const cname = e.calendarName || (e.scope === 'private' ? '私人' : '共用');
+      if (!selectedCalSet.has(cname)) return false;
+    }
+    if (!keyword) return true;
+    return `${e.title} ${e.location} ${e.note} ${e.calendarName || ''}`.toLowerCase().includes(keyword.toLowerCase());
+  });
+  const viewMode = 'compact';
   const rangedEvents = filterEventsByRange(combined, calRange);
-  const events = viewMode === 'detail' ? rangedEvents.filter(isPassOrStayEvent) : rangedEvents;
+  const events = rangedEvents;
   syncViewModeClasses(mountEl, viewMode);
   const rangeLabel = calRange.mode === 'custom'
     ? `${calRange.startDate || '不限'} ~ ${calRange.endDate || '不限'}`
@@ -430,39 +526,33 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     }
   }
 
-  const toolkitMounted = settings?.modules?.toolkit?.mounted;
-  const toolkitQuickHtml = toolkitMounted ? `
-    <div class="toolkit-quick-bar">
-      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="packing">🧳 行前行李</button>
-      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="finance">💴 旅費分攤</button>
-      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="shopping">🛍️ 採購清單</button>
-      <button type="button" class="sr-btn chip toolkit-jump-btn" data-subtab="cards">🪪 旅途大字卡</button>
-    </div>` : '';
-
   const activePresetId = detectActivePresetId(settings?.modules);
 
   const rangeText = calRange.mode === 'custom'
     ? `自訂區間`
     : calRange.mode === '7' ? '未來 7 天' : calRange.mode === '14' ? '未來 14 天' : '未來 30 天';
 
+  const pinnedText = isMicroVisible(settings, 'daily', 'reminders')
+    ? getPinnedReminderText(events, reminders)
+    : '';
+
   mountEl.innerHTML = `
     ${readOnly ? '<div class="smart-mount-banner" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1)"><span>👁️ <strong>唯讀分享模式</strong>：已自動隱藏私人行程與所有修訂／設定按鈕</span></div>' : ''}
     ${smartBannerHtml}
-    ${toolkitQuickHtml}
     ${isMicroVisible(settings, 'daily', 'weather') ? renderWeatherWidget() : ''}
-    ${isMicroVisible(settings, 'daily', 'reminders') ? renderPinnedReminderBanner(events, reminders) : ''}
 
-    <div class="cal-range-bar chips">
-      <div class="mode-menu-wrap">
-        <button type="button" id="calRangeMenuBtn" class="sr-btn chip active" aria-expanded="false" aria-haspopup="menu">📅 ${esc(rangeText)} ▾</button>
-        <div id="calRangeMenuPop" class="mode-menu-pop hidden" role="menu" style="left:0;right:auto">
-          <button type="button" class="mode-menu-item ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
-          <button type="button" class="mode-menu-item ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
-          <button type="button" class="mode-menu-item ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
-          <button type="button" class="mode-menu-item ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+    <div class="cal-range-bar chips pinned-combined-bar" data-block-id="reminders" data-block-label="近期重點與篩選">
+      ${pinnedText ? `<span class="pinned-inline-text">${esc(pinnedText)}</span>` : ''}
+      <div class="cal-range-controls">
+        <div class="mode-menu-wrap">
+          <button type="button" id="calRangeMenuBtn" class="sr-btn chip active" aria-expanded="false" aria-haspopup="menu">📅 ${esc(rangeText)} ▾</button>
+          <div id="calRangeMenuPop" class="mode-menu-pop hidden" role="menu" style="left:0;right:auto">
+            <button type="button" class="mode-menu-item ${calRange.mode === '7' ? 'active' : ''}" data-cal-mode="7">1 週（7 天）</button>
+            <button type="button" class="mode-menu-item ${calRange.mode === '14' ? 'active' : ''}" data-cal-mode="14">2 週（14 天）</button>
+            <button type="button" class="mode-menu-item ${calRange.mode === '30' ? 'active' : ''}" data-cal-mode="30">4 週（30 天）</button>
+            <button type="button" class="mode-menu-item ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
+          </div>
         </div>
-      </div>
-      <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
         ${!readOnly ? `
           <div class="mode-menu-wrap">
@@ -478,8 +568,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             </div>
           </div>
         ` : ''}
-        <button type="button" class="sr-btn chip ${viewMode === 'detail' ? 'active' : ''}" data-view-mode="${viewMode === 'detail' ? 'compact' : 'detail'}">🎫 旅遊票證大字卡</button>
-      </span>
+      </div>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs" style="width:100%;margin-top:4px">
           <input type="date" id="calStartDate" value="${esc(calRange.startDate || '')}" aria-label="起始日" />
@@ -493,10 +582,19 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     <div class="map-layout">
       <div class="map-list-col" data-layout-col="left">
         <div data-block-id="timeline" data-block-label="行程列表">
+        ${calCategories.length > 0 ? `
+          <div id="calCategoryUnionBar" class="cal-union-bar" role="group" aria-label="Google 行事曆分類多選（聯集）">
+            <button type="button" class="cal-union-chip ${selectedCalSet.size === 0 ? 'active' : ''}" data-cal-all="1" aria-pressed="${selectedCalSet.size === 0 ? 'true' : 'false'}">📅 全部分類 (${rangedBeforeUnion.length})</button>
+            ${calCategories.map((c) => {
+              const isOn = selectedCalSet.has(c.name);
+              return `<button type="button" class="cal-union-chip ${isOn ? 'active' : ''}" data-cal-name="${esc(c.name)}" aria-pressed="${isOn ? 'true' : 'false'}" style="${isOn ? `background:${esc(c.color)} !important;border-color:${esc(c.color)} !important;color:#ffffff !important` : `border-color:${esc(c.color)} !important`}"><span class="cal-dot" style="background:${isOn ? '#ffffff' : esc(c.color)}"></span>${esc(c.name)} <small style="opacity:0.82">(${c.count})</small></button>`;
+            }).join('')}
+          </div>
+        ` : ''}
         ${isMicroVisible(settings, 'daily', 'keywords') ? `
-          <div class="search-wrap" style="margin-bottom:0.65rem">
+          <div class="search-wrap" style="margin-bottom:0.45rem">
             <input id="tab-search-input" class="search-bar" type="text" inputmode="search" autocomplete="off" placeholder="地區 / 分類關鍵詞篩選..." value="${esc(keyword)}" />
-            <div id="quickFilterChips" class="chips" style="margin-top:6px"></div>
+            <div id="quickFilterChips" class="chips" style="margin-top:5px"></div>
           </div>` : ''}
         ${
           isMicroVisible(settings, 'daily', 'timeline')
@@ -504,7 +602,13 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
                  const wkEn = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
                  const todayStr = new Date().toISOString().slice(0, 10);
                  const groups = new Map();
-                 events.forEach((e) => {
+                 const sortedEvents = [...events].sort((a, b) => {
+                   const da = (a.date || (a.startAt ? a.startAt.slice(0, 10) : '')).slice(0, 10) || '9999-99-99';
+                   const db = (b.date || (b.startAt ? b.startAt.slice(0, 10) : '')).slice(0, 10) || '9999-99-99';
+                   if (da !== db) return da.localeCompare(db);
+                   return (a.time || '99:99').localeCompare(b.time || '99:99');
+                 });
+                 sortedEvents.forEach((e) => {
                    const dStr = (e.date || (e.startAt ? e.startAt.slice(0, 10) : '')).slice(0, 10) || '未定日期';
                    if (!groups.has(dStr)) groups.set(dStr, []);
                    groups.get(dStr).push(e);
@@ -577,6 +681,29 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     </div>
   `;
 
+  const calUnionBar = mountEl.querySelector('#calCategoryUnionBar');
+  if (calUnionBar) {
+    calUnionBar.addEventListener('click', (e) => {
+      const allBtn = e.target.closest('[data-cal-all]');
+      if (allBtn) {
+        e.stopPropagation();
+        localStorage.setItem('life_cal_union_filters_v1', '[]');
+        renderDailyTab(mountEl, cacheData, settings, keyword);
+        return;
+      }
+      const chip = e.target.closest('[data-cal-name]');
+      if (chip) {
+        e.stopPropagation();
+        const name = chip.dataset.calName;
+        const next = new Set(selectedCalSet);
+        if (next.has(name)) next.delete(name);
+        else next.add(name);
+        localStorage.setItem('life_cal_union_filters_v1', JSON.stringify([...next]));
+        renderDailyTab(mountEl, cacheData, settings, keyword);
+      }
+    });
+  }
+
   mountEl.querySelector('#calRangeMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     const pop = mountEl.querySelector('#calRangeMenuPop');
@@ -618,20 +745,6 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       navigator.clipboard.writeText(text).then(() => alert('已複製行程摘要')).catch(() => {});
     }
   });
-
-  // 日幣 / 多幣別速算小工具
-  const fxIn = mountEl.querySelector('#fxAmountIn');
-  const fxSel = mountEl.querySelector('#fxCurrencySel');
-  const fxOut = mountEl.querySelector('#fxResultOut');
-  const updateFx = () => {
-    if (!fxIn || !fxSel || !fxOut) return;
-    const amt = parseFloat(fxIn.value) || 0;
-    const opt = fxSel.options[fxSel.selectedIndex];
-    const rate = parseFloat(opt?.dataset?.rate || '0.215');
-    fxOut.textContent = `≈ NT$ ${Math.round(amt * rate).toLocaleString()}`;
-  };
-  fxIn?.addEventListener('input', updateFx);
-  fxSel?.addEventListener('change', updateFx);
 
   // 點擊空白處自動收合展開的卡片
   initOutsideClickCollapse({
@@ -796,132 +909,7 @@ function isEventAllowed(ev, companion, micro) {
   return true;
 }
 
-export async function renderTripTab(mountEl, cacheData, settings, keyword = '') {
-  try {
-    mountEl.innerHTML = `<div class="card"><p class="muted">載入旅遊行程 L3 中…</p></div>`;
-    const companion = isCompanionRole(settings);
-    const micro = getMicroModules();
-    const registry = await loadPackRegistry();
-    const rawEnabled = getEnabledPackIds(registry);
-    const enabledIds = rawEnabled instanceof Set ? rawEnabled : new Set(Array.isArray(rawEnabled) ? rawEnabled : []);
-    const l3Packs = (registry.packs || []).filter((p) => p.id !== 'daily' && enabledIds.has(p.id));
-
-  if (l3Packs.length === 0) {
-    mountEl.innerHTML = `
-      <section class="card" style="text-align:center;padding:2rem 1rem">
-        <h2 style="margin-bottom:0.5rem">🧳 目前未選擇任何旅遊行程</h2>
-        <p class="muted" style="margin-bottom:1rem">請前往右側設定抽屜勾選要顯示的旅遊行程。</p>
-        <button type="button" id="l3OpenSettingsBtn" class="btn-primary">開啟旅遊行程設定</button>
-      </section>
-    `;
-    document.getElementById('l3OpenSettingsBtn')?.addEventListener('click', () => {
-      document.getElementById('settings-drawer-btn')?.click();
-    });
-    return;
-  }
-
-  if (!l3Packs.some((p) => p.id === selectedL3PackId)) {
-    selectedL3PackId = l3Packs[0].id;
-  }
-  const activePack = l3Packs.find((p) => p.id === selectedL3PackId) || l3Packs[0];
-
-  let rawEvents = [];
-  try {
-    const res = await fetch(`./${activePack.file}`, { cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
-      rawEvents = Array.isArray(data) ? data : (Array.isArray(data.events) ? data.events : []);
-    }
-  } catch (_) {}
-  if (rawEvents.length === 0 && BUILTIN_L3_FALLBACK[activePack.id]) {
-    rawEvents = BUILTIN_L3_FALLBACK[activePack.id];
-  }
-
-  const kw = (keyword || '').trim().toLowerCase();
-  const filtered = rawEvents
-    .filter((ev) => isEventAllowed(ev, companion, micro))
-    .filter((ev) => {
-      if (!kw) return true;
-      return `${ev.title || ''} ${ev.location || ''} ${ev.code || ''} ${ev.bookingRef || ''} ${ev.note || ''}`.toLowerCase().includes(kw);
-    })
-    .sort((a, b) => String(a.startAt || '').localeCompare(String(b.startAt || '')));
-
-  const grouped = new Map();
-  for (const ev of filtered) {
-    const day = (ev.startAt || '未定日期').slice(0, 10);
-    if (!grouped.has(day)) grouped.set(day, []);
-    grouped.get(day).push(ev);
-  }
-
-  const switcherHtml = l3Packs.length === 1
-    ? `<div class="card" style="margin-bottom:0.75rem"><strong>${esc(activePack.title || activePack.id)}</strong><div class="muted" style="font-size:0.82rem;margin-top:0.2rem">${esc(activePack.dateRange || '')}</div></div>`
-    : `<div class="sr-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:0.75rem">${l3Packs.map((p) => `<button type="button" class="sr-btn ${p.id === activePack.id ? 'active' : ''}" data-l3-pack="${esc(p.id)}">${esc(p.title || p.id)}</button>`).join('')}</div>`;
-
-  const daysHtml = grouped.size === 0
-    ? `<div class="card"><p class="muted">目前篩選條件下無符合的行程節點。</p></div>`
-    : Array.from(grouped.entries()).map(([day, items], idx) => `
-      <details class="card" style="margin-bottom:0.65rem" ${idx === 0 ? 'open' : ''}>
-        <summary style="cursor:pointer;font-weight:700;display:flex;justify-content:space-between;align-items:center">
-          <span class="mono">${esc(day)}</span>
-          <span class="tag">${items.length} 項</span>
-        </summary>
-        <div class="puzzle-stack" style="margin-top:0.65rem">
-          ${items.map((ev) => {
-            const timeStr = ev.startAt ? ev.startAt.slice(11, 16) : '--:--';
-            const refCode = ev.bookingRef || ev.code || '';
-            return `
-              <article class="puzzle-card">
-                <div class="trip-card-top">
-                  <div class="trip-title">${esc(ev.title || '未命名行程')}</div>
-                  <div class="trip-time mono">${esc(timeStr)}</div>
-                </div>
-                <div class="trip-meta">
-                  <span class="tag">${esc(ev.type || 'task')}</span>
-                  ${ev.location ? `<span class="tag">📍 ${esc(ev.location)}</span>` : ''}
-                  ${refCode ? `<button type="button" class="tag mono" data-copy-code="${esc(refCode)}" style="cursor:pointer;border:none">📋 ${esc(refCode)}</button>` : ''}
-                </div>
-                ${ev.note ? `<details style="margin-top:0.35rem"><summary class="muted" style="cursor:pointer;font-size:0.8rem">展開備註與地圖</summary><p class="trip-note" style="margin-top:0.3rem;margin-bottom:0.4rem">${esc(ev.note)}</p><div class="card-actions"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location || ev.title)}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav" style="text-decoration:none">📍 Google Maps</a></div></details>` : (ev.location ? `<div class="card-actions" style="margin-top:0.35rem"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.location)}" target="_blank" rel="noopener noreferrer" class="btn-sem btn-map-nav" style="text-decoration:none">📍 Google Maps</a></div>` : '')}
-              </article>
-            `;
-          }).join('')}
-        </div>
-      </details>
-    `).join('');
-
-  mountEl.innerHTML = `
-    <section class="hero-banner">
-      <div class="p-bg-img" style="background:${getZeroAiBackdrop(1)}"></div>
-      <div class="hero-mask-1"></div>
-      <div class="hero-mask-2"></div>
-      <div class="hero-content">
-        <h2>旅遊行程 L3</h2>
-        <p class="muted" style="color:rgba(255,255,255,0.85)">掛載卡包詳情 · 隱私與微模組即時連動</p>
-      </div>
-    </section>
-    ${switcherHtml}
-    ${daysHtml}
-  `;
-
-  mountEl.querySelectorAll('[data-l3-pack]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedL3PackId = btn.dataset.l3Pack;
-      renderTripTab(mountEl, cacheData, settings, keyword);
-    });
-  });
-
-  mountEl.querySelectorAll('[data-copy-code]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const code = btn.dataset.copyCode;
-      try { await navigator.clipboard.writeText(code); } catch (_) {}
-      const orig = btn.textContent;
-      btn.textContent = '✓ 已複製';
-      setTimeout(() => { btn.textContent = orig; }, 1200);
-    });
-  });
-  } catch (err) {
-    mountEl.innerHTML = `<div class="card"><p class="muted">載入旅遊行程 L3 時發生錯誤：${esc(err?.message || '未知錯誤')}</p></div>`;
-  }
-}
+/* v32.8: Removed dead legacy renderTripTab (consolidated into daily + packs) */
 
 function getCategoryVectorSvg(cat) {
   const map = {
@@ -1328,21 +1316,7 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
   }
 }
 
-export function renderSystemTab(mountEl, cacheData, settings) {
-  if (!isMicroVisible(settings, 'system', 'syncStatus')) {
-    mountEl.innerHTML = '<div class="card"><p class="muted">系統診斷微模塊已隱藏</p></div>';
-    return;
-  }
-  const syncInfo = cacheData.latestSync || {};
-  mountEl.innerHTML = `
-    <section class="card">
-      <h2>🩺 系統診斷與 NAS 探測</h2>
-      <p class="muted" style="margin-top:0.5rem">NAS 狀態：${syncInfo.pingOk ? 'Ping 正常' : '離線 / 2000ms 降級'}</p>
-      <p class="muted">最後探測：${esc(syncInfo.checkedAt || '尚未探測')}</p>
-      <p class="muted">latest.json：${syncInfo.latest ? esc(JSON.stringify(syncInfo.latest)) : '無快取資料'}</p>
-    </section>
-  `;
-}
+/* v32.8: Removed dead legacy renderSystemTab (consolidated into settings drawer) */
 
 let mediaObserver = null;
 

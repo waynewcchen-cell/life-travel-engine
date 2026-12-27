@@ -9,24 +9,44 @@ export function getZeroAiBackdrop(index = 0) {
   return ZERO_AI_GRADIENTS[Math.abs(index) % ZERO_AI_GRADIENTS.length];
 }
 
+export function cleanCalendarNote(raw) {
+  let s = String(raw || '');
+  if (!s) return '';
+  s = s.replace(/如要查看系統自動為您建立的活動詳細資訊[\s\S]*?(https?:\/\/mail\.google\.com\/\S+)?/gi, '');
+  s = s.replace(/這項活動是根據您在\s*Gmail\s*中收到的電子郵件建立而成[。\s]*(https?:\/\/mail\.google\.com\/\S+)?/gi, '');
+  s = s.replace(/To see detailed information for automatically created events[\s\S]*?(https?:\/\/mail\.google\.com\/\S+)?/gi, '');
+  s = s.replace(/https?:\/\/g\.co\/calendar\S*/gi, '');
+  s = s.replace(/https?:\/\/mail\.google\.com\/mail\S*/gi, '');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
 export function adaptDailyEvents(cacheData) {
+  const nasEvents = Array.isArray(cacheData.nasCalendarEvents) && cacheData.nasCalendarEvents.length > 0 ? cacheData.nasCalendarEvents : null;
+  const gasEvents = Array.isArray(cacheData.gcalEvents) && cacheData.gcalEvents.length > 0 ? cacheData.gcalEvents : null;
   const profileTrips = cacheData.profile?.upcomingTrips || cacheData.profile?.trips || [];
-  const base = Array.isArray(profileTrips) && profileTrips.length > 0 ? profileTrips : cacheData.rollingTrips || [];
-  return base.map((item, idx) => ({
-    id: item.id || `daily-${idx}`,
-    date: item.date || '待定',
-    time: item.time || '',
-    title: item.title || '未命名行程',
-    location: item.location || '',
-    category: item.category || '行程',
-    scope: item.scope || 'shared',
-    note: item.note || '',
-    packing: Array.isArray(item.packing) ? item.packing : [],
-    qrUrl: item.qrUrl || item.ticketUrl || '',
-    docs: Array.isArray(item.docs) ? item.docs : [],
-    bgIndex: item.bgIndex ?? idx,
-    coords: item.coords || null
-  }));
+  const base = nasEvents || gasEvents || (Array.isArray(profileTrips) && profileTrips.length > 0 ? profileTrips : cacheData.rollingTrips || []);
+  return base.map((item, idx) => {
+    const isPriv = item.scope === 'private' || item.visibility === 'private' || item.calendarType === 'personal';
+    const calName = item.calendarName || item.calendar || (isPriv ? '私人' : '共用');
+    const calColor = item.calendarColor || (isPriv ? '#8e24aa' : '#039be5');
+    return {
+      id: item.id || `daily-${idx}`,
+      date: item.date || '待定',
+      time: item.time || '',
+      title: item.title || '未命名行程',
+      location: item.location || '',
+      category: item.category || item.type || '行程',
+      calendarName: calName,
+      calendarColor: calColor,
+      scope: isPriv ? 'private' : 'shared',
+      note: cleanCalendarNote(item.note || item.notes || ''),
+      packing: Array.isArray(item.packing) ? item.packing : [],
+      qrUrl: item.qrUrl || item.ticketUrl || '',
+      bgIndex: item.bgIndex ?? idx,
+      coords: item.coords || null,
+      source: item.source || ''
+    };
+  });
 }
 
 export function adaptTripPacks(cacheData) {
@@ -44,7 +64,6 @@ export function adaptTripPacks(cacheData) {
     note: p.description || p.note || '',
     packing: Array.isArray(p.packing) ? p.packing : [],
     qrUrl: p.qrUrl || p.coverUrl || '',
-    docs: Array.isArray(p.docs) ? p.docs : [],
     bgIndex: p.bgIndex ?? idx,
     coords: p.coords || null
   }));

@@ -7,6 +7,12 @@ import {
 } from './db.js';
 import { probeNas } from './sync.js';
 import {
+  pullCalendarFromNas,
+  pullCalendarFromGas,
+  pullSharedStateFromNas,
+  createAutoSyncController
+} from './core/calendar-provider.js';
+import {
   MODULE_REGISTRY,
   MODULE_PRESETS,
   normalizeModulesConfig,
@@ -31,15 +37,14 @@ import {
   BRAND_SVG,
   ICONS,
   renderDailyTab,
-  renderTripTab,
   renderExploreTab,
-  renderSystemTab,
-  renderPlaceholderSlotTab,
   setupMediaMemoryManager
 } from './ui-modules.js';
 import { renderCouponsTab, renderToolkitTab, openFullscreenModal } from './core/feature-tabs.js';
 import { initWeatherWidget, renderWxHost } from './core/weather-widget.js';
 import { initLayoutEditor, applyLayoutPrefs } from './core/layout-editor.js';
+
+const DEFAULT_GCAL_GAS_URL = 'https://script.google.com/macros/s/AKfycbyy7078Wa8IjYnpXklOvbnTa_LO4qazh5mN2Fib7ouaPhlprXTiC2P9-3rdvrIl8bP5/exec';
 
 const el = {
   brandLogo: document.getElementById('brandLogo'),
@@ -388,6 +393,25 @@ function openSettingsDrawer() {
 
       ${treeHtml}
 
+      <details class="settings-group" style="padding:10px 12px;background:rgba(2,132,199,0.06);border-radius:16px;border:1px solid rgba(2,132,199,0.22)">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:800">📅 Google 行事曆單向同步（Apps Script 測試）</summary>
+        <div style="display:grid;gap:8px;margin-top:10px">
+          <div class="setting-row">
+            <label for="drawer-gas-url">Apps Script 單向讀取網址（唯讀不改原日曆）</label>
+            <input id="drawer-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${(localStorage.getItem('life_gcal_gas_url') || DEFAULT_GCAL_GAS_URL).replace(/"/g, '&quot;')}" />
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <button type="button" id="drawerSyncGasBtn" class="sr-btn active">🔄 立即單向同步</button>
+            <button type="button" id="drawerClearGasBtn" class="sr-btn">↩ 切回範本行程</button>
+          </div>
+          <div id="drawerGasStatus" class="mono muted" style="font-size:11px">
+            ${Array.isArray(currentCache.gcalEvents) && currentCache.gcalEvents.length
+              ? `🟢 已匯入 ${currentCache.gcalEvents.length} 筆真實行事曆 · ${currentCache.gcalUpdatedAt ? new Date(currentCache.gcalUpdatedAt).toLocaleTimeString('zh-TW') : ''}`
+              : '⚪ 尚未同步（目前顯示測試範本行程）'}
+          </div>
+        </div>
+      </details>
+
       <details class="settings-group" style="padding:10px 12px;background:rgba(15,23,42,0.04);border-radius:16px;border:1px solid rgba(15,23,42,0.08)">
         <summary style="cursor:pointer;font-size:12.5px;font-weight:800">🔧 進階／NAS 連線與成員設定（一般免調）</summary>
         <div style="display:grid;gap:8px;margin-top:10px">
@@ -469,6 +493,37 @@ function openSettingsDrawer() {
     openSettingsDrawer();
     renderActiveTab();
   });
+  document.getElementById('drawerSyncGasBtn')?.addEventListener('click', async () => {
+    const urlInput = document.getElementById('drawer-gas-url');
+    const statusEl = document.getElementById('drawerGasStatus');
+    const gasUrl = (urlInput?.value || '').trim();
+    if (!gasUrl) {
+      if (statusEl) statusEl.textContent = '⚠️ 請先貼上 Apps Script /exec 網址';
+      return;
+    }
+    localStorage.setItem('life_gcal_gas_url', gasUrl);
+    localStorage.removeItem('life_gcal_use_demo');
+    if (statusEl) statusEl.textContent = '⏳ 正在單向讀取 Google 行事曆…';
+    const res = await pullCalendarFromGas(gasUrl, { readonly: isReadOnlyMode(), days: 60 });
+    if (res.ok) {
+      currentCache.gcalEvents = res.events;
+      currentCache.gcalUpdatedAt = res.generatedAt;
+      await saveDashboardCache(currentCache);
+      renderActiveTab();
+      if (statusEl) statusEl.textContent = `🟢 同步成功！共匯入 ${res.events.length} 筆行程（未更動原日曆）`;
+    } else {
+      if (statusEl) statusEl.textContent = `❌ 讀取失敗（${res.reason}），請確認部署權限設為「所有人」`;
+    }
+  });
+  document.getElementById('drawerClearGasBtn')?.addEventListener('click', async () => {
+    localStorage.setItem('life_gcal_use_demo', '1');
+    currentCache.gcalEvents = [];
+    currentCache.gcalUpdatedAt = null;
+    await saveDashboardCache(currentCache);
+    renderActiveTab();
+    const statusEl = document.getElementById('drawerGasStatus');
+    if (statusEl) statusEl.textContent = '⚪ 已切回測試範本行程';
+  });
   document.getElementById('drawerProbeNasBtn')?.addEventListener('click', async () => {
     await runBackgroundSync(true);
     openSettingsDrawer();
@@ -545,16 +600,53 @@ async function runBackgroundSync(force = false) {
   if (result.familyRules) currentCache.familyRules = result.familyRules;
   if (result.profile) currentCache.profile = result.profile;
   if (result.packsIndex) currentCache.packsIndex = result.packsIndex;
+
+  let calSyncedCount = 0;
+  let etagSavedTraffic = false;
+  if (result.online) {
+    const [calRes, stateRes] = await Promise.all([
+      pullCalendarFromNas(currentSettings.nasUrl, { readonly: isReadOnlyMode(), force }),
+      pullSharedStateFromNas(currentSettings.nasUrl, { force })
+    ]);
+    if (calRes.notModified) etagSavedTraffic = true;
+    if (calRes.status === 200 && Array.isArray(calRes.data?.events) && calRes.data.events.length > 0) {
+      currentCache.nasCalendarEvents = calRes.data.events;
+      currentCache.nasCalendarUpdatedAt = calRes.data.generatedAt || new Date().toISOString();
+      calSyncedCount = calRes.data.events.length;
+    }
+    if (stateRes.status === 200 && stateRes.data) {
+      if (Array.isArray(stateRes.data.hiddenIds)) {
+        try {
+          const localIds = JSON.parse(localStorage.getItem('life_hidden_event_ids_v1') || '[]');
+          const merged = [...new Set([...localIds, ...stateRes.data.hiddenIds])];
+          localStorage.setItem('life_hidden_event_ids_v1', JSON.stringify(merged));
+        } catch {}
+      }
+    }
+  }
+
   currentCache.latestSync = {
     status: result.online ? 'fresh' : 'offline',
     checkedAt: result.checkedAt,
     pingOk: result.pingOk,
-    latest: result.latest
+    latest: result.latest,
+    calSyncedCount,
+    etagSavedTraffic
   };
   await saveDashboardCache(currentCache);
   setStatusBadge(result.online ? 'fresh' : 'offline');
   renderActiveTab();
 }
+
+const nasAutoSync = createAutoSyncController({
+  getConfig: () => ({
+    enabled: localStorage.getItem('life_nas_auto_sync') === '1',
+    nasUrl: currentSettings?.nasUrl || '',
+    intervalMs: 300000 // 每 5 分鐘以 ETag 輕量檢查（未異動近 0 KB，背景分頁自動暫停）
+  }),
+  onSync: (force) => runBackgroundSync(force)
+});
+nasAutoSync.start();
 
 function bindGlobalEvents() {
   // 全域輸入框保護：確保所有 input / textarea / select 點擊與輸入絕不被卡片收合或抽屜事件干擾
@@ -652,7 +744,7 @@ function bindGlobalEvents() {
       return;
     }
 
-    const modeItem = e.target.closest('.mode-menu-item');
+    const modeItem = e.target.closest('.mode-menu-item[data-preset]');
     if (modeItem) {
       e.stopPropagation();
       const pid = modeItem.dataset.preset;
@@ -731,15 +823,9 @@ function bindGlobalEvents() {
 
     const editBtn = e.target.closest('.action-edit-btn');
     if (editBtn) {
-      const auth = await requirePin('修訂行程地點');
-      if (!auth.ok) return;
-      const id = editBtn.dataset.id;
-      const newLoc = window.prompt('修訂地點（將自動重算多地圖連結）：');
-      if (newLoc) {
-        const target = (currentCache.rollingTrips || []).find((t) => t.id === id);
-        if (target) target.location = newLoc.trim();
-        await saveDashboardCache(currentCache);
-        renderActiveTab();
+      e.stopPropagation();
+      if (typeof window.__openEditEventModal === 'function') {
+        window.__openEditEventModal(editBtn.dataset.id);
       }
       return;
     }
@@ -749,6 +835,16 @@ function bindGlobalEvents() {
       const auth = await requirePin('移除行程卡片');
       if (!auth.ok) return;
       const id = trashBtn.dataset.id;
+      try {
+        const customList = JSON.parse(localStorage.getItem('life_custom_events_v25') || '[]');
+        const cIdx = Array.isArray(customList) ? customList.findIndex((t) => t.id === id) : -1;
+        if (cIdx >= 0) {
+          customList.splice(cIdx, 1);
+          localStorage.setItem('life_custom_events_v25', JSON.stringify(customList));
+          renderActiveTab();
+          return;
+        }
+      } catch {}
       const idx = (currentCache.rollingTrips || []).findIndex((t) => t.id === id);
       if (idx >= 0) {
         const [removed] = currentCache.rollingTrips.splice(idx, 1);
@@ -795,6 +891,22 @@ async function init() {
     bindGlobalEvents();
     renderActiveTab();
     runBackgroundSync();
+    // 若未切回測試範本且處於連線狀態，自動單向拉取最新 Google 行事曆（唯讀不異動原日曆）
+    if (localStorage.getItem('life_gcal_use_demo') !== '1' && navigator.onLine !== false) {
+      const gasUrl = (localStorage.getItem('life_gcal_gas_url') || DEFAULT_GCAL_GAS_URL).trim();
+      const lastTs = currentCache.gcalUpdatedAt ? Date.parse(currentCache.gcalUpdatedAt) : 0;
+      const isStale = !Array.isArray(currentCache.gcalEvents) || !currentCache.gcalEvents.length || (Date.now() - lastTs > 600000);
+      if (gasUrl && isStale) {
+        pullCalendarFromGas(gasUrl, { readonly: isReadOnlyMode(), days: 60 }).then(async (res) => {
+          if (res.ok && res.events.length) {
+            currentCache.gcalEvents = res.events;
+            currentCache.gcalUpdatedAt = res.generatedAt;
+            await saveDashboardCache(currentCache);
+            renderActiveTab();
+          }
+        }).catch(() => {});
+      }
+    }
   } catch (err) {
     if (el.tabMountPoint) {
       el.tabMountPoint.innerHTML = `<div class="card" style="color:#dc2626"><strong>啟動失敗</strong><pre style="white-space:pre-wrap;font-size:12px;margin-top:8px">${err?.stack || err?.message || err}</pre></div>`;
@@ -1022,14 +1134,60 @@ document.addEventListener('click', async (e) => {
   });
 })();
 
-/* v25: Desktop Inspector, + Add Event Modal, Packing Gear, and Family Notes */
+/* v25 / v32.16: Desktop Inspector, + Add/Edit Event & Category Modal, Packing Gear, and Family Notes */
 (() => {
   const NOTES_KEY = 'life_notes_v25';
   const GEAR_KEY = 'life_gear_v25';
   const CUSTOM_EV_KEY = 'life_custom_events_v25';
+  const EV_OVERRIDES_KEY = 'life_event_overrides_v1';
+  const CUSTOM_CATS_KEY = 'life_custom_ev_cats_v1';
+  const MEDIA_LEARN_KEY = 'life_media_learning_v1';
+
+  const LEGACY_TYPE_MAP = { transport: 'transfer', hotel: 'stay', food: 'dining' };
+  const normType = (t) => {
+    const s = String(t || '').trim();
+    return LEGACY_TYPE_MAP[s.toLowerCase()] || s || 'option';
+  };
+  const BUILTIN_CAT_OPTIONS = [
+    ['dining', '🍽️ 餐飲 (dining)'],
+    ['transfer', '🚗 交通／接送 (transfer)'],
+    ['flight', '✈️ 航班 (flight)'],
+    ['ski', '⛷️ 滑雪 (ski)'],
+    ['family', '👨‍👩‍👦 家庭／拜訪 (family)'],
+    ['stay', '🏨 住宿 (stay)'],
+    ['medical', '🏥 醫療 (medical)'],
+    ['civic', '🏛️ 公務／證件 (civic)'],
+    ['option', '📌 其他／裝備 (option)']
+  ];
 
   const loadJson = (k, fb = {}) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || fb; } catch (_) { return fb; } };
   const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function getCustomCatsList() {
+    const arr = loadJson(CUSTOM_CATS_KEY, []);
+    return Array.isArray(arr) ? arr : [];
+  }
+  function ensureCustomCatLocal(label) {
+    const clean = String(label || '').trim();
+    if (!clean) return null;
+    const list = getCustomCatsList();
+    const hit = list.find((c) => c.label === clean);
+    if (hit) return hit.id;
+    const id = `uc-${Date.now()}`;
+    list.push({ id, label: clean });
+    saveJson(CUSTOM_CATS_KEY, list);
+    return id;
+  }
+  function buildTypeOptionsHtml(selectedVal = 'dining') {
+    const cur = normType(selectedVal);
+    const customList = getCustomCatsList();
+    return BUILTIN_CAT_OPTIONS.map(([val, lbl]) => `<option value="${val}"${cur === val ? ' selected' : ''}>${lbl}</option>`).join('') +
+      customList.map((c) => `<option value="${escHtml(c.id)}"${cur === c.id ? ' selected' : ''}>🏷️ ${escHtml(c.label)}</option>`).join('') +
+      '<option value="__new__">＋ 自訂新類別...</option>';
+  }
+
+  let modalState = { mode: 'add', evId: '', isCustom: false, origTitle: '', origType: '', origLoc: '' };
 
   function ensureModal() {
     if (document.getElementById('v25AddModalBackdrop')) return;
@@ -1037,36 +1195,47 @@ document.addEventListener('click', async (e) => {
     wrap.id = 'v25AddModalBackdrop';
     wrap.className = 'v25-modal-backdrop hidden';
     wrap.innerHTML = `
-      <div class="v25-modal" role="dialog" aria-label="新增行程事件">
+      <div class="v25-modal" role="dialog" aria-label="新增或修訂行程事件">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <strong style="font-size:1rem">＋ 新增行程事件</strong>
+          <strong id="v25ModalHeading" style="font-size:1rem">＋ 新增行程事件</strong>
           <button type="button" id="v25CloseModal" class="icon-btn">✕</button>
         </div>
         <input id="v25EvTitle" type="text" placeholder="事件名稱（例：機場報到 / 晚餐）" />
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
-          <input id="v25EvDate" type="date" value="2026-12-25" />
-          <input id="v25EvTime" type="time" value="09:00" />
+        <div id="v25DateTimeRow" class="v25-row2">
+          <div>
+            <label for="v25EvDate" class="v25-lbl">日期</label>
+            <input id="v25EvDate" type="date" value="${new Date().toISOString().slice(0, 10)}" />
+          </div>
+          <div>
+            <label for="v25EvTime" class="v25-lbl">時間</label>
+            <input id="v25EvTime" type="time" value="09:00" />
+          </div>
         </div>
-        <div class="wheel-picker-wrap" aria-label="3D 雙滾輪時間選擇器">
+        <div id="v25WheelWrap" class="wheel-picker-wrap" aria-label="3D 雙滾輪時間選擇器">
           <div id="v28WheelHour" class="wheel-col"></div>
           <div id="v28WheelMin" class="wheel-col"></div>
         </div>
-        <select id="v25EvType">
-          <option value="flight">✈️ 航班 (flight)</option>
-          <option value="transport">🚆 交通 (transport)</option>
-          <option value="hotel">🏨 住宿 (hotel)</option>
-          <option value="food">🍜 餐飲 (food)</option>
-          <option value="ski">🎿 滑雪 (ski)</option>
-          <option value="family">💛 家庭 (family)</option>
-          <option value="medical">🏥 醫療 (medical)</option>
-        </select>
-        <input id="v25EvLoc" type="text" placeholder="地點（用於 Google / Apple 地圖）" />
+        <div>
+          <label for="v25EvType" class="v25-lbl">🏷️ 類別</label>
+          <select id="v25EvType">${buildTypeOptionsHtml('dining')}</select>
+          <input id="v25EvCustomType" type="text" class="hidden" placeholder="輸入新類別名稱（如：購物、咖啡）" style="margin-top:6px" />
+          <div style="font-size:11.5px;color:var(--muted);margin-top:4px">💡 更換類別後會自動更新卡片色彩、圖示與配圖</div>
+        </div>
+        <input id="v25EvLoc" type="text" placeholder="地點（用於 Google 地圖；支援「出發地 → 目的地」）" />
         <textarea id="v25EvNote" rows="2" placeholder="備註"></textarea>
         <button type="button" id="v25SaveEvBtn" class="btn-add-event-pill" style="padding:0.6rem">💾 儲存至時間軸</button>
       </div>`;
     document.body.appendChild(wrap);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.classList.add('hidden'); });
     document.getElementById('v25CloseModal').addEventListener('click', () => wrap.classList.add('hidden'));
+
+    const typeSel = document.getElementById('v25EvType');
+    const customTypeIn = document.getElementById('v25EvCustomType');
+    typeSel.addEventListener('change', () => {
+      const show = typeSel.value === '__new__';
+      customTypeIn.classList.toggle('hidden', !show);
+      if (show) customTypeIn.focus();
+    });
 
     // 3D Dual-Wheel Time Picker with isSyncingWheel 220ms guard
     let isSyncingWheel = false;
@@ -1089,7 +1258,7 @@ document.addEventListener('click', async (e) => {
       hCol.addEventListener('scroll', syncWheelToInput, { passive: true });
       mCol.addEventListener('scroll', syncWheelToInput, { passive: true });
       window.__scrollWheelTo = (hhmm = '09:00') => {
-        const [hh, mm] = hhmm.split(':');
+        const [hh, mm] = String(hhmm || '09:00').split(':');
         isSyncingWheel = true;
         hCol.scrollTop = (parseInt(hh, 10) || 0) * 32;
         const mIdx = Math.max(0, ['00', '15', '30', '45'].indexOf(mm));
@@ -1098,46 +1267,177 @@ document.addEventListener('click', async (e) => {
       };
       window.__scrollWheelTo(timeInput.value);
     }
-    document.getElementById('v25SaveEvBtn').addEventListener('click', () => {
-      const title = document.getElementById('v25EvTitle').value.trim();
-      if (!title) return;
-      const list = loadJson(CUSTOM_EV_KEY, []);
-      list.unshift({
-        id: `custom-${Date.now()}`,
-        title,
-        date: document.getElementById('v25EvDate').value,
-        time: document.getElementById('v25EvTime').value,
-        type: document.getElementById('v25EvType').value,
-        location: document.getElementById('v25EvLoc').value.trim(),
-        note: document.getElementById('v25EvNote').value.trim()
-      });
-      saveJson(CUSTOM_EV_KEY, list);
+
+    document.getElementById('v25SaveEvBtn').addEventListener('click', async () => {
+      let chosenType = typeSel.value;
+      if (chosenType === '__new__') {
+        const customLabel = customTypeIn.value.trim();
+        if (!customLabel) {
+          alert('請輸入自訂類別名稱');
+          customTypeIn.focus();
+          return;
+        }
+        chosenType = ensureCustomCatLocal(customLabel) || 'option';
+      } else {
+        chosenType = normType(chosenType);
+      }
+
+      if (modalState.mode === 'add') {
+        const title = document.getElementById('v25EvTitle').value.trim();
+        if (!title) { alert('請輸入事件名稱'); return; }
+        const list = loadJson(CUSTOM_EV_KEY, []);
+        const newId = `custom-${Date.now()}`;
+        list.unshift({
+          id: newId,
+          title,
+          date: document.getElementById('v25EvDate').value || new Date().toISOString().slice(0, 10),
+          time: document.getElementById('v25EvTime').value,
+          type: chosenType,
+          location: document.getElementById('v25EvLoc').value.trim(),
+          note: document.getElementById('v25EvNote').value.trim()
+        });
+        saveJson(CUSTOM_EV_KEY, list);
+        wrap.classList.add('hidden');
+        window.dispatchEvent(new CustomEvent('lte-rerender-tab'));
+        setTimeout(() => {
+          const addedCard = document.querySelector(`.puzzle-card[data-ev-id="${CSS.escape(newId)}"]`);
+          if (addedCard && typeof window.__syncDeskInspector === 'function') {
+            document.querySelectorAll('.puzzle-card.is-active').forEach((c) => c.classList.remove('is-active'));
+            addedCard.classList.add('is-active');
+            window.__syncDeskInspector(addedCard);
+          }
+        }, 80);
+        return;
+      }
+
+      // Edit mode (all cards: custom + calendar/preset)
+      const auth = await requirePin('修訂行程類別與地點');
+      if (!auth.ok) return;
+      const evId = modalState.evId;
+      const newLoc = document.getElementById('v25EvLoc').value.trim();
+      const typeChanged = chosenType !== normType(modalState.origType);
+      const locChanged = newLoc !== String(modalState.origLoc || '').trim();
+
+      if (modalState.isCustom) {
+        const newTitle = document.getElementById('v25EvTitle').value.trim() || modalState.origTitle;
+        const list = loadJson(CUSTOM_EV_KEY, []);
+        const idx = list.findIndex((x) => x.id === evId);
+        if (idx >= 0) {
+          list[idx] = {
+            ...list[idx],
+            title: newTitle,
+            date: document.getElementById('v25EvDate').value || list[idx].date,
+            time: document.getElementById('v25EvTime').value,
+            type: chosenType,
+            location: newLoc,
+            note: document.getElementById('v25EvNote').value.trim()
+          };
+          saveJson(CUSTOM_EV_KEY, list);
+        }
+      }
+
+      const overrides = loadJson(EV_OVERRIDES_KEY, {});
+      overrides[evId] = {
+        ...(overrides[evId] || {}),
+        type: chosenType,
+        location: newLoc,
+        updatedAt: Date.now()
+      };
+      saveJson(EV_OVERRIDES_KEY, overrides);
+
+      if (currentCache && Array.isArray(currentCache.rollingTrips)) {
+        const target = currentCache.rollingTrips.find((t) => t.id === evId);
+        if (target) {
+          target.location = newLoc;
+          target.type = chosenType;
+          target.category = chosenType;
+          await saveDashboardCache(currentCache);
+        }
+      }
+
+      if (typeChanged || locChanged) {
+        const learned = loadJson(MEDIA_LEARN_KEY, {});
+        if (evId) delete learned[`id:${evId}`];
+        if (modalState.origTitle) delete learned[`title:${modalState.origTitle}`];
+        saveJson(MEDIA_LEARN_KEY, learned);
+      }
+
       wrap.classList.add('hidden');
-      renderCustomEvents();
+      window.dispatchEvent(new CustomEvent('lte-rerender-tab'));
+      setTimeout(() => {
+        const updatedCard = document.querySelector(`.puzzle-card[data-ev-id="${CSS.escape(String(evId))}"]`);
+        if (updatedCard && typeof window.__syncDeskInspector === 'function') {
+          document.querySelectorAll('.puzzle-card.is-active').forEach((c) => c.classList.remove('is-active'));
+          updatedCard.classList.add('is-active');
+          window.__syncDeskInspector(updatedCard);
+        }
+      }, 80);
     });
   }
 
-  function renderCustomEvents() {
-    const stack = document.querySelector('.puzzle-stack');
-    if (!stack) return;
-    stack.querySelectorAll('.v25-custom-card').forEach((n) => n.remove());
-    const list = loadJson(CUSTOM_EV_KEY, []);
-    list.forEach((ev) => {
-      const card = document.createElement('article');
-      card.className = `puzzle-card p-node v25-custom-card ev-${ev.type}`;
-      card.dataset.type = ev.type;
-      card.dataset.evId = ev.id;
-      card.dataset.loc = ev.location || ev.title;
-      card.innerHTML = `
-        <div class="trip-card-top">
-          <div class="trip-title">${ev.title}</div>
-          <div class="trip-time">${ev.date || ''} ${ev.time || ''}</div>
-        </div>
-        <div class="trip-meta"><span class="tag">${ev.type}</span>${ev.location ? `<span class="tag">📍 ${ev.location}</span>` : ''}</div>
-        ${ev.note ? `<div class="trip-note">${ev.note}</div>` : ''}`;
-      stack.prepend(card);
-    });
-  }
+  window.__openAddEventModal = function openAddEventModal() {
+    ensureModal();
+    modalState = { mode: 'add', evId: '', isCustom: true, origTitle: '', origType: '', origLoc: '' };
+    document.getElementById('v25ModalHeading').textContent = '＋ 新增行程事件';
+    const titleIn = document.getElementById('v25EvTitle');
+    titleIn.value = '';
+    titleIn.readOnly = false;
+    titleIn.style.opacity = '';
+    document.getElementById('v25DateTimeRow').style.display = 'grid';
+    document.getElementById('v25WheelWrap').style.display = '';
+    document.getElementById('v25EvNote').style.display = '';
+    document.getElementById('v25EvDate').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('v25EvTime').value = '09:00';
+    if (typeof window.__scrollWheelTo === 'function') window.__scrollWheelTo('09:00');
+    const typeSel = document.getElementById('v25EvType');
+    typeSel.innerHTML = buildTypeOptionsHtml('dining');
+    const customTypeIn = document.getElementById('v25EvCustomType');
+    customTypeIn.value = '';
+    customTypeIn.classList.add('hidden');
+    document.getElementById('v25EvLoc').value = '';
+    document.getElementById('v25EvNote').value = '';
+    document.getElementById('v25SaveEvBtn').textContent = '💾 儲存至時間軸';
+    document.getElementById('v25AddModalBackdrop').classList.remove('hidden');
+  };
+
+  window.__openEditEventModal = function openEditEventModal(evId) {
+    ensureModal();
+    const card = document.querySelector(`.puzzle-card[data-ev-id="${CSS.escape(String(evId))}"]`);
+    const customList = loadJson(CUSTOM_EV_KEY, []);
+    const customObj = Array.isArray(customList) ? customList.find((x) => x.id === evId) : null;
+    const isCustom = Boolean(customObj || card?.dataset.isCustom === '1');
+    const title = customObj?.title || card?.querySelector('.trip-title')?.textContent?.trim() || '行程事件';
+    const dateVal = customObj?.date || card?.dataset.date || new Date().toISOString().slice(0, 10);
+    const rawTime = customObj?.time || card?.dataset.time || '09:00';
+    const timeVal = /^\d{2}:\d{2}$/.test(rawTime) ? rawTime : '09:00';
+    const curType = normType(card?.dataset.type || customObj?.type || 'option');
+    const curLoc = card?.dataset.loc ?? customObj?.location ?? '';
+    const curNote = customObj?.note ?? card?.dataset.note ?? '';
+
+    modalState = { mode: 'edit', evId: String(evId), isCustom, origTitle: title, origType: curType, origLoc: curLoc };
+    document.getElementById('v25ModalHeading').textContent = '✏️ 修訂行程（更換類別／地點）';
+    const titleIn = document.getElementById('v25EvTitle');
+    titleIn.value = title;
+    titleIn.readOnly = !isCustom;
+    titleIn.style.opacity = isCustom ? '' : '0.82';
+    document.getElementById('v25DateTimeRow').style.display = isCustom ? 'grid' : 'none';
+    document.getElementById('v25WheelWrap').style.display = isCustom ? '' : 'none';
+    document.getElementById('v25EvNote').style.display = isCustom ? '' : 'none';
+    if (isCustom) {
+      document.getElementById('v25EvDate').value = dateVal;
+      document.getElementById('v25EvTime').value = timeVal;
+      if (typeof window.__scrollWheelTo === 'function') window.__scrollWheelTo(timeVal);
+      document.getElementById('v25EvNote').value = curNote;
+    }
+    const typeSel = document.getElementById('v25EvType');
+    typeSel.innerHTML = buildTypeOptionsHtml(curType);
+    const customTypeIn = document.getElementById('v25EvCustomType');
+    customTypeIn.value = '';
+    customTypeIn.classList.add('hidden');
+    document.getElementById('v25EvLoc').value = curLoc;
+    document.getElementById('v25SaveEvBtn').textContent = '💾 儲存修訂並更新卡片';
+    document.getElementById('v25AddModalBackdrop').classList.remove('hidden');
+  };
 
   window.__syncDeskInspector = function syncDeskInspector(card) {
     const insp = document.getElementById('v25DeskInspector');
@@ -1149,13 +1449,17 @@ document.addEventListener('click', async (e) => {
     const loc = card.dataset.loc || '';
     const noteText = card.dataset.note || '';
     const catType = card.dataset.type || '';
+    const explicitType = card.dataset.explicitType || '';
+    const catLabel = card.dataset.catLabel || '';
     const itemUrl = card.dataset.url || '';
     const itemTel = card.dataset.tel || '';
+    const readOnly = isReadOnlyMode();
+    const bannerPayload = { id: evId, title, location: loc, type: catType, _explicitType: explicitType, _typeEdited: Boolean(explicitType || card.dataset.isCustom === '1') };
     const heroImg = card.dataset.hydratedImg || ((typeof window.resolveEventBanner === 'function')
-      ? window.resolveEventBanner({ id: evId, title, location: loc, type: catType }, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
+      ? window.resolveEventBanner(bannerPayload, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
       : './img/default-family.jpg');
     const iconSvg = (typeof window.getCategoryIconSvg === 'function')
-      ? window.getCategoryIconSvg({ title, type: catType })
+      ? window.getCategoryIconSvg(bannerPayload)
       : '';
     const notes = loadJson(NOTES_KEY, {});
     const gears = loadJson(GEAR_KEY, {});
@@ -1239,11 +1543,12 @@ document.addEventListener('click', async (e) => {
         <img src="${heroImg}" alt="${title}" loading="lazy" decoding="async" onerror="this.src='./img/default-family.jpg'" />
         <div class="insp-tl-row">
           ${badgeTime ? `<span class="insp-badge tnum">${badgeTime}</span>` : ''}
+          ${!readOnly ? `<button type="button" class="edit-time-pill inspector-edit-btn" data-edit-id="${escHtml(evId)}">✏️ 修訂／換類別</button>` : ''}
         </div>
         <button type="button" class="swap-img-pill inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
       </div>
       <div class="insp-body-clean">
-        <div class="insp-title-row" style="display:flex;align-items:center;gap:8px;font-size:1.12rem;font-weight:900;margin-bottom:4px">${iconSvg}<span>${title}</span></div>
+        <div class="insp-title-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.12rem;font-weight:900;margin-bottom:4px">${iconSvg}<span>${title}</span>${catLabel ? `<span class="mpill blue" style="font-size:11px">🏷️ ${escHtml(catLabel)}</span>` : ''}</div>
         ${loc ? `<div class="insp-loc-row" style="font-size:0.86rem;font-weight:600;margin-bottom:8px">📍 ${loc}</div>` : ''}
         ${infoNote ? `<div class="insp-info-note">${infoNote}</div>` : ''}
         ${noteText ? `<div style="margin-bottom:10px">${copyCode ? `<button type="button" class="code-copy-pill v18-copy-code" data-copy-code="${copyCode}">📋 ${noteText}</button>` : `<div class="insp-info-note">${noteText}</div>`}</div>` : ''}
@@ -1269,6 +1574,10 @@ document.addEventListener('click', async (e) => {
     insp.querySelector('[data-rotate-id]')?.addEventListener('click', () => {
       if (typeof window.rotateEventMedia === 'function') window.rotateEventMedia(evId);
       syncDeskInspector(card);
+    });
+    insp.querySelector('[data-edit-id]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (typeof window.__openEditEventModal === 'function') window.__openEditEventModal(evId);
     });
     insp.querySelector('#v25AddGearBtn')?.addEventListener('click', () => {
       const val = insp.querySelector('#v25GearInput').value.trim();
@@ -1298,25 +1607,31 @@ document.addEventListener('click', async (e) => {
 
   function injectAddBtn() {
     ensureModal();
-    const bar = document.querySelector('.cal-range-bar');
-    if (bar && !document.getElementById('v25AddEventBtn')) {
-      const btn = document.createElement('button');
-      btn.id = 'v25AddEventBtn';
-      btn.type = 'button';
-      btn.className = 'btn-add-event-pill';
-      btn.textContent = '＋ 新增事件';
-      btn.addEventListener('click', () => document.getElementById('v25AddModalBackdrop').classList.remove('hidden'));
-      bar.prepend(btn);
+    if (!isReadOnlyMode()) {
+      const bar = document.querySelector('.cal-range-bar');
+      if (bar && !document.getElementById('v25AddEventBtn')) {
+        const btn = document.createElement('button');
+        btn.id = 'v25AddEventBtn';
+        btn.type = 'button';
+        btn.className = 'btn-add-event-pill';
+        btn.textContent = '＋ 新增事件';
+        btn.addEventListener('click', () => window.__openAddEventModal());
+        bar.prepend(btn);
+      }
     }
-    const first = document.querySelector('.puzzle-card');
-    if (first && typeof window.__syncDeskInspector === 'function') {
-      first.classList.add('is-active');
-      window.__syncDeskInspector(first);
+    const insp = document.getElementById('v25DeskInspector');
+    if (insp && !insp.innerHTML.trim()) {
+      const first = document.querySelector('.puzzle-card');
+      if (first && typeof window.__syncDeskInspector === 'function') {
+        first.classList.add('is-active');
+        window.__syncDeskInspector(first);
+      }
     }
-    renderCustomEvents();
   }
 
-  setTimeout(injectAddBtn, 350);
+  const addBtnObs = new MutationObserver(() => injectAddBtn());
+  addBtnObs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(injectAddBtn, 250);
 })();
 
 /* v28.5: Companion Read-Only Fixed Date-Range Mode (?role=companion&start=YYYY-MM-DD&end=YYYY-MM-DD) */
@@ -1367,15 +1682,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   return `<svg class="ico-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 };
 
-/* v28.11: Gear/Packing priority BEFORE stale imageUrl */
-(() => {
-  const orig = window.resolveEventBanner;
-  window.resolveEventBanner = function (item = {}, calType = 'family') {
-    const text = `${item.title || ''} ${item.category || ''} ${item.location || ''} ${item.type || ''}`.toLowerCase();
-    if (/裝備|檢查|打包|行李|gear|packing/.test(text)) return './img/pass-madarao.jpg';
-    return orig ? orig(item, calType) : './img/default-family.jpg';
-  };
-})();
+/* v32.8: Removed redundant v28.11 monkey-patch (superseded cleanly by v29.0/v29.4) */
 
 /* v29.0: Enforce 3-Tier Keyword/Category Priority BEFORE stale imageUrl */
 (() => {
@@ -1531,36 +1838,40 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
   }
 
   window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
-    const t = cleanSemanticText(item);
+    const exp = String(item._explicitType || '').toLowerCase();
+    const t = exp ? exp : cleanSemanticText(item);
     let color = '#64748b';
     let path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
-    if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) {
+    if (exp === 'flight' || (!exp && /flight|eva|br\d+|長榮|航班|飛機|機票/.test(t))) {
       color = '#026aa2';
       path = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>';
-    } else if (/transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t)) {
+    } else if (exp === 'transfer' || exp === 'transport' || (!exp && /transfer|transport|bus|willer|shinkansen|van|交通|接送|巴士|客運|新幹線|高鐵/.test(t))) {
       color = '#0d9488';
       path = '<rect x="4" y="5" width="16" height="11" rx="3"/><path d="M7 16v2M17 16v2M4 11h16M7.5 13.5h.01M16.5 13.5h.01"/>';
-    } else if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t)) {
+    } else if (exp === 'dining' || exp === 'food' || (!exp && /dining|food|ramen|sushi|餐廳|晚餐|午餐|下午茶|拉麵|燒肉|壽司/.test(t))) {
       color = '#ea580c';
       path = '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2 0 3 2 3 5s-1 5-3 5"/>';
-    } else if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) {
+    } else if (exp === 'stay' || exp === 'hotel' || (!exp && /stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t))) {
       color = '#15803d';
       path = '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>';
-    } else if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) {
+    } else if (exp === 'option' || (!exp && /裝備|檢查|打包|行李|gear|packing|option/.test(t))) {
       color = '#64748b';
       path = '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/>';
-    } else if (/ski|madarao|滑雪|斑尾|雪具/.test(t)) {
+    } else if (exp === 'ski' || (!exp && /ski|madarao|滑雪|斑尾|雪具/.test(t))) {
       color = '#4338ca';
       path = '<path d="M3 19l6-10 4 6 3-4 5 8H3z"/>';
-    } else if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) {
+    } else if (exp === 'medical' || (!exp && /medical|clinic|dentist|醫療|診所|牙醫/.test(t))) {
       color = '#e11d48';
       path = '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M12 8v8M8 12h8"/>';
-    } else if (/civic|戶政|公證|銀行|公務|證件/.test(t)) {
+    } else if (exp === 'civic' || (!exp && /civic|戶政|公證|銀行|公務|證件/.test(t))) {
       color = '#7c3aed';
       path = '<path d="M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"/>';
-    } else if (/family|visit|家庭|拜訪|聚會/.test(t)) {
+    } else if (exp === 'family' || (!exp && /family|visit|家庭|拜訪|聚會/.test(t))) {
       color = '#ca8a04';
       path = '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14.5c2.5.4 4.5 2.4 4.5 5.5"/>';
+    } else if (exp) {
+      color = '#0284c7';
+      path = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>';
     }
     return `<svg class="ico-svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
   };
@@ -1576,6 +1887,23 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     if (locKey && learned[`loc:${locKey}`]) return learned[`loc:${locKey}`];
 
     const t = cleanSemanticText(item);
+    // Explicit category override takes priority after Tier 0 so switching category visibly updates card photo
+    if (item._typeEdited && item._explicitType) {
+      const et = String(item._explicitType).toLowerCase();
+      if (et === 'flight') return './img/banner-eva.jpg';
+      if (et === 'transfer' || et === 'transport') {
+        if (/shinkansen|新幹線/.test(t)) return './img/banner-shinkansen.jpg';
+        if (/willer|bus|巴士|客運/.test(t)) return './img/pass-willer.jpg';
+        return './img/banner-van.jpg';
+      }
+      if (et === 'dining' || et === 'food') return /台灣|新竹|台北|竹北/.test(t) ? './img/scene-dining-tw.jpg' : './img/scene-dining-jp.jpg';
+      if (et === 'stay' || et === 'hotel') return './img/pass-mimaru.jpg';
+      if (et === 'ski') return './img/pass-madarao.jpg';
+      if (et === 'medical') return /牙醫|dentist/.test(t) ? './img/scene-dentist.png' : './img/scene-clinic.jpg';
+      if (et === 'civic') return './img/default-business.jpg';
+      if (et === 'family') return './img/default-family.jpg';
+      if (et === 'option') return './img/default-visit.jpg';
+    }
     // Tier 1: Specific Venue / Institution (Dining & Hotel checked BEFORE generic resort name!)
     if (/flight|eva|br\d+|長榮|航班|飛機|機票/.test(t)) return './img/banner-eva.jpg';
     if (/shinkansen|新幹線/.test(t)) return './img/banner-shinkansen.jpg';
@@ -1756,7 +2084,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       if (title) delete learned[`title:${title}`];
       if (loc) delete learned[`loc:${loc}`];
       saveMediaLearning(learned);
-      const fallback = window.resolveEventBanner({ id: evId, title, location: loc, type: activeCard?.dataset.type || '' }, activeCard?.classList.contains('cal-type-personal') ? 'personal' : 'family');
+      const fallback = window.resolveEventBanner({ id: evId, title, location: loc, type: activeCard?.dataset.type || '', _explicitType: activeCard?.dataset.explicitType || '', _typeEdited: Boolean(activeCard?.dataset.explicitType || activeCard?.dataset.isCustom === '1') }, activeCard?.classList.contains('cal-type-personal') ? 'personal' : 'family');
       curSrc = fallback;
       previewImg.src = fallback;
       tierTag.textContent = '已還原自動選圖';
@@ -1839,7 +2167,7 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
 
     cards.forEach((c) => {
       const cat = c.dataset.catLabel || '';
-      if (cat) pushSug(cat, cat);
+      if (cat && !/裝備|公務|工務/.test(cat)) pushSug(cat, cat);
     });
     cards.forEach((c) => {
       const loc = (c.dataset.loc || '').split(/[→/｜]/)[0].trim();
@@ -1847,10 +2175,9 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
     });
 
     const curKw = (document.getElementById('tab-search-input')?.value || '').trim().toLowerCase();
-    host.innerHTML = [
-      `<button type="button" class="chip ${!curKw ? 'active' : ''}" data-qf="">全部 (${cards.length})</button>`,
-      ...suggestions.slice(0, 8).map((s) => `<button type="button" class="chip ${curKw === s.query.toLowerCase() ? 'active' : ''}" data-qf="${s.query}">${s.label}</button>`)
-    ].join('');
+    host.innerHTML = suggestions.slice(0, 8)
+      .map((s) => `<button type="button" class="chip ${curKw === s.query.toLowerCase() ? 'active' : ''}" data-qf="${s.query}">${s.label}</button>`)
+      .join('');
 
     host.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-qf]');
@@ -1858,8 +2185,10 @@ window.getCategoryIconSvg = function getCategoryIconSvg(item = {}) {
       e.stopPropagation();
       const q = btn.dataset.qf || '';
       const inp = document.getElementById('tab-search-input');
-      if (inp) inp.value = q;
-      applyDailySearchFilter(q);
+      const isSame = inp && inp.value.trim().toLowerCase() === q.toLowerCase();
+      const nextQ = isSame ? '' : q;
+      if (inp) inp.value = nextQ;
+      applyDailySearchFilter(nextQ);
     });
   }
 

@@ -15,6 +15,9 @@ const KEYS = {
   cards: 'life_data_cards_v1',
   exploreCustom: 'life_data_explore_custom_v1',
   hiddenIds: 'life_hidden_event_ids_v1',
+  eventOverrides: 'life_event_overrides_v1',
+  customCats: 'life_custom_ev_cats_v1',
+  customEvents: 'life_custom_events_v25',
   nasWriteTest: 'life_nas_write_test_enabled'
 };
 
@@ -60,7 +63,10 @@ export function exportAllEngineData() {
     expenses: getStoredList('expenses', []),
     shopping: getStoredList('shopping', []),
     cards: getStoredList('cards', []),
-    exploreCustom: getStoredList('exploreCustom', [])
+    exploreCustom: getStoredList('exploreCustom', []),
+    eventOverrides: getStoredList('eventOverrides', {}),
+    customCats: getStoredList('customCats', []),
+    customEvents: getStoredList('customEvents', [])
   };
 }
 
@@ -74,6 +80,9 @@ export function importAllEngineData(snapshot) {
   if (Array.isArray(snapshot.shopping)) setStoredList('shopping', snapshot.shopping);
   if (Array.isArray(snapshot.cards)) setStoredList('cards', snapshot.cards);
   if (Array.isArray(snapshot.exploreCustom)) setStoredList('exploreCustom', snapshot.exploreCustom);
+  if (snapshot.eventOverrides && typeof snapshot.eventOverrides === 'object') setStoredList('eventOverrides', snapshot.eventOverrides);
+  if (Array.isArray(snapshot.customCats)) setStoredList('customCats', snapshot.customCats);
+  if (Array.isArray(snapshot.customEvents)) setStoredList('customEvents', snapshot.customEvents);
 }
 
 export async function pushSnapshotToNasTest(nasUrl, userId = 'wayne') {
