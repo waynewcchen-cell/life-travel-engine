@@ -96,3 +96,7 @@
   - 前端 `pullCalendarFromGas` 擴大為拉取**過去 7 天～未來 180 天**並帶 `includeHidden=1`，點擊表頭 `↻` 立即觸發 Google 行事曆同步並於頁尾更新同步筆數；設定抽屜新增已同步日曆明細與舊版 Apps Script 偵測提示。
   - 升級 [nas-server/gcal-readonly-sync.gs](./nas-server/gcal-readonly-sync.gs) 至 **v3**（`CalendarApp.getAllCalendars()` 含隱藏與共同日曆、支援最長 365 天與回傳日曆清單），供使用者於 Google Apps Script 一鍵更新部署。
 - **行動端修訂視窗優化**：`.v25-modal` 加上 Sticky 頂部關閉列與獨立流暢捲動（`max-height: 86dvh`、`overscroll-behavior: contain`）。
+
+## v32.19 (2026-12-27 19:15，已正式部署至 GitHub Pages) — 現地定位快取免重複詢問
+- **一次授權、不再重複跳窗**：於 [core/weather-widget.js](./core/weather-widget.js) 快取已授權之現地座標與天氣預報（`life_wx_local_cache_v1`）及授權狀態（`life_wx_geo_pref_v1`）。首次授權取得座標後，日後開啟網頁直接沿用已存座標靜默更新現地天氣，不再於啟動時反覆呼叫 `navigator.geolocation.getCurrentPosition()` 跳出權限視窗。
+- **手動更新定位入口**：展開天氣預報抽屜可點擊「📍 重新取得現地定位」，於移動到新城市時手動重新定位。

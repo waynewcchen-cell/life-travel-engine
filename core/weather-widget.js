@@ -4,8 +4,10 @@
  */
 
 const WX_KEY = 'life_wx_places_v1';
+const WX_LOCAL_CACHE_KEY = 'life_wx_local_cache_v1';
+const WX_GEO_PREF_KEY = 'life_wx_geo_pref_v1';
 const WX_PRESETS = {
-  local: { id: 'local', name: '📍 現地', summary: '定位取得中…', url: 'https://www.windy.com/', days: [['今日', '—', '點此定位'], ['明日', '—', '—'], ['後日', '—', '—']] },
+  local: { id: 'local', name: '📍 現地', summary: '尚未定位', url: 'https://www.windy.com/', days: [['今日', '—', '點此更新定位'], ['明日', '—', '—'], ['後日', '—', '—']] },
   taipei: { id: 'taipei', name: '台北', summary: '16–21°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/County/County.html?CID=63', days: [['今日', '16–21°C', '多雲'], ['明日', '17–22°C', '晴時多雲'], ['後日', '15–20°C', '短暫雨']] },
   madarao: { id: 'madarao', name: '斑尾高原', summary: '-4–1°C 降雪', url: 'https://www.snow-forecast.com/resorts/Madarao/6day/mid', days: [['今日', '-4–1°C', '降雪'], ['明日', '-6–-1°C', '大雪'], ['後日', '-5–0°C', '多雲時雪']] },
   zhubei: { id: 'zhubei', name: '新竹竹北', summary: '14–19°C 多雲', url: 'https://www.cwa.gov.tw/V8/C/W/Town/Town.html?TID=1000401', days: [['今日', '14–19°C', '多雲'], ['明日', '15–20°C', '晴'], ['後日', '14–18°C', '有雨']] },
@@ -40,33 +42,101 @@ function saveWx() {
   try { localStorage.setItem(WX_KEY, JSON.stringify(wxIds)); } catch (_) {}
 }
 
-function fetchLocalWeather() {
-  if (localFetched || !navigator.geolocation) return;
-  localFetched = true;
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    try {
-      const { latitude: lat, longitude: lon } = pos.coords;
-      WX_PRESETS.local.url = `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}`;
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=3`);
-      const d = await r.json();
-      if (d?.daily?.temperature_2m_min?.length >= 3) {
-        const labels = ['今日', '明日', '後日'];
-        WX_PRESETS.local.days = [0, 1, 2].map((i) => [
-          labels[i],
-          `${Math.round(d.daily.temperature_2m_min[i])}–${Math.round(d.daily.temperature_2m_max[i])}°C`,
-          wmoDesc(d.daily.weathercode[i])
-        ]);
-        WX_PRESETS.local.summary = `${WX_PRESETS.local.days[0][1]} ${WX_PRESETS.local.days[0][2]}`;
-        renderWxHost();
-      }
-    } catch {
+function readLocalCache() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WX_LOCAL_CACHE_KEY) || 'null');
+    return raw && typeof raw.lat === 'number' && typeof raw.lon === 'number' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalCache(patch) {
+  try {
+    const prev = readLocalCache() || {};
+    localStorage.setItem(WX_LOCAL_CACHE_KEY, JSON.stringify({ ...prev, ...patch }));
+  } catch {}
+}
+
+function applyLocalWeatherState({ lat, lon, summary, days, url }) {
+  if (typeof lat === 'number' && typeof lon === 'number') {
+    WX_PRESETS.local.url = url || `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}`;
+  }
+  if (Array.isArray(days) && days.length >= 3) WX_PRESETS.local.days = days;
+  if (summary) WX_PRESETS.local.summary = summary;
+}
+
+async function fetchWeatherByCoords(lat, lon) {
+  const url = `https://www.windy.com/${lat.toFixed(3)}/${lon.toFixed(3)}`;
+  WX_PRESETS.local.url = url;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=3`);
+    const d = await r.json();
+    if (d?.daily?.temperature_2m_min?.length >= 3) {
+      const labels = ['今日', '明日', '後日'];
+      const days = [0, 1, 2].map((i) => [
+        labels[i],
+        `${Math.round(d.daily.temperature_2m_min[i])}–${Math.round(d.daily.temperature_2m_max[i])}°C`,
+        wmoDesc(d.daily.weathercode[i])
+      ]);
+      const summary = `${days[0][1]} ${days[0][2]}`;
+      applyLocalWeatherState({ lat, lon, summary, days, url });
+      writeLocalCache({ lat, lon, summary, days, url, ts: Date.now() });
+      renderWxHost();
+    }
+  } catch {
+    if (!readLocalCache()?.days) {
       WX_PRESETS.local.summary = '離線或無法連線';
       renderWxHost();
     }
-  }, () => {
-    WX_PRESETS.local.summary = '未授權定位';
+  }
+}
+
+function requestAndUpdateLocation({ manual = false } = {}) {
+  if (!navigator.geolocation) return;
+  if (!manual && localFetched) return;
+  localFetched = true;
+  if (manual) {
+    WX_PRESETS.local.summary = '定位更新中…';
     renderWxHost();
-  }, { timeout: 6000 });
+  }
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      try { localStorage.setItem(WX_GEO_PREF_KEY, 'granted'); } catch {}
+      const { latitude: lat, longitude: lon } = pos.coords;
+      await fetchWeatherByCoords(lat, lon);
+    },
+    (err) => {
+      if (err && err.code === 1) {
+        try { localStorage.setItem(WX_GEO_PREF_KEY, 'denied'); } catch {}
+        WX_PRESETS.local.summary = '未授權定位';
+      } else if (!readLocalCache()) {
+        WX_PRESETS.local.summary = '定位逾時';
+      }
+      renderWxHost();
+    },
+    { timeout: 6000, maximumAge: 600000 }
+  );
+}
+
+function fetchLocalWeather() {
+  const cached = readLocalCache();
+  if (cached) {
+    applyLocalWeatherState(cached);
+    const isStale = !cached.ts || (Date.now() - cached.ts > 1800000);
+    if (isStale && navigator.onLine !== false) {
+      fetchWeatherByCoords(cached.lat, cached.lon);
+    }
+    return;
+  }
+  const pref = (() => {
+    try { return localStorage.getItem(WX_GEO_PREF_KEY) || ''; } catch { return ''; }
+  })();
+  if (pref === 'denied') {
+    WX_PRESETS.local.summary = '未授權定位（點定位可重試）';
+    return;
+  }
+  requestAndUpdateLocation({ manual: false });
 }
 
 export function renderWxHost() {
@@ -104,6 +174,7 @@ export function renderWxHost() {
           </tbody>
         </table>
         <div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="sr-btn" data-wx-relocate="1" title="移動到新城市時可手動更新現地座標">📍 重新取得現地定位</button>
           <span class="muted" style="font-size:12px;font-weight:700">快速新增城市：</span>
           ${Object.values(WX_PRESETS).filter((p) => !wxIds.includes(p.id)).map((p) => `<button type="button" class="sr-btn wx-add-pill" data-wx-add="${p.id}">＋ ${p.name}</button>`).join('') || '<span class="muted" style="font-size:12px">全部內建城市已加入</span>'}
         </div>
@@ -127,6 +198,9 @@ export function renderWxHost() {
     saveWx();
     renderWxHost();
   }));
+  host.querySelector('[data-wx-relocate]')?.addEventListener('click', () => {
+    requestAndUpdateLocation({ manual: true });
+  });
   host.querySelectorAll('[data-wx-add]').forEach((b) => b.addEventListener('click', () => {
     const id = b.dataset.wxAdd;
     if (id && !wxIds.includes(id)) {
