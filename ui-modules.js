@@ -553,7 +553,6 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             <button type="button" class="mode-menu-item ${calRange.mode === 'custom' ? 'active' : ''}" data-cal-mode="custom">自訂起訖日</button>
           </div>
         </div>
-        <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
         ${!readOnly ? `
           <div class="mode-menu-wrap">
             <button type="button" id="presetModeBtn" class="sr-btn chip" aria-expanded="false" aria-haspopup="menu" title="點一次展開情境模式選單，再點一次切換">
@@ -568,6 +567,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             </div>
           </div>
         ` : ''}
+        <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
       </div>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs" style="width:100%;margin-top:4px">

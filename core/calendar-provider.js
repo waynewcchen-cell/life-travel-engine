@@ -73,27 +73,38 @@ export async function fetchNasJsonConditional(baseUrl, path, { timeoutMs = REQUE
 /**
  * 單向讀取 Google Apps Script Web App（比照滑雪 App 單向同步，完全唯讀不異動原行事曆）
  */
-export async function pullCalendarFromGas(gasUrl, { readonly = false, days = 60, timeoutMs = 9000 } = {}) {
+export async function pullCalendarFromGas(gasUrl, { readonly = false, days = 180, pastDays = 7, includeHidden = true, timeoutMs = 15000 } = {}) {
   const raw = String(gasUrl || '').trim();
-  if (!raw) return { ok: false, reason: 'NO_GAS_URL', events: [] };
+  if (!raw) return { ok: false, reason: 'NO_GAS_URL', events: [], calendars: [], scriptVersion: 0 };
 
   const sep = raw.includes('?') ? '&' : '?';
-  const url = `${raw}${sep}days=${encodeURIComponent(days)}${readonly ? '&mode=readonly' : ''}`;
+  const qs = [
+    `days=${encodeURIComponent(days)}`,
+    `pastDays=${encodeURIComponent(pastDays)}`,
+    `includeHidden=${includeHidden ? '1' : '0'}`,
+    readonly ? 'mode=readonly' : ''
+  ].filter(Boolean).join('&');
+  const url = `${raw}${sep}${qs}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, { method: 'GET', signal: controller.signal, cache: 'no-store' });
-    if (!res.ok) return { ok: false, reason: `HTTP_${res.status}`, events: [] };
+    if (!res.ok) return { ok: false, reason: `HTTP_${res.status}`, events: [], calendars: [], scriptVersion: 0 };
     const data = await res.json();
     const list = Array.isArray(data?.events) ? data.events : [];
+    const calendars = Array.isArray(data?.calendars) ? data.calendars : [];
+    const hasCalName = list.some((e) => e && e.calendarName);
+    const scriptVersion = Number(data?.version || (hasCalName ? 2 : 1));
     return {
       ok: true,
       generatedAt: data?.generatedAt || new Date().toISOString(),
-      events: list
+      events: list,
+      calendars,
+      scriptVersion
     };
   } catch (err) {
-    return { ok: false, reason: err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR', events: [] };
+    return { ok: false, reason: err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR', events: [], calendars: [], scriptVersion: 0 };
   } finally {
     clearTimeout(timer);
   }

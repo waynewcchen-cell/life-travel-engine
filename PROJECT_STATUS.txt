@@ -86,3 +86,13 @@
 ## v32.17 (2026-12-27 12:48，已正式部署至 GitHub Pages) — iOS 表單欄位對齊修復與全面發布
 - **iOS Safari 表單對齊修復**：`.v25-row2` 採 `minmax(0, 1fr)` 雙欄並限定 `min-width: 0`，統一輸入框／日期／時間／下拉選單為 `40px` 等高＋`-webkit-appearance: none`，移除多行標籤換行造成的垂直錯位。
 - **正式發布**：移除「本機預覽」標記並升版至 `v32.17`（`sw.js` `life-engine-v32.17`），透過 `%TEMP%` 隔離 clone 推送至 `waynewcchen-cell/life-travel-engine`（GitHub Pages）。
+
+## v32.18 (2026-12-27 13:10，已正式部署至 GitHub Pages) — 極簡單排表頭、高頻優先按鈕配置與 Google 全日曆同步升級
+- **極簡通用行事曆表頭**：
+  - 移除頂部橫幅的「❄️ 雪況」與「Life Travel Engine · 雙向行事曆 & 旅程包」標籤，還原清爽全景視覺。
+  - 移除表頭的標題名稱、頂部版本號（版本號僅保留於頁尾）與冗長 `Offline · Cached` 文字膠囊，將低頻「👤 視角切換」收進設定抽屜。
+  - 依使用頻率與重要性重排單排 Sticky 表頭：左側「品牌標記 ＋ 成員 ＋ **`＋ 新增`** 主按鈕」；右側「**`↻`（一鍵立即同步 Google 行事曆＋狀態燈點）** → **`☀️ 光線`** → **`⚙️ 設定`**」；下方篩選列依頻率排為「時間區間 → 情境模式 → 調整版面」。
+- **Google 行事曆全同步升級**：
+  - 前端 `pullCalendarFromGas` 擴大為拉取**過去 7 天～未來 180 天**並帶 `includeHidden=1`，點擊表頭 `↻` 立即觸發 Google 行事曆同步並於頁尾更新同步筆數；設定抽屜新增已同步日曆明細與舊版 Apps Script 偵測提示。
+  - 升級 [nas-server/gcal-readonly-sync.gs](./nas-server/gcal-readonly-sync.gs) 至 **v3**（`CalendarApp.getAllCalendars()` 含隱藏與共同日曆、支援最長 365 天與回傳日曆清單），供使用者於 Google Apps Script 一鍵更新部署。
+- **行動端修訂視窗優化**：`.v25-modal` 加上 Sticky 頂部關閉列與獨立流暢捲動（`max-height: 86dvh`、`overscroll-behavior: contain`）。
