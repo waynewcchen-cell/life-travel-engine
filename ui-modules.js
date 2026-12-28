@@ -628,7 +628,24 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     calCatMap.get(name).count += 1;
   });
   const calCategories = Array.from(calCatMap.values());
-  const isThirdPartyCal = (name) => /(community\s*events|\bpta\b|boosters|high\s*school|middle\s*school|elementary\s*school|lunar\s*birthday|月相|節氣|public\s*holiday|holidays)/i.test(String(name || ''));
+  // User Profile Scope: 「FAMILY + 使用者自己」預設核心來源對應（後續 Tammy 切換時可無縫對應）
+  const USER_CALENDAR_SCOPE_MAP = {
+    wayne: {
+      label: 'Wayne',
+      personalPatterns: [/^(私人|個人|primary|手動新增)$/i, /family|家庭/i, /weichung\s*chen/i]
+    },
+    tammy: {
+      label: 'Tammy',
+      personalPatterns: [/^(私人|個人|primary|手動新增)$/i, /family|家庭/i, /\btammy\b|\bhsin\b/i]
+    }
+  };
+  const activeProfileKey = String(settings?.user || 'wayne').trim().toLowerCase();
+  const activeScopeProfile = USER_CALENDAR_SCOPE_MAP[activeProfileKey] || USER_CALENDAR_SCOPE_MAP.wayne;
+  const isCorePersonalOrFamilyCal = (name) => {
+    const clean = String(name || '').trim();
+    return activeScopeProfile.personalPatterns.some((re) => re.test(clean));
+  };
+  const isThirdPartyCal = (name) => !isCorePersonalOrFamilyCal(name);
   const showThirdParty = localStorage.getItem('life_cal_show_thirdparty_v1') === '1';
   const coreCalCategories = calCategories.filter((c) => !isThirdPartyCal(c.name));
   const thirdPartyCalCategories = calCategories.filter((c) => isThirdPartyCal(c.name));

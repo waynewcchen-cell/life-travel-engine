@@ -687,7 +687,7 @@ let _tripSnapshotMeta = null;
 async function loadTripSnapshotFallback() {
   if (_tripSnapshotMeta) return _tripSnapshotMeta;
   try {
-    const res = await fetch('./data/trip-snapshot.json?v=32.34', { cache: 'no-store' });
+    const res = await fetch('./data/trip-snapshot.json?v=32.35', { cache: 'no-store' });
     if (!res.ok) return null;
     const data = await res.json();
     if (!data || !data.snapshotAt) return null;
@@ -2022,7 +2022,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v32.34 · 2026/12/29${syncStr}（本機預覽）`;
+    const nextVer = `v32.35 · 2026/12/29${syncStr}（本機預覽）`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }
