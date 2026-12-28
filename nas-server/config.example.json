@@ -1,0 +1,22 @@
+{
+  "port": 8765,
+  "dataDir": "/volume1/homes/wayne/Drive/Travel/_engine-data",
+  "windowDays": 60,
+  "pinSha256": "9af15b336e6a9619928537df30b2e6a2376569fcf9d7e773eccede65606529a0",
+  "allowedOrigins": [
+    "http://localhost:8080",
+    "https://waynewcchen-cell.github.io"
+  ],
+  "calendars": [
+    {
+      "name": "家庭共用行事曆",
+      "privacy": "family",
+      "icsUrl": "https://calendar.google.com/calendar/ical/YOUR_CALENDAR_ID/private-XXXX/basic.ics"
+    },
+    {
+      "name": "Wayne 個人行事曆",
+      "privacy": "private",
+      "icsUrl": ""
+    }
+  ]
+}

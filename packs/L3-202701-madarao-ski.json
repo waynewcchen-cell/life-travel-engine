@@ -2,13 +2,58 @@
   {
     "id": "ev-madarao-br198",
     "packId": "L3-202701-madarao-ski",
-    "type": "transit",
-    "title": "長榮航空 TPE → NRT",
+    "type": "flight",
+    "title": "長榮航空 BR198 TPE T2 → NRT T1",
     "startAt": "2026-12-30T08:50:00+08:00",
     "endAt": "2026-12-30T12:55:00+09:00",
+    "location": "桃園國際機場 T2 → 成田國際機場 T1",
     "code": "BR198",
+    "bookingRef": "DL9GSQ / 594PWM",
+    "bookingGroups": [
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wei Chung", "seat": "21H" }, { "name": "Hsin", "seat": "21K" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Lin Haofan", "seat": "21J" }] }
+    ],
+    "note": "TPE T2 → NRT T1 · 08:50–12:55｜訂位代號 DL9GSQ（Wei Chung 21H、Hsin 21K）｜訂位代號 594PWM（Lin Haofan 21J）",
     "visibility": "shared",
-    "updatedAt": "2026-12-25T08:00:00+08:00",
+    "updatedAt": "2026-12-28T01:15:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-br195",
+    "packId": "L3-202701-madarao-ski",
+    "type": "flight",
+    "title": "長榮航空 BR195 NRT T1 → TPE T2",
+    "startAt": "2027-01-08T20:20:00+09:00",
+    "endAt": "2027-01-08T23:25:00+08:00",
+    "location": "成田國際機場 T1 → 桃園國際機場 T2",
+    "code": "BR195",
+    "bookingRef": "DL9GSQ / 594PWM",
+    "bookingGroups": [
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wei Chung", "seat": "21J" }, { "name": "Hsin", "seat": "22K" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Lin Haofan", "seat": "22G" }] }
+    ],
+    "note": "NRT T1 → TPE T2 · 20:20–23:25｜訂位代號 DL9GSQ（Wei Chung 21J、Hsin 22K）｜訂位代號 594PWM（Lin Haofan 22G）",
+    "visibility": "shared",
+    "updatedAt": "2026-12-28T01:15:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-br215",
+    "packId": "L3-202701-madarao-ski",
+    "type": "flight",
+    "title": "長榮航空 BR215 TPE T2 → SIN T3",
+    "startAt": "2027-01-10T09:35:00+08:00",
+    "endAt": "2027-01-10T14:30:00+08:00",
+    "location": "桃園國際機場 T2 → 新加坡樟宜機場 T3",
+    "code": "BR215",
+    "bookingRef": "DL9GSQ / 594PWM",
+    "bookingGroups": [
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wei Chung", "seat": "46J" }, { "name": "Hsin", "seat": "46K" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Lin Haofan", "seat": "46H" }] }
+    ],
+    "note": "TPE T2 → SIN T3 · 09:35–14:30｜訂位代號 DL9GSQ（Wei Chung 46J、Hsin 46K）｜訂位代號 594PWM（Lin Haofan 46H）",
+    "visibility": "shared",
+    "updatedAt": "2026-12-28T01:15:00+08:00",
     "updatedBy": "wayne"
   },
   {

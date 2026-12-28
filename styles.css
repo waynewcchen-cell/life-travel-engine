@@ -2094,16 +2094,38 @@ html[data-sky="night"] .day-block > .day-gutter {
 .puzzle-card.p-node:nth-child(even) { --gdir: 315deg; }
 .puzzle-card.p-node + .puzzle-card.p-node { margin-top: -8px !important; }
 .puzzle-card.p-node:last-child { border-radius: 16px !important; padding-bottom: 0 !important; }
+/* ===== 16 canonical categories (pastel light gradients for dawn/day/dusk) + legacy alias compatibility ===== */
+.puzzle-card.p-node[data-type="ground_transfer"],
+.puzzle-card.p-node[data-type="transfer"],
+.puzzle-card.p-node[data-type="transport"],
+.puzzle-card.p-node[data-type="transit"] { border-left-color: #0d9488 !important; background: linear-gradient(var(--gdir), #ccf7f1 0%, #ffffff 66%) !important; }
 .puzzle-card.p-node[data-type="flight"] { border-left-color: #026aa2 !important; background: linear-gradient(var(--gdir), #d8f0ff 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="transfer"] { border-left-color: #0d9488 !important; background: linear-gradient(var(--gdir), #ccf7f1 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="stay"] { border-left-color: #15803d !important; background: linear-gradient(var(--gdir), #d4f7df 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="dining"] { border-left-color: #ea580c !important; background: linear-gradient(var(--gdir), #ffebd6 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="ski"] { border-left-color: #4338ca !important; background: linear-gradient(var(--gdir), #e0e7ff 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="family"] { border-left-color: #ca8a04 !important; background: linear-gradient(var(--gdir), #fef3c7 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="medical"] { border-left-color: #e11d48 !important; background: linear-gradient(var(--gdir), #ffe4e9 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="vehicle_care"],
+.puzzle-card.p-node[data-type="car"] { border-left-color: #0369a1 !important; background: linear-gradient(var(--gdir), #e0f2fe 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="wellness"],
+.puzzle-card.p-node[data-type="beauty"] { border-left-color: #db2777 !important; background: linear-gradient(var(--gdir), #fce7f3 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="medical_prep"],
+.puzzle-card.p-node[data-type="medical"],
+.puzzle-card.p-node[data-type="option"] { border-left-color: #e11d48 !important; background: linear-gradient(var(--gdir), #ffe4e9 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="school_youth"],
+.puzzle-card.p-node[data-type="school"] { border-left-color: #4f46e5 !important; background: linear-gradient(var(--gdir), #e0e7ff 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="business_work"] { border-left-color: #334155 !important; background: linear-gradient(var(--gdir), #e2e8f0 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="personal_civic"],
 .puzzle-card.p-node[data-type="civic"] { border-left-color: #7c3aed !important; background: linear-gradient(var(--gdir), #ede9fe 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="milestone_reminder"] { border-left-color: #d97706 !important; background: linear-gradient(var(--gdir), #ffedd5 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="social_gathering"],
+.puzzle-card.p-node[data-type="family"] { border-left-color: #ca8a04 !important; background: linear-gradient(var(--gdir), #fef3c7 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="dining"],
+.puzzle-card.p-node[data-type="food"] { border-left-color: #ea580c !important; background: linear-gradient(var(--gdir), #ffebd6 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="lodging"],
+.puzzle-card.p-node[data-type="stay"],
+.puzzle-card.p-node[data-type="hotel"] { border-left-color: #15803d !important; background: linear-gradient(var(--gdir), #d4f7df 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="performance"] { border-left-color: #a21caf !important; background: linear-gradient(var(--gdir), #fae8ff 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="sightseeing"],
 .puzzle-card.p-node[data-type="attraction"] { border-left-color: #9333ea !important; background: linear-gradient(var(--gdir), #f3e8ff 0%, #ffffff 66%) !important; }
-.puzzle-card.p-node[data-type="option"] { border-left-color: #64748b !important; background: linear-gradient(var(--gdir), #f1f5f9 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="themepark_ski"],
+.puzzle-card.p-node[data-type="ski"] { border-left-color: #4338ca !important; background: linear-gradient(var(--gdir), #e0e7ff 0%, #ffffff 66%) !important; }
+.puzzle-card.p-node[data-type="shopping"] { border-left-color: #0f766e !important; background: linear-gradient(var(--gdir), #ccfbf1 0%, #ffffff 66%) !important; }
 
 .puzzle-card.p-node.is-active,
 .puzzle-card.p-node.is-open {
@@ -2400,15 +2422,73 @@ html[data-sky="night"] .fx-val-input {
   margin-top: 8px;
 }
 
-/* ===== v29.4: Visual Polish — Crisp Dark Indigo Titles & Zero Button Overflow ===== */
-html[data-sky="night"] .puzzle-card.p-node .c-title,
-html[data-sky="night"] .puzzle-card.p-node .trip-title,
-html[data-sky="night"] .puzzle-card.cal-type-family .trip-title,
-html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title,
+/* ===== v29.4 / v32.27: 4-Sky High-Contrast Card Titles & Surfaces (zero dark-on-dark) ===== */
+html:not([data-sky="night"]) .puzzle-card.p-node .c-title,
+html:not([data-sky="night"]) .puzzle-card.p-node .trip-title,
+html:not([data-sky="night"]) .puzzle-card.cal-type-family .trip-title,
+html:not([data-sky="night"]) .puzzle-card.cal-type-personal .trip-title,
 .puzzle-card.p-node .c-title,
 .puzzle-card.p-node .trip-title {
   color: #1e235c !important;
   font-weight: 900 !important;
+}
+
+/* Night mode: high-contrast dark tinted surfaces + crisp bright white titles across all 16 categories */
+html[data-sky="night"] .puzzle-card.p-node {
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  background: linear-gradient(var(--gdir), rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.94) 72%) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node .c-title,
+html[data-sky="night"] .puzzle-card.p-node .trip-title,
+html[data-sky="night"] .puzzle-card.cal-type-family .trip-title,
+html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title {
+  color: #f8fafc !important;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.65);
+}
+html[data-sky="night"] .puzzle-card.p-node .c-time,
+html[data-sky="night"] .puzzle-card.p-node .trip-time,
+html[data-sky="night"] .puzzle-card.p-node .trip-meta {
+  color: #cbd5e1 !important;
+}
+html[data-sky="night"] .puzzle-card.p-node .p-bg-img {
+  opacity: 0.48 !important;
+}
+html[data-sky="night"] .puzzle-card.p-node[data-type="ground_transfer"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="transfer"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="transport"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="transit"] { background: linear-gradient(var(--gdir), rgba(13, 148, 136, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="flight"] { background: linear-gradient(var(--gdir), rgba(2, 106, 162, 0.36) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="vehicle_care"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="car"] { background: linear-gradient(var(--gdir), rgba(3, 105, 161, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="wellness"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="beauty"] { background: linear-gradient(var(--gdir), rgba(219, 39, 119, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="medical_prep"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="medical"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="option"] { background: linear-gradient(var(--gdir), rgba(225, 29, 72, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="school_youth"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="school"] { background: linear-gradient(var(--gdir), rgba(79, 70, 229, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="business_work"] { background: linear-gradient(var(--gdir), rgba(71, 85, 105, 0.42) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="personal_civic"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="civic"] { background: linear-gradient(var(--gdir), rgba(124, 58, 237, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="milestone_reminder"] { background: linear-gradient(var(--gdir), rgba(217, 119, 6, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="social_gathering"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="family"] { background: linear-gradient(var(--gdir), rgba(202, 138, 4, 0.30) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="dining"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="food"] { background: linear-gradient(var(--gdir), rgba(234, 88, 12, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="lodging"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="stay"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="hotel"] { background: linear-gradient(var(--gdir), rgba(21, 128, 61, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="performance"] { background: linear-gradient(var(--gdir), rgba(162, 28, 175, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="sightseeing"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="attraction"] { background: linear-gradient(var(--gdir), rgba(147, 51, 234, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="themepark_ski"],
+html[data-sky="night"] .puzzle-card.p-node[data-type="ski"] { background: linear-gradient(var(--gdir), rgba(67, 56, 202, 0.36) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node[data-type="shopping"] { background: linear-gradient(var(--gdir), rgba(15, 118, 110, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node .mpill {
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
 }
 
 /* Guarantee zero button text overflow across all pills & controls */
@@ -3010,8 +3090,7 @@ html[data-sky="night"] .cal-range-bar.pinned-combined-bar .pinned-inline-text {
 }
 
 /* E. 星夜模式：滑雪 App 同款柔和冰晶青（夜間護眼＋深藍黑字高對比） */
-html[data-sky="night"] #tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node),
-html[data-sky="night"] #tabMountPoint .desk-inspector-card,
+html[data-sky="night"] #tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner):not(.p-node):not(.desk-inspector-card),
 html[data-sky="night"] #tabMountPoint .cpn-wallet-card,
 html[data-sky="night"] #tabMountPoint .exp-item {
   background: linear-gradient(160deg, #e2f4f8 0%, #d1ebf2 56%, #c3e2ec 100%) !important;
@@ -3209,6 +3288,40 @@ html[data-sky="night"] #settingsDrawer .settings-head {
   animation: cardDraw 0.3s cubic-bezier(0.22, 1.08, 0.36, 1);
 }
 
+.leaflet-container {
+  touch-action: none;
+}
+
+/* v32.24: Month-Grid Calendar Mode */
+.mcal-wrap { display: grid; gap: 8px; }
+.mcal-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.mcal-dow span { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--muted); padding: 4px 0; }
+.mcal-cell {
+  position: relative;
+  min-height: 54px;
+  padding: 5px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  cursor: pointer;
+  font: inherit;
+}
+.mcal-cell.is-empty { background: transparent; border-color: transparent; cursor: default; }
+.mcal-cell.is-today { border-color: #0284c7; box-shadow: inset 0 0 0 1px #0284c7; }
+.mcal-cell.is-selected { background: #e0f2fe !important; border-color: #0284c7 !important; font-weight: 900; }
+.mcal-cell.is-off { background: rgba(254, 226, 226, 0.55); }
+.mcal-num { font-size: 12px; font-weight: 800; line-height: 1; }
+.mcal-flag { font-size: 9px; font-weight: 800; color: #b91c1c; line-height: 1; }
+.mcal-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; }
+.mcal-dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; }
+
 /* 尊重系統減少動態偏好（兼顧省電與舒適度） */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -3284,4 +3397,306 @@ html[data-sky="night"] #settingsDrawer .settings-head {
   height: 8px;
   border-radius: 50%;
   flex: none;
+}
+
+/* ===== Phase 4 Contract: Thumbnail Scrim, Inspector Focal Safe-Zone & Starlight Dark Tokens ===== */
+
+/* 1. Day-mode left gradient scrim + title boundary cushion so long titles stay crisp over dark images */
+html:not([data-sky="night"]) .puzzle-card.p-node .p-bg-img::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(248, 251, 255, 0.96) 0%,
+    rgba(248, 251, 255, 0.88) 42%,
+    rgba(248, 251, 255, 0.42) 68%,
+    rgba(248, 251, 255, 0.04) 100%
+  );
+  pointer-events: none;
+}
+.puzzle-card.p-node .c-main {
+  position: relative;
+  z-index: 2;
+  max-width: calc(100% - 76px);
+  padding-right: 10px;
+}
+
+/* 2. Detail banner (#v25DeskInspector) focal anchor & dark-scrim floating pills */
+#v25DeskInspector .insp-photo {
+  position: relative;
+  overflow: hidden;
+}
+#v25DeskInspector .insp-photo[data-focal="top"] img {
+  object-position: center 14%;
+}
+#v25DeskInspector .insp-photo[data-focal="center"] img {
+  object-position: center center;
+}
+#v25DeskInspector .insp-tl-row {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 92px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  z-index: 3;
+}
+#v25DeskInspector .insp-badge,
+#v25DeskInspector .insp-tl-row .edit-time-pill,
+#v25DeskInspector .swap-img-pill {
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  text-shadow: none !important;
+}
+#v25DeskInspector .swap-img-pill {
+  top: 10px !important;
+  right: 10px !important;
+  bottom: auto !important;
+}
+
+/* 3. Structured PNR bookingGroups card inside #v25DeskInspector */
+.insp-booking-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.insp-pnr-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(2, 132, 199, 0.22);
+}
+.insp-pnr-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0284c7;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+}
+.insp-pax-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.insp-field {
+  border: 1px solid rgba(14, 76, 122, 0.22);
+  background: #ffffff;
+  color: #0f172a;
+}
+
+/* 4. Starlight / Night mode unified dark semantic surface for #v25DeskInspector */
+html[data-sky="night"] #tabMountPoint #v25DeskInspector.desk-inspector-card.card,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card,
+html[data-sky="night"] #v25DeskInspector {
+  background: linear-gradient(165deg, #0f1f3a 0%, #13284a 60%, #0d1b33 100%) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(125, 211, 252, 0.26) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.85) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.16),
+    0 16px 34px -6px rgba(2, 8, 23, 0.65) !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-title-row,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-sec-label {
+  color: #f8fafc !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-loc-row,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .muted,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .trip-note {
+  color: #cbd5e1 !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-info-note {
+  background: rgba(15, 23, 42, 0.56) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(125, 211, 252, 0.24) !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-pnr-group {
+  background: rgba(14, 165, 233, 0.14) !important;
+  border-color: rgba(125, 211, 252, 0.28) !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-field {
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-field::placeholder {
+  color: #94a3b8 !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .code-copy-pill {
+  background: rgba(30, 58, 95, 0.78) !important;
+  color: #e0f2fe !important;
+  border-color: rgba(125, 211, 252, 0.35) !important;
+}
+html[data-sky="night"] #tabMountPoint #v25DeskInspector input#v25GearInput,
+html[data-sky="night"] #tabMountPoint #v25DeskInspector textarea#v25NoteInput,
+html[data-sky="night"] #tabMountPoint #v25DeskInspector .insp-field {
+  background: rgba(15, 23, 42, 0.82) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.36) !important;
+}
+html[data-sky="night"] #tabMountPoint #v25DeskInspector input#v25GearInput::placeholder,
+html[data-sky="night"] #tabMountPoint #v25DeskInspector textarea#v25NoteInput::placeholder {
+  color: #94a3b8 !important;
+}
+.mpill.ext-shared {
+  background: #e2e8f0 !important;
+  color: #1e293b !important;
+  border: 1px solid #94a3b8 !important;
+  font-weight: 700;
+}
+html[data-sky="night"] .mpill.ext-shared {
+  background: rgba(148, 163, 184, 0.26) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(203, 213, 225, 0.45) !important;
+}
+
+/* ===== Phase 5 Contract: external_shared WCAG Contrast & Inspector Cohesion ===== */
+
+/* Day mode external_shared cards: calm slate-white surface, crisp dark text */
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] {
+  background: linear-gradient(110deg, #f8fafc 0%, #eef2f7 68%, #e4eaf2 100%) !important;
+  color: #0f172a !important;
+  border-color: rgba(100, 116, 139, 0.28) !important;
+}
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] .c-title,
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] .trip-title {
+  color: #0f172a !important;
+}
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] .c-time,
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] .trip-time,
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] .muted {
+  color: #334155 !important;
+}
+html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_shared"] .p-bg-img::after {
+  background: linear-gradient(
+    90deg,
+    rgba(248, 250, 252, 0.96) 0%,
+    rgba(241, 245, 249, 0.86) 48%,
+    rgba(226, 232, 240, 0.34) 76%,
+    rgba(226, 232, 240, 0.08) 100%
+  ) !important;
+}
+
+/* Night mode external_shared cards: deep harmonious slate-blue surface, dark scrim, crisp light text */
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] {
+  background: linear-gradient(125deg, #132238 0%, #192b46 65%, #1e3352 100%) !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.32) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .c-title,
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .trip-title {
+  color: #f8fafc !important;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+}
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .c-time,
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .trip-time,
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .muted {
+  color: #cbd5e1 !important;
+}
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .p-bg-img {
+  opacity: 0.36 !important;
+  filter: saturate(0.75) brightness(0.78);
+}
+html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .p-bg-img::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(19, 34, 56, 0.96) 0%,
+    rgba(19, 34, 56, 0.84) 50%,
+    rgba(25, 43, 70, 0.38) 80%,
+    rgba(30, 51, 82, 0.14) 100%
+  );
+  pointer-events: none;
+}
+
+/* #v25DeskInspector banner cohesion for external_shared */
+html:not([data-sky="night"]) #v25DeskInspector .insp-photo[data-calendar-scope="external_shared"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(226, 232, 240, 0.22) 0%, rgba(148, 163, 184, 0.18) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+html[data-sky="night"] #v25DeskInspector .insp-photo[data-calendar-scope="external_shared"] img {
+  filter: brightness(0.58) saturate(0.8) contrast(1.06);
+}
+html[data-sky="night"] #v25DeskInspector .insp-photo[data-calendar-scope="external_shared"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.56) 0%, rgba(30, 41, 59, 0.38) 55%, rgba(15, 31, 58, 0.72) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+#v25DeskInspector .insp-photo .swap-img-pill {
+  z-index: 3;
+}
+
+/* Ensure right-edge calendar badge label always remains crisp */
+.puzzle-card.p-node .cal-right-badge {
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+}
+
+/* ===== Phase 6 Contract: external_shared Compact Header, Integrated Packing Footer & Footer Contrast ===== */
+#v25DeskInspector .insp-photo[data-photo-collapsed="1"] {
+  height: auto !important;
+  min-height: 44px !important;
+  aspect-ratio: auto !important;
+  padding: 8px 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  background: rgba(226, 232, 240, 0.55) !important;
+  border-bottom: 1px solid rgba(100, 116, 139, 0.22) !important;
+}
+html[data-sky="night"] #v25DeskInspector .insp-photo[data-photo-collapsed="1"] {
+  background: rgba(15, 23, 42, 0.56) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.24) !important;
+}
+#v25DeskInspector .insp-photo[data-photo-collapsed="1"] img,
+#v25DeskInspector .insp-photo[data-photo-collapsed="1"]::after,
+#v25DeskInspector .insp-photo[data-photo-collapsed="1"] .swap-img-pill {
+  display: none !important;
+}
+#v25DeskInspector .insp-photo[data-photo-collapsed="1"] .insp-tl-row {
+  position: static !important;
+  right: auto !important;
+  width: 100%;
+  gap: 6px;
+}
+
+.insp-packing-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(100, 116, 139, 0.32);
+}
+html[data-sky="night"] .insp-packing-footer {
+  border-top-color: rgba(148, 163, 184, 0.28);
+}
+
+footer.app-ver,
+footer.app-ver #appVerText {
+  color: #334155 !important;
+}
+html[data-sky="night"] footer.app-ver,
+html[data-sky="night"] footer.app-ver #appVerText {
+  color: #cbd5e1 !important;
 }

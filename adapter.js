@@ -17,6 +17,18 @@ export function cleanCalendarNote(raw) {
   s = s.replace(/To see detailed information for automatically created events[\s\S]*?(https?:\/\/mail\.google\.com\/\S+)?/gi, '');
   s = s.replace(/https?:\/\/g\.co\/calendar\S*/gi, '');
   s = s.replace(/https?:\/\/mail\.google\.com\/mail\S*/gi, '');
+  // Convert HTML line breaks/paragraphs to spaces, strip all HTML tags, and decode common entities
+  s = s.replace(/<br\s*\/?>/gi, ' · ');
+  s = s.replace(/<\/?(?:p|div|li|tr|h[1-6])[^>]*>/gi, ' ');
+  s = s.replace(/<[^>]+>/g, '');
+  s = s
+    .replace(/&amp;/gi, '&')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+  s = s.replace(/(?:\s*·\s*)+/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, '');
   return s.replace(/\s+/g, ' ').trim();
 }
 
@@ -38,6 +50,8 @@ export function adaptDailyEvents(cacheData) {
       category: item.category || item.type || '行程',
       calendarName: calName,
       calendarColor: calColor,
+      calendarId: item.calendarId || item.calId || '',
+      calendarScope: item.calendarScope || '',
       scope: isPriv ? 'private' : 'shared',
       note: cleanCalendarNote(item.note || item.notes || ''),
       packing: Array.isArray(item.packing) ? item.packing : [],

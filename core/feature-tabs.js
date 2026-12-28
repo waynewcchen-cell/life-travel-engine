@@ -9,6 +9,7 @@ import { getStoredList, setStoredList } from './data-store.js';
 import { JAPAN_COUPONS_RAW, JAPAN_COUPONS_TRIP } from '../data/japan-coupons.js';
 import { renderOfficialBrandCover } from '../data/japan-coupon-brands.js';
 import { mountFxWidget } from './fx-widget.js';
+import { SAS_CALENDARS } from '../data/sas-school-calendars.js';
 
 const COUPON_MEDIA_BASE = 'https://waynewcchen-cell.github.io/japan-coupons/';
 
@@ -655,7 +656,8 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
     { id: 'packing', label: '🧳 行前與行李', show: isMicroVisible(settings, 'toolkit', 'packing') },
     { id: 'finance', label: '💴 旅費與分攤', show: isMicroVisible(settings, 'toolkit', 'finance') },
     { id: 'shopping', label: '🛍️ 採購清單', show: isMicroVisible(settings, 'toolkit', 'shopping') },
-    { id: 'cards', label: '🪪 旅途大字卡', show: isMicroVisible(settings, 'toolkit', 'cards') }
+    { id: 'cards', label: '🪪 旅途大字卡', show: isMicroVisible(settings, 'toolkit', 'cards') },
+    { id: 'schoolCal', label: '🏫 學校行事曆', show: true }
   ].filter((t) => t.show);
 
   if (!availableSubtabs.length) {
@@ -691,6 +693,60 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
     else if (activeSub === 'finance') bodyHtml = buildFinanceHtml(readOnly, { finCur, finCat, finPayer, finSplitType, finParticipants, finDraftTitle, finDraftAmt, finFormOpen, finFxOpen, finSettleCur });
     else if (activeSub === 'shopping') bodyHtml = buildShoppingHtml(readOnly);
     else if (activeSub === 'cards') bodyHtml = buildCardsHtml(readOnly);
+    else if (activeSub === 'schoolCal') {
+      const yr = localStorage.getItem('life_sas_cal_year') || '2026-27';
+      const kindFilter = localStorage.getItem('life_sas_cal_kind') || 'all';
+      const sasViewMode = localStorage.getItem('life_sas_cal_view') === 'pdf' ? 'pdf' : 'list';
+      const cal = SAS_CALENDARS[yr] || SAS_CALENDARS['2026-27'];
+      const pdfRel = yr === '2027-28' ? './docs/sas-2027-28.pdf' : './docs/sas-2026-27.pdf';
+      const kindLabels = { all: '全部', holiday: '假期', break: '長假', inservice: '師資進修', conf: '家長會', late: '晚到', early: '早退', event: '活動' };
+      const rows = cal.events.filter((ev) => kindFilter === 'all' || ev.kind === kindFilter);
+      const badgeColors = {
+        holiday: '#0f172a', break: '#991b1b', inservice: '#0e7490', conf: '#7c2d12',
+        late: '#d97706', early: '#ca8a04', milestone: '#15803d', event: '#4f46e5', orientation: '#0d9488'
+      };
+      bodyHtml = `
+        <section class="card" style="display:grid;gap:10px;padding:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0;font-size:16px">🏫 Singapore American School 行事曆</h3>
+              <div class="muted" style="font-size:11.5px;margin-top:2px">${esc(cal.label)}（${esc(cal.updated)}）· 供查閱及輔助判斷上課日／課後活動</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${Object.keys(SAS_CALENDARS).map((k) => `<button type="button" class="sr-btn sas-yr-btn ${k === yr ? 'active' : ''}" data-sas-yr="${k}">${esc(SAS_CALENDARS[k].label)}</button>`).join('')}
+              <button type="button" class="sr-btn sas-view-btn ${sasViewMode === 'list' ? 'active' : ''}" data-sas-view="list">☰ 條列</button>
+              <button type="button" class="sr-btn sas-view-btn ${sasViewMode === 'pdf' ? 'active' : ''}" data-sas-view="pdf">📄 原版 PDF</button>
+            </div>
+          </div>
+          ${sasViewMode === 'pdf' ? `
+            <div style="display:grid;gap:8px">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <a class="btn primary" href="${pdfRel}" target="_blank" rel="noopener">↗ 新視窗開啟 ${esc(cal.label)} PDF</a>
+                <label class="sr-btn" style="cursor:pointer">📂 開啟本機 PDF 檔<input type="file" id="sasLocalPdfIn" accept="application/pdf" style="display:none" /></label>
+                <span class="muted" style="font-size:11.5px">（將 PDF 放進 <code>docs/sas-${yr}.pdf</code> 即可離線永久內嵌）</span>
+              </div>
+              <div id="sasPdfMissingNotice" class="hidden" style="padding:18px;border-radius:12px;border:1px dashed var(--line-strong);background:rgba(15,23,42,0.04);font-size:13px;line-height:1.6">
+                <strong>📭 尚未放入離線原版 PDF 檔</strong><br>
+                請將檔案放到 <code>life-travel-engine/docs/sas-${yr}.pdf</code>，或直接點上方「<strong>📂 開啟本機 PDF 檔</strong>」立即預覽；亦可切回「<strong>☰ 條列</strong>」查閱已完整建檔的假期、長假與進修日。
+              </div>
+              <iframe id="sasPdfFrame" src="${pdfRel}" title="SAS ${esc(cal.label)} PDF" style="width:100%;height:70vh;border:1px solid var(--line-strong);border-radius:12px;background:#f8fafc"></iframe>
+            </div>
+          ` : `
+            <div class="chips">
+              ${Object.entries(kindLabels).map(([k, lbl]) => `<button type="button" class="sr-btn chip sas-kind-btn ${k === kindFilter ? 'active' : ''}" data-sas-kind="${k}">${lbl}</button>`).join('')}
+            </div>
+            <div style="display:grid;gap:6px">
+              ${rows.map((ev) => `
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(15,23,42,0.04);border-left:4px solid ${badgeColors[ev.kind] || '#64748b'}">
+                  <span class="mono" style="font-size:12px;font-weight:800;white-space:nowrap;min-width:118px">${esc(ev.start === ev.end ? ev.start.slice(5) : `${ev.start.slice(5)} ~ ${ev.end.slice(5)}`)}</span>
+                  <span style="flex:1;font-size:13px;font-weight:600">${esc(ev.label)}</span>
+                  ${ev.noSchool ? '<span style="font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:999px;background:#fee2e2;color:#991b1b;white-space:nowrap">停課</span>' : ''}
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>`;
+    }
 
     mountEl.innerHTML = navHtml + bodyHtml;
 
@@ -718,6 +774,41 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
     });
     else if (activeSub === 'shopping') bindShoppingEvents(mountEl, render, readOnly);
     else if (activeSub === 'cards') bindCardsEvents(mountEl, render, readOnly);
+    else if (activeSub === 'schoolCal') {
+      mountEl.querySelectorAll('.sas-yr-btn').forEach((b) => b.addEventListener('click', () => {
+        localStorage.setItem('life_sas_cal_year', b.dataset.sasYr);
+        render();
+      }));
+      mountEl.querySelectorAll('.sas-view-btn').forEach((b) => b.addEventListener('click', () => {
+        localStorage.setItem('life_sas_cal_view', b.dataset.sasView);
+        render();
+      }));
+      mountEl.querySelectorAll('.sas-kind-btn').forEach((b) => b.addEventListener('click', () => {
+        localStorage.setItem('life_sas_cal_kind', b.dataset.sasKind);
+        render();
+      }));
+      const pdfFrame = mountEl.querySelector('#sasPdfFrame');
+      const pdfNotice = mountEl.querySelector('#sasPdfMissingNotice');
+      if (pdfFrame && pdfFrame.getAttribute('src')?.startsWith('./docs/')) {
+        fetch(pdfFrame.getAttribute('src'), { method: 'HEAD' }).then((r) => {
+          if (!r.ok) {
+            pdfFrame.classList.add('hidden');
+            pdfNotice?.classList.remove('hidden');
+          }
+        }).catch(() => {
+          pdfFrame.classList.add('hidden');
+          pdfNotice?.classList.remove('hidden');
+        });
+      }
+      mountEl.querySelector('#sasLocalPdfIn')?.addEventListener('change', (e) => {
+        const f = e.target.files?.[0];
+        if (f && pdfFrame) {
+          pdfNotice?.classList.add('hidden');
+          pdfFrame.classList.remove('hidden');
+          pdfFrame.src = URL.createObjectURL(f);
+        }
+      });
+    }
   };
 
   render();

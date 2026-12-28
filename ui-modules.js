@@ -20,6 +20,13 @@ import {
   resolveLocationCoords
 } from './core/leaflet-map.js';
 import { initOutsideClickCollapse } from './core/ui-interactions.js';
+import { SAS_CALENDARS, isAfterSchoolActivityHint, getSasDayInfo } from './data/sas-school-calendars.js';
+import {
+  normalizeCanonicalType,
+  getCategoryLabel,
+  resolveMediaMatch,
+  resolveCalendarScope
+} from './core/media-resolver.js';
 
 export const BRAND_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/></svg>`;
 
@@ -160,18 +167,6 @@ function getHiddenEventIds() {
   } catch { return new Set(); }
 }
 
-const LEGACY_TYPE_ALIAS = {
-  transport: 'transfer',
-  hotel: 'stay',
-  food: 'dining'
-};
-
-function normalizeCanonicalType(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  return LEGACY_TYPE_ALIAS[s.toLowerCase()] || s;
-}
-
 function getEventOverridesMap() {
   try {
     const obj = JSON.parse(localStorage.getItem('life_event_overrides_v1') || '{}');
@@ -215,53 +210,103 @@ function renderCard(item, showMap, showQr, readOnly = false) {
 
   const visualLabel = pickCardVisual(item);
   const hasPass = Boolean(item.qrUrl || item.bookingRef || item.code || (item.note && /代碼|BR\d+|確認|[A-Z0-9]{5,}/.test(item.note)));
-  const explicitCat = normalizeCanonicalType(item._explicitType || (item.isCustom ? item.type : ''));
-  const catType = explicitCat || (() => {
-    const cleanCat = String(item.category || '').replace(/^L\d-[^\s]+/i, '');
-    const t = `${item.title || ''} ${item.location || ''} ${item.type || ''} ${cleanCat}`.toLowerCase();
-    if (/接機|送機|接送|包車|專車|transfer|transport|\bbus\b|willer|shinkansen|hakutaka|はくたか|n'ex|narita\s*express|van|交通|巴士|客運|新幹線|高鐵/.test(t)) return 'transfer';
-    if (/flight|eva|\bbr\s?\d+|\bci\s?\d+|\bjx\s?\d+|長榮|華航|航班|飛機|機票|\bkhh\b|\btpe\b|\bnrt\b|\bhnd\b/.test(t)) return 'flight';
-    if (/dining|food|ramen|sushi|餐廳|晚餐|午餐|早餐|下午茶|拉麵|燒肉|壽司|すき焼き|しゃぶ|火鍋|dinner|lunch|breakfast|cafe/.test(t)) return 'dining';
-    if (/stay|hotel|mimaru|住宿|飯店|民宿|check-in/.test(t)) return 'stay';
-    if (/harry\s*potter|哈利波特|studio\s*tour|影城|樂園|disney|迪士尼|usj|環球影城|teamlab|晴空塔|skytree|東京鐵塔|tokyo\s*tower|水族館|動物園|博物館|美術館|展望台|觀光|景點|theme\s*park/.test(t)) return 'attraction';
-    if (/裝備|檢查|打包|行李|gear|packing|option/.test(t)) return 'option';
-    if (/ski|madarao|滑雪|斑尾|雪具/.test(t)) return 'ski';
-    if (/medical|clinic|dentist|醫療|診所|牙醫/.test(t)) return 'medical';
-    if (/civic|戶政|公證|銀行|公務|證件/.test(t)) return 'civic';
-    return calType === 'personal' ? 'civic' : 'family';
-  })();
-  const CAT_LABELS = {
-    flight: '航班',
-    transfer: '交通／接送',
-    stay: '住宿',
-    dining: '餐飲',
-    attraction: '景點／樂園',
-    ski: '滑雪',
-    family: '家庭／拜訪',
-    medical: '醫療',
-    civic: '公務／證件',
-    option: '裝備／備忘'
-  };
-  const customCatObj = getCustomEventCats().find((c) => c.id === catType);
-  const catLabel = CAT_LABELS[catType] || customCatObj?.label || '行程';
-  const mediaItem = {
+  const explicitRaw = item._explicitType || (item.isCustom ? item.type : '');
+  const explicitCat = normalizeCanonicalType(explicitRaw);
+  const customCats = getCustomEventCats();
+  const calScope = item.calendarScope || resolveCalendarScope(item);
+  const baseMediaItem = {
     ...item,
-    type: catType,
+    calendarScope: calScope,
+    type: explicitCat || item.type || '',
     _explicitType: explicitCat,
-    _typeEdited: Boolean(item._typeEdited || item.isCustom),
+    _typeEdited: Boolean(item._typeEdited || item.isCustom)
+  };
+  const resolved = resolveMediaMatch(baseMediaItem, calType);
+  const catType = resolved.category || (calType === 'personal' ? 'personal_civic' : 'social_gathering');
+  const customCatObj = customCats.find((c) => c.id === catType);
+  const catLabel = customCatObj?.label || getCategoryLabel(catType, customCats);
+  const mediaItem = {
+    ...baseMediaItem,
+    type: catType,
     _catLabel: catLabel
   };
   const bgImg = (typeof window.resolveEventBanner === 'function')
     ? window.resolveEventBanner(mediaItem, calType)
-    : './img/default-family.jpg';
+    : resolved.image;
   const timeLabel = item.time || '全天';
-  const isFallbackImg = bgImg.includes('default-visit.jpg') || bgImg.includes('default-family.jpg');
+  const isFallbackImg = resolved.isFallback && !resolved.manualLock;
 
   const calName = item.calendarName || (calType === 'personal' ? '私人' : '共用');
   const calColor = item.calendarColor || (calType === 'personal' ? '#8e24aa' : '#039be5');
 
+  const stripHtmlText = (raw) => String(raw || '')
+    .replace(/<br\s*\/?>/gi, ' · ')
+    .replace(/<\/?(?:p|div|li|tr|h[1-6])[^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/gi, '&').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/(?:\s*·\s*)+/g, ' · ')
+    .replace(/^[\s·]+|[\s·]+$/g, '')
+    .replace(/\s+/g, ' ').trim();
+
+  const safeNote = readOnly ? '' : stripHtmlText(item.note || '');
+  const hayForPills = `${item.title || ''} ${item.location || ''} ${safeNote}`;
+
+  // Option A (Flighty-style structured pills): max 3 concise key pills on collapsed banner
+  const bannerPills = [];
+  if (customCatObj) {
+    bannerPills.push(`<span class="mpill blue">🏷️ ${esc(customCatObj.label)}</span>`);
+  } else if (catType === 'external_shared') {
+    bannerPills.push('<span class="mpill ext-shared">外部共享</span>');
+  }
+  if (catType === 'flight') {
+    const termM = hayForPills.match(/\b(T[1-5](?:\s*(?:南翼|北翼|3F|4F))?|Terminal\s*[1-5])\b/i);
+    if (termM) bannerPills.push(`<span class="mpill ice">🛫 ${esc(termM[1])}</span>`);
+    const codeM = hayForPills.match(/\b([A-Z]{2}\s?\d{2,4})\b/);
+    if (codeM && !String(item.title || '').includes(codeM[1])) {
+      bannerPills.push(`<span class="mpill blue tnum">${esc(codeM[1])}</span>`);
+    }
+    if (!readOnly) {
+      if (item._flightPnr) {
+        bannerPills.push(`<span class="mpill amber tnum">PNR ${esc(item._flightPnr)}</span>`);
+      }
+      if (item._flightSeatsShort) {
+        bannerPills.push(`<span class="mpill green tnum">💺 ${esc(item._flightSeatsShort)}</span>`);
+      } else {
+        const seatM = safeNote.match(/(?:座位|Seat)[：:\s]*([0-9]{1,2}[A-K](?:\s*[,、]\s*[0-9]{1,2}[A-K])*)/i);
+        if (seatM) bannerPills.push(`<span class="mpill green tnum">💺 ${esc(seatM[1].slice(0, 18))}</span>`);
+      }
+    }
+  } else if (catType === 'transfer') {
+    const termM = hayForPills.match(/(成田\s*T\d(?:\s*\d號站牌)?|池袋西口(?:\s*\d號站牌)?|桃園\s*T\d|\d+號站牌)/i);
+    if (termM) bannerPills.push(`<span class="mpill ice">🚏 ${esc(termM[1])}</span>`);
+    if (!readOnly) {
+      const carSeatM = safeNote.match(/(\d+\s*號車\s*[0-9]+-[A-K]|\b\d{1,2}\s*車\s*\d{1,2}[A-K])/i);
+      if (carSeatM) bannerPills.push(`<span class="mpill green tnum">💺 ${esc(carSeatM[1])}</span>`);
+      const refM = safeNote.match(/(?:代碼|訂位編號|預約號碼|PNR|Ref)[：:\s]*([A-Z0-9-]{4,12})/i);
+      if (refM) bannerPills.push(`<span class="mpill amber tnum">#${esc(refM[1])}</span>`);
+    }
+  } else if (catType === 'stay') {
+    const ciM = safeNote.match(/(?:check-?in|入住)[：:\s]*(\d{1,2}:\d{2})/i);
+    if (ciM) bannerPills.push(`<span class="mpill green tnum">入住 ${esc(ciM[1])}</span>`);
+    if (!readOnly) {
+      const refM = safeNote.match(/(?:代碼|訂房編號|確認碼|Ref)[：:\s]*([A-Z0-9-]{4,14})/i);
+      if (refM) bannerPills.push(`<span class="mpill amber tnum">#${esc(refM[1])}</span>`);
+    }
+  }
+  if (bannerPills.length < 2 && item.location) {
+    const shortLoc = String(item.location).split(/[,，/｜;；(（]/)[0].trim().slice(0, 16);
+    if (shortLoc && !String(item.title || '').toLowerCase().includes(shortLoc.toLowerCase())) {
+      bannerPills.push(`<span class="mpill">📍 ${esc(shortLoc)}</span>`);
+    }
+  }
+  const pillsHtml = bannerPills.slice(0, 3).join('');
+
+  const bookingGroupsAttr = Array.isArray(item.bookingGroups) && item.bookingGroups.length
+    ? esc(JSON.stringify(item.bookingGroups))
+    : '';
   return `
-    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
+    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-calendar-scope="${esc(calScope)}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(safeNote)}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-media-tier="${esc(resolved.tier || '')}" data-media-source="${esc(resolved.source || '')}" data-media-file="${esc(bgImg)}" data-focal="${esc(resolved.focal || 'center')}" data-booking-groups="${bookingGroupsAttr}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
       <div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>
       <div class="p-hd">
         <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(mediaItem) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
@@ -270,7 +315,7 @@ function renderCard(item, showMap, showQr, readOnly = false) {
             <span class="c-time tnum">${esc(timeLabel)}</span>
             <h3 class="c-title trip-title">${esc(item.title)}</h3>
           </div>
-          ${(item.note || customCatObj) ? `<div class="c-pills">${customCatObj ? `<span class="mpill blue">🏷️ ${esc(customCatObj.label)}</span>` : ''}${item.note ? `<span class="mpill" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(item.note.slice(0, 72))}</span>` : ''}</div>` : ''}
+          ${pillsHtml ? `<div class="c-pills">${pillsHtml}</div>` : ''}
         </div>
         <span class="cal-right-badge" style="background:${esc(calColor)}" title="Google 行事曆分類：${esc(calName)}">${esc(calName)}</span>
       </div>
@@ -283,13 +328,13 @@ function renderCard(item, showMap, showQr, readOnly = false) {
             ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
             ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
           </div>
-          ${item.note ? `<p class="trip-note">${esc(item.note)}</p>` : ''}
+          ${safeNote ? `<p class="trip-note">${esc(safeNote)}</p>` : ''}
           <div class="card-actions btn-row">
             ${mapHtml}
             ${urlHtml}
             ${telHtml}
-        ${qrHtml}
-        ${(hasPass || showQr) ? `<button class="btn booking action-pass-bigcard-btn" type="button" data-title="${esc(item.title)}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-loc="${esc(item.location || '')}" data-note="${esc(item.note || '')}" data-url="${esc(item.url || item.officialUrl || '')}">🎫 票證大字卡</button>` : ''}
+        ${!readOnly ? qrHtml : ''}
+        ${!readOnly && (hasPass || showQr) ? `<button class="btn booking action-pass-bigcard-btn" type="button" data-title="${esc(item.title)}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-loc="${esc(item.location || '')}" data-note="${esc(safeNote)}" data-url="${esc(item.url || item.officialUrl || '')}">🎫 票證大字卡</button>` : ''}
         ${/東京|tokyo|成田|nrt|羽田|新宿|銀座|池袋|澀谷|上野|神田|斑尾|長野|日本|mimaru/i.test(`${item.title || ''} ${item.location || ''}`) ? `<button class="btn-sec-pill action-nearby-coupons-btn" type="button" data-loc="${esc(item.location || item.title)}">🎟️ 附近折價券</button>` : ''}
         ${!readOnly ? `
           <button class="btn-sem btn-ghost action-swap-visual-btn" type="button" data-id="${esc(item.id)}">🔄 換圖</button>
@@ -398,6 +443,117 @@ export function renderPlaceholderSlotTab(mountEl, title, desc) {
   `;
 }
 
+const EVA_FLIGHT_ENRICH = {
+  '2026-12-30|BR198': {
+    route: 'TPE T2 → NRT T1',
+    timeRange: '08:50–12:55',
+    location: '桃園國際機場 T2 → 成田國際機場 T1',
+    bookingGroups: [
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wei Chung', seat: '21H' }, { name: 'Hsin', seat: '21K' }] },
+      { pnr: '594PWM', passengers: [{ name: 'Lin Haofan', seat: '21J' }] }
+    ]
+  },
+  '2027-01-08|BR195': {
+    route: 'NRT T1 → TPE T2',
+    timeRange: '20:20–23:25',
+    location: '成田國際機場 T1 → 桃園國際機場 T2',
+    bookingGroups: [
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wei Chung', seat: '21J' }, { name: 'Hsin', seat: '22K' }] },
+      { pnr: '594PWM', passengers: [{ name: 'Lin Haofan', seat: '22G' }] }
+    ]
+  },
+  '2027-01-10|BR215': {
+    route: 'TPE T2 → SIN T3',
+    timeRange: '09:35–14:30',
+    location: '桃園國際機場 T2 → 新加坡樟宜機場 T3',
+    bookingGroups: [
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wei Chung', seat: '46J' }, { name: 'Hsin', seat: '46K' }] },
+      { pnr: '594PWM', passengers: [{ name: 'Lin Haofan', seat: '46H' }] }
+    ]
+  }
+};
+
+function formatBookingGroupsPnr(groups = []) {
+  return groups.map((g) => g.pnr).filter(Boolean).join(' / ');
+}
+
+function formatBookingGroupsSeatsShort(groups = []) {
+  return groups.flatMap((g) => (g.passengers || []).map((p) => p.seat)).filter(Boolean).join('・');
+}
+
+function formatBookingGroupsDetailLine(meta) {
+  const grpText = (meta.bookingGroups || []).map((g) => {
+    const pax = (g.passengers || []).map((p) => `${p.name} (${p.seat})`).join('、');
+    return `PNR ${g.pnr}：${pax}`;
+  }).join('｜');
+  return `${meta.route}（${meta.timeRange}）｜${grpText}`;
+}
+
+function getFlightDedupKey(ev) {
+  if (!ev) return '';
+  const rawText = `${ev.title || ''} ${ev.code || ''}`;
+  // Never treat airport ground transfers (送機/接機/接送) as flights
+  if (/送機|接機|接送|shuttle|bus|willer|transfer/i.test(rawText)) return '';
+  const m = rawText.match(/\b((?:BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA)\s?\d{2,4})\b/i);
+  if (!m) return '';
+  const fltNo = m[1].replace(/\s+/g, '').toUpperCase();
+  const dateStr = String(ev.date || '').slice(0, 10);
+  if (!dateStr) return '';
+  return `${dateStr}|${fltNo}`;
+}
+
+function enrichAndDedupeFlights(events) {
+  const flightBuckets = new Map();
+  const result = [];
+  for (const ev of events) {
+    const key = getFlightDedupKey(ev);
+    if (!key) {
+      result.push(ev);
+      continue;
+    }
+    const meta = EVA_FLIGHT_ENRICH[key];
+    const groups = meta?.bookingGroups || ev.bookingGroups || [];
+    const pnrSummary = groups.length ? formatBookingGroupsPnr(groups) : '';
+    const seatsShort = groups.length ? formatBookingGroupsSeatsShort(groups) : '';
+    const detailLine = meta ? formatBookingGroupsDetailLine(meta) : '';
+    const enriched = meta
+      ? {
+          ...ev,
+          type: ev._typeEdited ? ev.type : 'flight',
+          bookingRef: pnrSummary,
+          bookingGroups: groups,
+          _flightPnr: pnrSummary,
+          _flightSeatsShort: seatsShort,
+          location: ev.location || meta.location,
+          note: detailLine
+        }
+      : ev;
+    if (!flightBuckets.has(key)) {
+      flightBuckets.set(key, result.length);
+      result.push(enriched);
+    } else {
+      // Merge duplicate same-day flight (prefer richer title/calendar color while keeping bookingGroups)
+      const idx = flightBuckets.get(key);
+      const prev = result[idx];
+      const prevIsBuiltIn = /^(ev-madarao-|fb-m-)/.test(String(prev.id || ''));
+      const curIsBuiltIn = /^(ev-madarao-|fb-m-)/.test(String(enriched.id || ''));
+      const primary = (!curIsBuiltIn && prevIsBuiltIn) ? enriched : prev;
+      const secondary = primary === enriched ? prev : enriched;
+      result[idx] = {
+        ...secondary,
+        ...primary,
+        bookingGroups: groups.length ? groups : (primary.bookingGroups || secondary.bookingGroups || []),
+        bookingRef: pnrSummary || primary.bookingRef || secondary.bookingRef || '',
+        _flightPnr: pnrSummary || primary._flightPnr || secondary._flightPnr || '',
+        _flightSeatsShort: seatsShort || primary._flightSeatsShort || secondary._flightSeatsShort || '',
+        location: primary.location || secondary.location || meta?.location || '',
+        note: detailLine || (String(primary.note || '').length >= String(secondary.note || '').length ? primary.note : secondary.note)
+      };
+    }
+  }
+  return result;
+}
+
 export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const calRange = getCalendarRange(settings.rollingDays || 30);
   const readOnly = isReadOnlyMode();
@@ -438,24 +594,24 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     calendarColor: '#0284c7',
     isCustom: true
   }));
-  const allAccessible = [...dailyList, ...mountedL3, ...customAdded].filter((e) => {
+  const allAccessible = enrichAndDedupeFlights([...dailyList, ...mountedL3, ...customAdded].filter((e) => {
     if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
     return true;
   }).map((e) => {
     const ov = evOverrides[e.id];
-    if (!ov) return e;
-    const next = { ...e };
-    if (ov.type) {
+    const next = ov ? { ...e } : { ...e };
+    next.calendarScope = next.calendarScope || resolveCalendarScope(next);
+    if (ov?.type) {
       const normT = normalizeCanonicalType(ov.type);
       next.type = normT;
       next._explicitType = normT;
       next._typeEdited = true;
     }
-    if (ov.location !== undefined) {
+    if (ov && ov.location !== undefined) {
       next.location = ov.location;
     }
     return next;
-  });
+  }));
   const hiddenEvents = allAccessible.filter((e) => hiddenIds.has(e.id));
   const nonHidden = allAccessible.filter((e) => !hiddenIds.has(e.id));
 
@@ -529,6 +685,10 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   }
 
   const activePresetId = detectActivePresetId(settings?.modules);
+  const displayMode = localStorage.getItem('life_daily_display_mode') === 'calendar' ? 'calendar' : 'list';
+  let calCursorMonth = localStorage.getItem('life_daily_cal_month') || new Date().toISOString().slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(calCursorMonth)) calCursorMonth = new Date().toISOString().slice(0, 7);
+  let calSelectedDay = localStorage.getItem('life_daily_cal_day') || new Date().toISOString().slice(0, 10);
 
   const rangeText = calRange.mode === 'custom'
     ? `自訂區間`
@@ -570,6 +730,12 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           </div>
         ` : ''}
         <button type="button" id="layoutEditToggleBtn" class="sr-btn chip decider-only">✎ 調整版面</button>
+        <div class="view-mode-switch" role="group" aria-label="顯示模式" style="display:inline-flex;gap:4px">
+          <button type="button" class="sr-btn chip ${displayMode === 'list' ? 'active' : ''}" data-daily-view="list">☰ 條列</button>
+          <button type="button" class="sr-btn chip ${displayMode === 'calendar' ? 'active' : ''}" data-daily-view="calendar">🗓️ 日曆</button>
+        </div>
+        <button type="button" id="sasQuickCompareBtn" class="sr-btn chip" title="快速展開 SAS 學校行事曆對照">🏫 對照 SAS</button>
+        ${!readOnly && hiddenEvents.length ? `<button type="button" id="jumpHiddenBtn" class="sr-btn chip" title="查看與恢復已隱藏的行程卡片">👁️ 已隱藏 (${hiddenEvents.length})</button>` : ''}
       </div>
       ${calRange.mode === 'custom' ? `
         <div class="cal-date-inputs" style="width:100%;margin-top:4px">
@@ -600,7 +766,64 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           </div>` : ''}
         ${
           isMicroVisible(settings, 'daily', 'timeline')
-            ? `${events.length ? (() => {
+            ? (displayMode === 'calendar'
+                ? (() => {
+                    const [yr, mo] = calCursorMonth.split('-').map(Number);
+                    const first = new Date(yr, mo - 1, 1);
+                    const startDow = first.getDay();
+                    const daysInMonth = new Date(yr, mo, 0).getDate();
+                    const todayStr = new Date().toISOString().slice(0, 10);
+                    const evByDay = new Map();
+                    combined.forEach((e) => {
+                      const d = (e.date || (e.startAt ? e.startAt.slice(0, 10) : '')).slice(0, 10);
+                      if (!d) return;
+                      if (!evByDay.has(d)) evByDay.set(d, []);
+                      evByDay.get(d).push(e);
+                    });
+                    const cells = [];
+                    for (let i = 0; i < startDow; i += 1) cells.push('<div class="mcal-cell is-empty"></div>');
+                    for (let d = 1; d <= daysInMonth; d += 1) {
+                      const dStr = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                      const list = evByDay.get(dStr) || [];
+                      const sasInfo = getSasDayInfo(dStr);
+                      const isToday = dStr === todayStr;
+                      const isSel = dStr === calSelectedDay;
+                      const isOff = sasInfo.inRange && sasInfo.events.some((x) => x.noSchool);
+                      const dots = list.slice(0, 4).map((ev) => `<span class="mcal-dot" style="background:${esc(ev.calendarColor || '#0284c7')}" title="${esc(ev.title)}"></span>`).join('');
+                      cells.push(`<button type="button" class="mcal-cell${isToday ? ' is-today' : ''}${isSel ? ' is-selected' : ''}${isOff ? ' is-off' : ''}" data-mcal-day="${dStr}" title="${esc(list.map((x) => x.title).join(' / ') || (isOff ? 'SAS 停課日' : dStr))}">
+                        <span class="mcal-num tnum">${d}</span>
+                        ${isOff ? '<span class="mcal-flag">休</span>' : ''}
+                        <span class="mcal-dots">${dots}${list.length > 4 ? `<small>+${list.length - 4}</small>` : ''}</span>
+                      </button>`);
+                    }
+                    const selList = (evByDay.get(calSelectedDay) || []).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+                    const selSas = getSasDayInfo(calSelectedDay);
+                    return `<section class="card mcal-wrap" style="padding:12px">
+                      <div class="mcal-hd">
+                        <button type="button" class="sr-btn" id="mcalPrevBtn">‹ 上月</button>
+                        <strong>${yr} 年 ${String(mo).padStart(2, '0')} 月</strong>
+                        <div style="display:flex;gap:6px">
+                          <button type="button" class="sr-btn" id="mcalTodayBtn">今天</button>
+                          <button type="button" class="sr-btn" id="mcalNextBtn">下月 ›</button>
+                        </div>
+                      </div>
+                      <div class="mcal-grid mcal-dow">
+                        <span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span>
+                      </div>
+                      <div class="mcal-grid">${cells.join('')}</div>
+                      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                          <strong class="tnum">${esc(calSelectedDay)}</strong>
+                          <span class="muted" style="font-size:12px">${selList.length} 筆行程</span>
+                          ${selSas.events.map((s) => `<span class="tag">${esc(s.label)}</span>`).join('')}
+                        </div>
+                        <div class="puzzle-stack view-compact">
+                          ${selList.length ? selList.map((e) => renderCard(e, isMicroVisible(settings, 'daily', 'routeMap'), false, readOnly)).join('') : '<p class="muted" style="margin:6px 0">此日期目前無行程。</p>'}
+                        </div>
+                      </div>
+                    </section>`;
+                  })()
+                : `${events.length ? (() => {
                  const wkEn = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
                  const todayStr = new Date().toISOString().slice(0, 10);
                  const groups = new Map();
@@ -631,7 +854,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
                      </div>
                    </div>`;
                  }).join('');
-               })() : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}`
+               })() : '<div class="card"><p class="muted">此區間目前無行程資料。</p></div>'}`)
             : ''
         }
         </div>
@@ -651,33 +874,20 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         ` : ''}
       </div>
       <aside class="desk-inspector-col" data-layout-col="right">
-        <div id="v25DeskInspector" class="desk-inspector-card card" data-block-id="inspector" data-block-label="行程檢視器"></div>
-        <div class="card" data-block-id="packing" data-block-label="必帶物品" style="padding:12px 14px">
-          <h3>🎒 必帶物品抓取</h3>
-          <p class="muted" style="margin-top:0.35rem">${packing.length ? packing.map(esc).join('、') : '尚無必帶物品'}</p>
-          ${trashCount ? `<button id="restore-trash-btn" class="btn-sem btn-ghost" type="button" style="margin-top:0.6rem">♻️ 回收桶復原 (${trashCount})</button>` : ''}
-        </div>
-        <div class="card" data-block-id="share" data-block-label="行程摘要分享" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 14px">
-          <div>
-            <strong style="font-size:13.5px">行程摘要分享</strong>
-            <div class="muted" style="font-size:11.5px">複製或透過系統分享目前行程</div>
-          </div>
-          <button id="inspectorShareBtn" type="button" class="btn-share-ceramic" style="display:inline-flex;align-items:center;gap:6px">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l5 5-5 5"/><path d="M4 19v-2a7 7 0 0 1 7-7h9"/></svg>
-            <span>分享</span>
-          </button>
-        </div>
+        <div id="v25DeskInspector" class="desk-inspector-card card" data-block-id="inspector" data-block-label="行程檢視器" data-packing-summary="${esc(packing.length ? packing.join('、') : '尚無必帶物品')}" data-trash-count="${trashCount || 0}"></div>
         ${!readOnly && hiddenEvents.length ? `
-          <details class="card" style="padding:12px 14px">
-            <summary style="cursor:pointer;font-weight:700;font-size:13.5px">👁️ 已隱藏項目（${hiddenEvents.length}）— 不影響原行事曆</summary>
-            <div style="display:grid;gap:6px;margin-top:8px">
+          <div id="hiddenEventsPanel" class="card" style="padding:12px 14px">
+            <button type="button" id="hiddenPanelToggleBtn" aria-expanded="false" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;padding:2px 0;color:inherit;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;text-align:left">
+              <span><span id="hiddenPanelChev">▸</span> 👁️ 已隱藏項目（${hiddenEvents.length}）— 不影響原行事曆</span>
+            </button>
+            <div id="hiddenPanelBody" class="hidden" style="display:grid;gap:6px;margin-top:8px">
               ${hiddenEvents.map((he) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:6px 8px;border-radius:10px;background:rgba(15,23,42,0.04)">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;padding:6px 8px;border-radius:10px;background:rgba(15,23,42,0.06)">
                   <span>${esc(he.date || '')} ${esc(he.title)}</span>
                   <button type="button" class="sr-btn action-unhide-btn" data-id="${esc(he.id)}">恢復顯示</button>
                 </div>`).join('')}
             </div>
-          </details>
+          </div>
         ` : ''}
       </aside>
     </div>
@@ -731,21 +941,116 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     saveCalendarRange({ ...calRange, mode: 'custom', endDate: e.target.value });
     renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
   });
-
-  // 3D 陶瓷分享按鈕
-  mountEl.querySelector('#inspectorShareBtn')?.addEventListener('click', (e) => {
+  mountEl.querySelectorAll('[data-daily-view]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      localStorage.setItem('life_daily_display_mode', btn.dataset.dailyView);
+      renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+    });
+  });
+  const shiftMonth = (delta) => {
+    const [yr, mo] = calCursorMonth.split('-').map(Number);
+    const nd = new Date(yr, mo - 1 + delta, 1);
+    localStorage.setItem('life_daily_cal_month', `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, '0')}`);
+    renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+  };
+  mountEl.querySelector('#mcalPrevBtn')?.addEventListener('click', (e) => { e.stopPropagation(); shiftMonth(-1); });
+  mountEl.querySelector('#mcalNextBtn')?.addEventListener('click', (e) => { e.stopPropagation(); shiftMonth(1); });
+  mountEl.querySelector('#mcalTodayBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    const fab = document.getElementById('shareFab');
-    if (fab) {
-      fab.click();
-      return;
+    const t = new Date().toISOString().slice(0, 10);
+    localStorage.setItem('life_daily_cal_month', t.slice(0, 7));
+    localStorage.setItem('life_daily_cal_day', t);
+    renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+  });
+  mountEl.querySelectorAll('[data-mcal-day]').forEach((cell) => {
+    cell.addEventListener('click', (e) => {
+      e.stopPropagation();
+      localStorage.setItem('life_daily_cal_day', cell.dataset.mcalDay);
+      renderDailyTab(mountEl, cacheData, settings, mountEl.querySelector('#tab-search-input')?.value || keyword);
+    });
+  });
+  const toggleHiddenPanel = (forceOpen = null) => {
+    const body = mountEl.querySelector('#hiddenPanelBody');
+    const btn = mountEl.querySelector('#hiddenPanelToggleBtn');
+    const chev = mountEl.querySelector('#hiddenPanelChev');
+    if (!body || !btn) return;
+    const willOpen = forceOpen === null ? body.classList.contains('hidden') : Boolean(forceOpen);
+    body.classList.toggle('hidden', !willOpen);
+    btn.setAttribute('aria-expanded', String(willOpen));
+    if (chev) chev.textContent = willOpen ? '▾' : '▸';
+  };
+  mountEl.querySelector('#hiddenPanelToggleBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleHiddenPanel();
+  });
+  mountEl.querySelector('#jumpHiddenBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const panel = mountEl.querySelector('#hiddenEventsPanel');
+    if (panel) {
+      toggleHiddenPanel(true);
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    const text = events.slice(0, 8).map((ev) => `${ev.date || ''} ${ev.time || ''} ${ev.title} (${ev.location || ''})`).join('\n');
-    if (navigator.share) {
-      navigator.share({ title: 'Life Travel Engine 行程摘要', text }).catch(() => {});
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => alert('已複製行程摘要')).catch(() => {});
-    }
+  });
+  mountEl.querySelector('#sasQuickCompareBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    let drawer = document.getElementById('sasQuickCompareDrawer');
+    if (drawer) { drawer.remove(); return; }
+    let yr = localStorage.getItem('life_sas_cal_year') || '2026-27';
+    let filter = 'off'; // 'all' | 'off' | 'inservice' | 'conf'
+    drawer = document.createElement('div');
+    drawer.id = 'sasQuickCompareDrawer';
+    drawer.className = 'v25-modal-backdrop';
+    drawer.style.zIndex = '80';
+    const renderSasDrawer = () => {
+      const cal = SAS_CALENDARS[yr] || SAS_CALENDARS['2026-27'];
+      const rows = cal.events.filter((ev) => {
+        if (filter === 'all') return true;
+        if (filter === 'off') return ev.noSchool;
+        return ev.kind === filter;
+      });
+      drawer.innerHTML = `
+        <div class="v25-modal" style="width:min(520px,96vw)" role="dialog" aria-label="SAS 學校行事曆快速對照">
+          <div class="v25-modal-head">
+            <strong style="font-size:1rem">🏫 SAS 行事曆對照（${esc(cal.label)}）</strong>
+            <button type="button" id="sasDrawerCloseBtn" class="icon-btn" aria-label="關閉">✕</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            ${Object.keys(SAS_CALENDARS).map((k) => `<button type="button" class="sr-btn ${k === yr ? 'active' : ''}" data-sasd-yr="${k}">${esc(SAS_CALENDARS[k].label)}</button>`).join('')}
+            <button type="button" class="sr-btn" id="sasJumpFullTabBtn" style="margin-left:auto">開啟完整頁 ↗</button>
+          </div>
+          <div class="chips">
+            ${[['off', '停課／長假'], ['inservice', '師資進修'], ['conf', '家長會'], ['all', '全部']].map(([k, lbl]) => `<button type="button" class="sr-btn chip ${k === filter ? 'active' : ''}" data-sasd-flt="${k}">${lbl}</button>`).join('')}
+          </div>
+          <div style="display:grid;gap:6px;max-height:56vh;overflow-y:auto;padding-right:2px">
+            ${rows.map((ev) => `
+              <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.05);border-left:4px solid ${ev.noSchool ? '#dc2626' : '#4f46e5'}">
+                <span class="mono" style="font-size:11.5px;font-weight:800;white-space:nowrap;min-width:108px">${esc(ev.start === ev.end ? ev.start.slice(5) : `${ev.start.slice(5)}~${ev.end.slice(5)}`)}</span>
+                <span style="flex:1;font-size:12.5px;font-weight:600">${esc(ev.label)}</span>
+                ${ev.noSchool ? '<span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;background:#fee2e2;color:#991b1b">停課</span>' : ''}
+              </div>
+            `).join('') || '<p class="muted">目前篩選無項目。</p>'}
+          </div>
+        </div>`;
+      drawer.querySelector('#sasDrawerCloseBtn')?.addEventListener('click', () => drawer.remove());
+      drawer.querySelector('#sasJumpFullTabBtn')?.addEventListener('click', () => {
+        localStorage.setItem('life_toolkit_subtab', 'schoolCal');
+        drawer.remove();
+        document.querySelector('#bnavBar button[data-tab="toolkit"]')?.click();
+      });
+      drawer.querySelectorAll('[data-sasd-yr]').forEach((b) => b.addEventListener('click', () => {
+        yr = b.dataset.sasdYr;
+        localStorage.setItem('life_sas_cal_year', yr);
+        renderSasDrawer();
+      }));
+      drawer.querySelectorAll('[data-sasd-flt]').forEach((b) => b.addEventListener('click', () => {
+        filter = b.dataset.sasdFlt;
+        renderSasDrawer();
+      }));
+    };
+    drawer.addEventListener('click', (ev) => { if (ev.target === drawer) drawer.remove(); });
+    document.body.appendChild(drawer);
+    renderSasDrawer();
   });
 
   // 點擊空白處自動收合展開的卡片
@@ -773,7 +1078,16 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             pts.push({ idx: idx + 1, evId: ev.id, title: ev.title, loc: ev.location || ev.title, date: ev.date || '', coords });
           }
         });
-        const map = L.map(routeMapEl, { scrollWheelZoom: false }).setView(pts[0]?.coords || [35.68, 139.76], pts.length ? 6 : 4);
+        const map = L.map(routeMapEl, {
+          scrollWheelZoom: true,
+          touchZoom: true,
+          dragging: true,
+          doubleClickZoom: true,
+          boxZoom: true
+        }).setView(pts[0]?.coords || [35.68, 139.76], pts.length ? 6 : 4);
+        ['pointerdown', 'mousedown', 'click', 'wheel'].forEach((evt) => {
+          routeMapEl.addEventListener(evt, (ev) => ev.stopPropagation(), { passive: evt === 'wheel' });
+        });
         addBaseTileLayer(L, map);
         const focusCardByEvId = (evId) => {
           const card = mountEl.querySelector(`.puzzle-card[data-ev-id="${CSS.escape(String(evId))}"]`);
@@ -795,11 +1109,10 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
             iconAnchor: [12, 12]
           });
           const m = L.marker(pt.coords, { icon }).addTo(map)
+            .bindTooltip(`${i + 1}. ${esc(pt.title)}${pt.date ? ' · ' + esc(pt.date.slice(5)) : ''}`, { direction: 'top', offset: [0, -10] })
             .bindPopup(`<b>${i + 1}. ${esc(pt.title)}</b><br><span style="font-size:11px;color:#475569">${esc(pt.loc)}${pt.date ? ' · ' + esc(pt.date) : ''}</span>`);
           m.on('click', () => {
-            map.setView(pt.coords, 14, { animate: true });
             m.openPopup();
-            focusCardByEvId(pt.evId);
           });
           markers.push({ marker: m, pt });
           markerByEvId.set(String(pt.evId), { marker: m, pt });
@@ -808,7 +1121,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
           const hit = markerByEvId.get(String(evId));
           if (!hit) return;
           map.invalidateSize();
-          map.setView(hit.pt.coords, 14, { animate: true });
+          map.panTo(hit.pt.coords, { animate: true });
           hit.marker.openPopup();
         };
         if (pts.length >= 2) {
@@ -869,13 +1182,14 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
 
 const BUILTIN_L3_FALLBACK = {
   'L3-202701-madarao-ski': [
-    { id: 'fb-m-1', type: 'transit', title: '長榮航空 TPE → NRT', startAt: '2026-12-30T08:50:00+08:00', code: 'BR198', location: '成田國際機場', visibility: 'shared' },
+    { id: 'fb-m-1', type: 'flight', title: '長榮航空 BR198 TPE T2 → NRT T1', startAt: '2026-12-30T08:50:00+08:00', code: 'BR198', location: '桃園國際機場 T2 → 成田國際機場 T1', visibility: 'shared' },
     { id: 'fb-m-2', type: 'transit', title: 'WILLER EXPRESS 巴士', startAt: '2026-12-30T15:40:00+09:00', code: 'WK8207', location: '斑尾高原', visibility: 'shared' },
     { id: 'fb-m-3', type: 'stay', title: '斑尾高原飯店 Check-in', startAt: '2026-12-30T18:00:00+09:00', bookingRef: '45188422', location: 'Madarao Kogen Hotel', visibility: 'shared' },
     { id: 'fb-m-4', type: 'task', title: '雪具店租借裝備', startAt: '2026-12-31T08:30:00+09:00', location: '斑尾高原雪具中心', visibility: 'shared' },
     { id: 'fb-m-5', type: 'dining', title: '飯店雪場餐廳晚餐', startAt: '2026-12-31T18:30:00+09:00', location: '斑尾高原餐廳', visibility: 'shared' },
     { id: 'fb-m-6', type: 'transit', title: '北陸新幹線 飯山 → 東京', startAt: '2027-01-06T14:15:00+09:00', code: 'Hakutaka 560', location: '飯山駅', visibility: 'shared' },
-    { id: 'fb-m-7', type: 'transit', title: '長榮航空 NRT → TPE', startAt: '2027-01-08T14:00:00+09:00', code: 'BR195', location: '桃園國際機場', visibility: 'shared' }
+    { id: 'fb-m-7', type: 'flight', title: '長榮航空 BR195 NRT T1 → TPE T2', startAt: '2027-01-08T20:20:00+09:00', code: 'BR195', location: '成田國際機場 T1 → 桃園國際機場 T2', visibility: 'shared' },
+    { id: 'fb-m-8', type: 'flight', title: '長榮航空 BR215 TPE T2 → SIN T3', startAt: '2027-01-10T09:35:00+08:00', code: 'BR215', location: '桃園國際機場 T2 → 新加坡樟宜機場 T3', visibility: 'shared' }
   ],
   'L3-202702-kl-bbcc': [
     { id: 'fb-k-1', type: 'stay', title: '吉隆坡 BBCC 飯店入住', startAt: '2027-02-18T15:00:00+08:00', bookingRef: 'KL-BBCC-01', location: 'Mitsui Shopping Park LaLaport BBCC', visibility: 'shared' },
@@ -1240,7 +1554,16 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
         const coords = resolveLocationCoords(it.name, it);
         if (coords) validPts.push({ idx, it, coords });
       });
-      expLeafletMap = L.map(exploreMapEl, { scrollWheelZoom: false }).setView(validPts[0]?.coords || [35.68, 139.76], validPts.length ? 6 : 4);
+      expLeafletMap = L.map(exploreMapEl, {
+        scrollWheelZoom: true,
+        touchZoom: true,
+        dragging: true,
+        doubleClickZoom: true,
+        boxZoom: true
+      }).setView(validPts[0]?.coords || [35.68, 139.76], validPts.length ? 6 : 4);
+      ['pointerdown', 'mousedown', 'click', 'wheel'].forEach((evt) => {
+        exploreMapEl.addEventListener(evt, (ev) => ev.stopPropagation(), { passive: evt === 'wheel' });
+      });
       addBaseTileLayer(L, expLeafletMap);
       validPts.forEach(({ idx, it, coords }) => {
         const color = catColor[it.cat] || '#0284c7';
@@ -1251,19 +1574,10 @@ export async function renderExploreTab(mountEl, cacheData, settings, keyword = '
           iconAnchor: [7, 7]
         });
         const marker = L.marker(coords, { icon }).addTo(expLeafletMap)
+          .bindTooltip(`${esc(it.name)}`, { direction: 'top', offset: [0, -8] })
           .bindPopup(`<b>${esc(it.name)}</b><br><span style="font-size:11px;color:#475569">${esc(it.packTitle)}</span>`);
         marker.on('click', () => {
-          expLeafletMap.invalidateSize();
-          expLeafletMap.setView(coords, 15, { animate: true });
           marker.openPopup();
-          const targetCard = mountEl.querySelector(`.exp-item[data-exp-idx="${idx}"]`);
-          if (targetCard) {
-            const folder = targetCard.closest('.exp-folder');
-            if (folder?.classList.contains('is-collapsed')) folder.classList.remove('is-collapsed');
-            mountEl.querySelectorAll('.exp-item.is-open').forEach((el) => { if (el !== targetCard) el.classList.remove('is-open'); });
-            targetCard.classList.add('is-open');
-            targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
         });
         expMarkers.set(idx, { marker, coords });
       });

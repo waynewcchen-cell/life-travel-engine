@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v32.20';
+const CACHE_VERSION = 'life-engine-v32.28';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -6,12 +6,13 @@ const DYNAMIC_MEDIA_LIMIT = 25;
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=32.28',
   './app.js',
   './module-registry.js',
   './adapter.js',
   './ui-modules.js',
   './core/auto-media.js',
+  './core/media-resolver.js',
   './core/ui-interactions.js',
   './core/leaflet-map.js',
   './core/pin-guard.js',
@@ -23,6 +24,8 @@ const STATIC_ASSETS = [
   './core/layout-editor.js',
   './data/japan-coupons.js',
   './data/japan-coupon-brands.js',
+  './data/sas-school-calendars.js',
+  './data/media-manifest.json',
   './img/icon-192.png',
   './img/icon-512.png',
   './img/hero-family-banner.jpg',
