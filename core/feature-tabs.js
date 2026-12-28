@@ -158,7 +158,7 @@ export function openInAppViewer({ title, url, images = [], note = '' }) {
     ? `<div style="max-width:720px;margin:0 auto;padding:16px;display:grid;gap:12px">
         ${note ? `<div style="padding:10px 14px;border-radius:14px;background:#fef3c7;color:#92400e;font-size:13px;font-weight:700">${esc(note)}</div>` : ''}
         ${images.map((src) => `<img src="${esc(src)}" alt="${esc(title)}" style="width:100%;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,0.25);background:#fff" />`).join('')}
-        ${url ? `<div style="text-align:center;margin-top:6px"><a href="${esc(url)}" target="_blank" rel="noopener" class="btn booking">${isPdf ? '📄 開啟原始 PDF 檔' : '🌐 前往官方優惠網頁 ↗'}</a></div>` : ''}
+        ${url ? `<div style="text-align:center;margin-top:6px"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn booking">${isPdf ? '📄 開啟原始 PDF 檔' : '🌐 前往官方優惠網頁 ↗'}</a></div>` : ''}
       </div>`
     : (isPdf
       ? `<iframe src="${esc(url)}" title="${esc(title)}" style="width:100%;height:100%;border:0;display:block;background:#fff"></iframe>`
@@ -173,7 +173,7 @@ export function openInAppViewer({ title, url, images = [], note = '' }) {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0f172a;color:#f8fafc;border-bottom:1px solid rgba(148,163,184,0.25);flex-shrink:0">
       <button type="button" class="btn primary lte-vw-close" style="padding:7px 14px;font-weight:800">← 返回頁面</button>
       <strong style="font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center">${esc(title)}</strong>
-      ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="sr-btn" style="color:#f8fafc;border-color:rgba(255,255,255,0.3)">↗ 新視窗</a>` : '<span style="width:68px"></span>'}
+      ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="sr-btn" style="color:#f8fafc;border-color:rgba(255,255,255,0.3)">↗ 新視窗</a>` : '<span style="width:68px"></span>'}
     </div>
     <div style="flex:1;position:relative;background:#1e293b;overflow-y:auto;-webkit-overflow-scrolling:touch">
       ${viewerContent}
@@ -410,7 +410,7 @@ export function renderCouponsTab(mountEl, cacheData, settings) {
             ${c.tip ? `<div style="padding:7px 10px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11.5px;line-height:1.45">💡 ${esc(c.tip)}</div>` : ''}
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:auto;padding-top:6px;border-top:1px solid rgba(15,23,42,0.07)">
               <button type="button" class="btn booking cpn-view-btn" data-id="${esc(c.id)}" style="flex:1;justify-content:center">${imgs.length ? '🔍 開啟券面' : (isPdf ? '📄 開啟 PDF' : '🌐 開啟優惠頁')}</button>
-              ${linkUrl ? `<a class="btn primary" href="${esc(linkUrl)}" target="_blank" rel="noopener" style="justify-content:center">${isPdf ? '📄 官方 PDF' : '🌐 官方頁面'}</a>` : ''}
+              ${linkUrl ? `<a class="btn primary" href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" style="justify-content:center">${isPdf ? '📄 官方 PDF' : '🌐 官方頁面'}</a>` : ''}
               <a class="btn map-nav" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.name)}" target="_blank" rel="noopener">📍 門市地圖</a>
             </div>
           </div>
@@ -696,7 +696,8 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
     else if (activeSub === 'schoolCal') {
       const yr = localStorage.getItem('life_sas_cal_year') || '2026-27';
       const kindFilter = localStorage.getItem('life_sas_cal_kind') || 'all';
-      const sasViewMode = localStorage.getItem('life_sas_cal_view') === 'pdf' ? 'pdf' : 'list';
+      const rawSasView = localStorage.getItem('life_sas_cal_view') || 'list';
+      const sasViewMode = rawSasView === 'pdf' ? 'pdf' : (rawSasView === 'calendar' ? 'calendar' : 'list');
       const cal = SAS_CALENDARS[yr] || SAS_CALENDARS['2026-27'];
       const pdfRel = yr === '2027-28' ? './docs/sas-2027-28.pdf' : './docs/sas-2026-27.pdf';
       const kindLabels = { all: '全部', holiday: '假期', break: '長假', inservice: '師資進修', conf: '家長會', late: '晚到', early: '早退', event: '活動' };
@@ -704,6 +705,38 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
       const badgeColors = {
         holiday: '#0f172a', break: '#991b1b', inservice: '#0e7490', conf: '#7c2d12',
         late: '#d97706', early: '#ca8a04', milestone: '#15803d', event: '#4f46e5', orientation: '#0d9488'
+      };
+      const defaultMonth = yr === '2027-28' ? '2027-08' : '2026-12';
+      let calMonth = localStorage.getItem(`life_sas_cal_month_${yr}`) || defaultMonth;
+      if (!/^\d{4}-\d{2}$/.test(calMonth)) calMonth = defaultMonth;
+      const buildSasCalendarGridHtml = () => {
+        const [yy, mm] = calMonth.split('-').map(Number);
+        const firstDay = new Date(yy, mm - 1, 1);
+        const startDow = firstDay.getDay();
+        const daysInMonth = new Date(yy, mm, 0).getDate();
+        const cells = [];
+        for (let i = 0; i < startDow; i += 1) cells.push('<div class="mcal-cell is-empty"></div>');
+        for (let d = 1; d <= daysInMonth; d += 1) {
+          const iso = `${yy}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const matched = rows.filter((ev) => iso >= ev.start && iso <= ev.end);
+          const hasNoSchool = matched.some((ev) => ev.noSchool);
+          const pills = matched.slice(0, 2).map((ev) => `<span style="display:block;font-size:9.5px;line-height:1.25;padding:1px 4px;border-radius:4px;background:${badgeColors[ev.kind] || '#4f46e5'};color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px" title="${esc(ev.label)}">${esc(ev.label)}</span>`).join('');
+          const more = matched.length > 2 ? `<span style="display:block;font-size:9px;opacity:.75;margin-top:1px">+${matched.length - 2}</span>` : '';
+          cells.push(`<div class="mcal-cell" style="min-height:54px;padding:4px;border-radius:8px;border:1px solid var(--line);background:${hasNoSchool ? 'rgba(220,38,38,0.12)' : 'rgba(15,23,42,0.03)'};overflow:hidden"><div class="mono" style="font-size:11px;font-weight:800;${hasNoSchool ? 'color:#ef4444' : ''}">${d}</div>${pills}${more}</div>`);
+        }
+        return `
+          <div style="display:grid;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <button type="button" class="sr-btn" id="sasCalPrevBtn">◀ 上個月</button>
+              <strong class="mono" style="font-size:14px">${yy} / ${String(mm).padStart(2, '0')}</strong>
+              <button type="button" class="sr-btn" id="sasCalNextBtn">下個月 ▶</button>
+            </div>
+            <div class="chips">
+              ${Object.entries(kindLabels).map(([k, lbl]) => `<button type="button" class="sr-btn chip sas-kind-btn ${k === kindFilter ? 'active' : ''}" data-sas-kind="${k}">${lbl}</button>`).join('')}
+            </div>
+            <div class="mcal-grid mcal-dow"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+            <div class="mcal-grid">${cells.join('')}</div>
+          </div>`;
       };
       bodyHtml = `
         <section class="card" style="display:grid;gap:10px;padding:14px">
@@ -714,24 +747,26 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               ${Object.keys(SAS_CALENDARS).map((k) => `<button type="button" class="sr-btn sas-yr-btn ${k === yr ? 'active' : ''}" data-sas-yr="${k}">${esc(SAS_CALENDARS[k].label)}</button>`).join('')}
+              <button type="button" class="sr-btn sas-view-btn ${sasViewMode === 'calendar' ? 'active' : ''}" data-sas-view="calendar">📅 日曆</button>
               <button type="button" class="sr-btn sas-view-btn ${sasViewMode === 'list' ? 'active' : ''}" data-sas-view="list">☰ 條列</button>
               <button type="button" class="sr-btn sas-view-btn ${sasViewMode === 'pdf' ? 'active' : ''}" data-sas-view="pdf">📄 原版 PDF</button>
+              <a class="sr-btn" href="${pdfRel}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">↗ 另開 PDF</a>
             </div>
           </div>
           ${sasViewMode === 'pdf' ? `
             <div style="display:grid;gap:8px">
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-                <a class="btn primary" href="${pdfRel}" target="_blank" rel="noopener">↗ 新視窗開啟 ${esc(cal.label)} PDF</a>
+                <a class="btn primary" href="${pdfRel}" target="_blank" rel="noopener noreferrer">↗ 新視窗開啟 ${esc(cal.label)} PDF</a>
                 <label class="sr-btn" style="cursor:pointer">📂 開啟本機 PDF 檔<input type="file" id="sasLocalPdfIn" accept="application/pdf" style="display:none" /></label>
                 <span class="muted" style="font-size:11.5px">（將 PDF 放進 <code>docs/sas-${yr}.pdf</code> 即可離線永久內嵌）</span>
               </div>
               <div id="sasPdfMissingNotice" class="hidden" style="padding:18px;border-radius:12px;border:1px dashed var(--line-strong);background:rgba(15,23,42,0.04);font-size:13px;line-height:1.6">
                 <strong>📭 尚未放入離線原版 PDF 檔</strong><br>
-                請將檔案放到 <code>life-travel-engine/docs/sas-${yr}.pdf</code>，或直接點上方「<strong>📂 開啟本機 PDF 檔</strong>」立即預覽；亦可切回「<strong>☰ 條列</strong>」查閱已完整建檔的假期、長假與進修日。
+                請將檔案放到 <code>life-travel-engine/docs/sas-${yr}.pdf</code>，或直接點上方「<strong>📂 開啟本機 PDF 檔</strong>」立即預覽；亦可切回「<strong>📅 日曆</strong>」或「<strong>☰ 條列</strong>」查閱已完整建檔的假期、長假與進修日。
               </div>
               <iframe id="sasPdfFrame" src="${pdfRel}" title="SAS ${esc(cal.label)} PDF" style="width:100%;height:70vh;border:1px solid var(--line-strong);border-radius:12px;background:#f8fafc"></iframe>
             </div>
-          ` : `
+          ` : sasViewMode === 'calendar' ? buildSasCalendarGridHtml() : `
             <div class="chips">
               ${Object.entries(kindLabels).map(([k, lbl]) => `<button type="button" class="sr-btn chip sas-kind-btn ${k === kindFilter ? 'active' : ''}" data-sas-kind="${k}">${lbl}</button>`).join('')}
             </div>
@@ -787,6 +822,18 @@ export function renderToolkitTab(mountEl, cacheData, settings) {
         localStorage.setItem('life_sas_cal_kind', b.dataset.sasKind);
         render();
       }));
+      const shiftSasMonth = (delta) => {
+        const yr = localStorage.getItem('life_sas_cal_year') || '2026-27';
+        const fallback = yr === '2027-28' ? '2027-08' : '2026-12';
+        const cur = localStorage.getItem(`life_sas_cal_month_${yr}`) || fallback;
+        const [yy, mm] = cur.split('-').map(Number);
+        const d = new Date(yy, mm - 1 + delta, 1);
+        const next = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        localStorage.setItem(`life_sas_cal_month_${yr}`, next);
+        render();
+      };
+      mountEl.querySelector('#sasCalPrevBtn')?.addEventListener('click', () => shiftSasMonth(-1));
+      mountEl.querySelector('#sasCalNextBtn')?.addEventListener('click', () => shiftSasMonth(1));
       const pdfFrame = mountEl.querySelector('#sasPdfFrame');
       const pdfNotice = mountEl.querySelector('#sasPdfMissingNotice');
       if (pdfFrame && pdfFrame.getAttribute('src')?.startsWith('./docs/')) {

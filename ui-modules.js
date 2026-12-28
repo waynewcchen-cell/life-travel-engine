@@ -114,8 +114,8 @@ function openFullscreenPreview({ title, code, imgUrl }) {
 if (typeof document !== 'undefined' && !window.__lteV22Bound) {
   window.__lteV22Bound = true;
   document.addEventListener('click', (e) => {
-    const vmBtn = e.target.closest('[data-view-mode]');
-    if (vmBtn) {
+    const vmBtn = e.target.closest('button[data-view-mode], [role="button"][data-view-mode], .view-mode-btn[data-view-mode]');
+    if (vmBtn && vmBtn !== document.documentElement && vmBtn !== document.body) {
       setViewMode(vmBtn.dataset.viewMode);
       const mount = document.getElementById('tabMountPoint');
       if (mount) {
@@ -230,9 +230,10 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     type: catType,
     _catLabel: catLabel
   };
-  const bgImg = (typeof window.resolveEventBanner === 'function')
+  const noPhoto = Boolean(resolved.noPhoto);
+  const bgImg = noPhoto ? '' : ((typeof window.resolveEventBanner === 'function')
     ? window.resolveEventBanner(mediaItem, calType)
-    : resolved.image;
+    : resolved.image);
   const timeLabel = item.time || '全天';
   const isFallbackImg = resolved.isFallback && !resolved.manualLock;
 
@@ -306,8 +307,8 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     ? esc(JSON.stringify(item.bookingGroups))
     : '';
   return `
-    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-calendar-scope="${esc(calScope)}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(safeNote)}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-media-tier="${esc(resolved.tier || '')}" data-media-source="${esc(resolved.source || '')}" data-media-file="${esc(bgImg)}" data-focal="${esc(resolved.focal || 'center')}" data-booking-groups="${bookingGroupsAttr}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
-      <div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>
+    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-calendar-scope="${esc(calScope)}" data-no-photo="${noPhoto ? '1' : '0'}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(safeNote)}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-media-tier="${esc(resolved.tier || '')}" data-media-source="${esc(resolved.source || '')}" data-media-file="${esc(bgImg)}" data-focal="${esc(resolved.focal || 'center')}" data-booking-groups="${bookingGroupsAttr}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
+      ${noPhoto ? '' : `<div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>`}
       <div class="p-hd">
         <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(mediaItem) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
         <div class="c-main">
@@ -351,6 +352,8 @@ function renderCard(item, showMap, showQr, readOnly = false) {
              </div>`
           : ''
       }
+        </div>
+      </div>
     </article>
   `;
 }
@@ -449,8 +452,8 @@ const EVA_FLIGHT_ENRICH = {
     timeRange: '08:50–12:55',
     location: '桃園國際機場 T2 → 成田國際機場 T1',
     bookingGroups: [
-      { pnr: 'DL9GSQ', passengers: [{ name: 'Wei Chung', seat: '21H' }, { name: 'Hsin', seat: '21K' }] },
-      { pnr: '594PWM', passengers: [{ name: 'Lin Haofan', seat: '21J' }] }
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '21H' }, { name: 'Linus', seat: '21J' }] },
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '21K' }] }
     ]
   },
   '2027-01-08|BR195': {
@@ -458,8 +461,8 @@ const EVA_FLIGHT_ENRICH = {
     timeRange: '20:20–23:25',
     location: '成田國際機場 T1 → 桃園國際機場 T2',
     bookingGroups: [
-      { pnr: 'DL9GSQ', passengers: [{ name: 'Wei Chung', seat: '21J' }, { name: 'Hsin', seat: '22K' }] },
-      { pnr: '594PWM', passengers: [{ name: 'Lin Haofan', seat: '22G' }] }
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '21J' }, { name: 'Linus', seat: '22G' }] },
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '22K' }] }
     ]
   },
   '2027-01-10|BR215': {
@@ -467,8 +470,8 @@ const EVA_FLIGHT_ENRICH = {
     timeRange: '09:35–14:30',
     location: '桃園國際機場 T2 → 新加坡樟宜機場 T3',
     bookingGroups: [
-      { pnr: 'DL9GSQ', passengers: [{ name: 'Wei Chung', seat: '46J' }, { name: 'Hsin', seat: '46K' }] },
-      { pnr: '594PWM', passengers: [{ name: 'Lin Haofan', seat: '46H' }] }
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '46J' }, { name: 'Linus', seat: '46H' }] },
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '46K' }] }
     ]
   }
 };
@@ -625,6 +628,10 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     calCatMap.get(name).count += 1;
   });
   const calCategories = Array.from(calCatMap.values());
+  const isThirdPartyCal = (name) => /(community\s*events|\bpta\b|boosters|high\s*school|middle\s*school|elementary\s*school|lunar\s*birthday|月相|節氣|public\s*holiday|holidays)/i.test(String(name || ''));
+  const showThirdParty = localStorage.getItem('life_cal_show_thirdparty_v1') === '1';
+  const coreCalCategories = calCategories.filter((c) => !isThirdPartyCal(c.name));
+  const thirdPartyCalCategories = calCategories.filter((c) => isThirdPartyCal(c.name));
   let selectedCalSet = new Set();
   try {
     const saved = JSON.parse(localStorage.getItem('life_cal_union_filters_v1') || '[]');
@@ -634,10 +641,13 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   } catch {}
 
   const combined = nonHidden.filter((e) => {
-    // 聯集（OR）篩選：若使用者有勾選分類，符合任一挑選分類即顯示；未勾選則全部顯示
+    const cname = e.calendarName || (e.scope === 'private' ? '私人' : '共用');
+    // 聯集（OR）篩選：若使用者有勾選分類，符合任一挑選分類即顯示
     if (selectedCalSet.size > 0) {
-      const cname = e.calendarName || (e.scope === 'private' ? '私人' : '共用');
       if (!selectedCalSet.has(cname)) return false;
+    } else if (!showThirdParty && isThirdPartyCal(cname)) {
+      // 預設收斂：僅啟用「個人／受管（含 Weichung chen）」與「共享」來源，隱藏第三方／學校／社群來源
+      return false;
     }
     if (!keyword) return true;
     return `${e.title} ${e.location} ${e.note} ${e.calendarName || ''}`.toLowerCase().includes(keyword.toLowerCase());
@@ -752,11 +762,18 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
         <div data-block-id="timeline" data-block-label="行程列表">
         ${calCategories.length > 0 ? `
           <div id="calCategoryUnionBar" class="cal-union-bar" role="group" aria-label="Google 行事曆分類多選（聯集）">
-            <button type="button" class="cal-union-chip ${selectedCalSet.size === 0 ? 'active' : ''}" data-cal-all="1" aria-pressed="${selectedCalSet.size === 0 ? 'true' : 'false'}">📅 全部分類 (${rangedBeforeUnion.length})</button>
-            ${calCategories.map((c) => {
+            <button type="button" class="cal-union-chip ${selectedCalSet.size === 0 && !showThirdParty ? 'active' : ''}" data-cal-core="1" aria-pressed="${selectedCalSet.size === 0 && !showThirdParty ? 'true' : 'false'}">🎯 個人＋共享</button>
+            <button type="button" class="cal-union-chip ${selectedCalSet.size === 0 && showThirdParty ? 'active' : ''}" data-cal-all="1" aria-pressed="${selectedCalSet.size === 0 && showThirdParty ? 'true' : 'false'}">📅 全部來源 (${rangedBeforeUnion.length})</button>
+            ${coreCalCategories.map((c) => {
               const isOn = selectedCalSet.has(c.name);
               return `<button type="button" class="cal-union-chip ${isOn ? 'active' : ''}" data-cal-name="${esc(c.name)}" aria-pressed="${isOn ? 'true' : 'false'}" style="${isOn ? `background:${esc(c.color)} !important;border-color:${esc(c.color)} !important;color:#ffffff !important` : `border-color:${esc(c.color)} !important`}"><span class="cal-dot" style="background:${isOn ? '#ffffff' : esc(c.color)}"></span>${esc(c.name)} <small style="opacity:0.82">(${c.count})</small></button>`;
             }).join('')}
+            ${thirdPartyCalCategories.length > 0 ? (showThirdParty
+              ? thirdPartyCalCategories.map((c) => {
+                  const isOn = selectedCalSet.has(c.name);
+                  return `<button type="button" class="cal-union-chip ${isOn ? 'active' : ''}" data-cal-name="${esc(c.name)}" aria-pressed="${isOn ? 'true' : 'false'}" style="${isOn ? `background:${esc(c.color)} !important;border-color:${esc(c.color)} !important;color:#ffffff !important` : `border-color:${esc(c.color)} !important`}"><span class="cal-dot" style="background:${isOn ? '#ffffff' : esc(c.color)}"></span>${esc(c.name)} <small style="opacity:0.82">(${c.count})</small></button>`;
+                }).join('') + `<button type="button" class="cal-union-chip" data-cal-toggle-tp="0">▾ 收合第三方來源</button>`
+              : `<button type="button" class="cal-union-chip" data-cal-toggle-tp="1">＋ 顯示第三方／學校／社群 (${thirdPartyCalCategories.length})</button>`) : ''}
           </div>
         ` : ''}
         ${isMicroVisible(settings, 'daily', 'keywords') ? `
@@ -896,10 +913,26 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const calUnionBar = mountEl.querySelector('#calCategoryUnionBar');
   if (calUnionBar) {
     calUnionBar.addEventListener('click', (e) => {
+      const coreBtn = e.target.closest('[data-cal-core]');
+      if (coreBtn) {
+        e.stopPropagation();
+        localStorage.setItem('life_cal_union_filters_v1', '[]');
+        localStorage.setItem('life_cal_show_thirdparty_v1', '0');
+        renderDailyTab(mountEl, cacheData, settings, keyword);
+        return;
+      }
       const allBtn = e.target.closest('[data-cal-all]');
       if (allBtn) {
         e.stopPropagation();
         localStorage.setItem('life_cal_union_filters_v1', '[]');
+        localStorage.setItem('life_cal_show_thirdparty_v1', '1');
+        renderDailyTab(mountEl, cacheData, settings, keyword);
+        return;
+      }
+      const tpBtn = e.target.closest('[data-cal-toggle-tp]');
+      if (tpBtn) {
+        e.stopPropagation();
+        localStorage.setItem('life_cal_show_thirdparty_v1', tpBtn.dataset.calToggleTp === '1' ? '1' : '0');
         renderDailyTab(mountEl, cacheData, settings, keyword);
         return;
       }
@@ -1053,12 +1086,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     renderSasDrawer();
   });
 
-  // 點擊空白處自動收合展開的卡片
-  initOutsideClickCollapse({
-    container: mountEl,
-    cardSelector: '.puzzle-card',
-    openClass: 'is-open'
-  });
+  // Outside-click collapse for .puzzle-card is handled centrally in app.js with visual-anchor scroll-lock
 
   // 行程路線與地點地圖（IntersectionObserver 懶載入 Leaflet）
   const routeMapEl = mountEl.querySelector('#tripRouteMap');

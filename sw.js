@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v32.28';
+const CACHE_VERSION = 'life-engine-v32.34';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -6,7 +6,7 @@ const DYNAMIC_MEDIA_LIMIT = 25;
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=32.28',
+  './styles.css?v=32.34',
   './app.js',
   './module-registry.js',
   './adapter.js',
@@ -26,6 +26,7 @@ const STATIC_ASSETS = [
   './data/japan-coupon-brands.js',
   './data/sas-school-calendars.js',
   './data/media-manifest.json',
+  './data/trip-snapshot.json',
   './img/icon-192.png',
   './img/icon-512.png',
   './img/hero-family-banner.jpg',
@@ -100,8 +101,46 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // 動態資料與 NAS API 請求不寫入靜態殼快取，直接走網路
+  // 禁止預抓或快取外部 PDF、Square 付款頁等非本機資源（維持 target="_blank" 按需開啟）
+  if (/\.pdf(\?|$)/i.test(url.pathname) || /squareup\.com/i.test(url.hostname)) {
+    return;
+  }
+
+  // 動態資料與 NAS API 請求不寫入靜態殼快取，直接走網路（惟 trip-snapshot.json 允許離線回退）
+  if (url.pathname.endsWith('trip-snapshot.json')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
   if (url.pathname.endsWith('.json') && !url.pathname.endsWith('manifest.json')) {
+    return;
+  }
+
+  // 本機圖庫 webp 與橫幅：按需快取至 dynamic-media-cache（嚴格上限 25 筆）
+  if (url.origin === self.location.origin && url.pathname.includes('/img/library/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(DYNAMIC_MEDIA_CACHE).then(async (cache) => {
+              await cache.put(request, clone);
+              await trimCache(DYNAMIC_MEDIA_CACHE, DYNAMIC_MEDIA_LIMIT);
+            });
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
     return;
   }
 

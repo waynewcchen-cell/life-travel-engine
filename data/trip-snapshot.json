@@ -1,0 +1,158 @@
+{
+  "schemaVersion": "1.0",
+  "version": "v32.34",
+  "mode": "metadata-only",
+  "snapshotAt": "2026-12-29T00:08:00+08:00",
+  "trip": "2026–2027 Tokyo & Madarao Ski",
+  "familyAliases": {
+    "Tammy": "Hsin / SQ*G",
+    "Wayne": "Wei Chung / BR Silver",
+    "Linus": "Haofan"
+  },
+  "benefits": {
+    "baggage": "B/Y 艙基本各含 2 件托運 ＋ Tammy 新航金卡 (SQ*G) 額外 +1 件 23kg ＝ 全家共 7 件免費托運（Priority 橘標掛 594PWM）；Wayne 長榮銀卡計件制無加件",
+    "tpeCounters": "桃園 T2 3F：Tammy 15 號星盟金卡櫃台（可協同 DL9GSQ + 594PWM 合併辦理）、Wayne 18 號銀卡櫃台；Zone 1 優先登機",
+    "nrtCounters": "成田 T1 南翼 4F I 區：星盟金卡櫃台 ＋ Star Alliance Gold Track 快速安檢；Zone 1 優先登機",
+    "tpeLounges": "桃園 T2 4F：Tammy＋Linus 進 The STAR（04:30–23:30，帶 1 人）；Wayne 進 The CLUB（05:30–10:00 / 16:00–21:30，準時不廣播）",
+    "nrtLounges": "成田 T1 管制區：Tammy＋Linus 進 United Club（3F 31 號門旁）或 ANA Lounge（第 5 衛星樓 4F 51 號門旁）"
+  },
+  "events": [
+    {
+      "id": "ev-madarao-br198",
+      "type": "flight",
+      "date": "2026-12-30",
+      "time": "08:50",
+      "title": "長榮航空 BR198 TPE T2 → NRT T1",
+      "location": "桃園國際機場 T2 → 成田國際機場 T1",
+      "duration": "03:05",
+      "cabin": "B/Y",
+      "pnr": "DL9GSQ / 594PWM",
+      "seats": "21H / 21K / 21J",
+      "tickets": {
+        "Wayne": "695 2466533483 (BR 3320520361)",
+        "Linus": "695 2466533484 (BR 3330261712)",
+        "Tammy": "695 2466751926 (SQ*G)"
+      },
+      "attachments": [
+        "./docs/EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",
+        "./docs/EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf",
+        "./docs/EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf"
+      ]
+    },
+    {
+      "id": "ev-madarao-wk8207",
+      "type": "transit",
+      "date": "2026-12-30",
+      "time": "15:40",
+      "endTime": "17:20",
+      "title": "成田機場 → 池袋巴士（WILLER WK8207）",
+      "location": "成田機場 T1 一樓 3 號巴士站 → 池袋站西口 (7) 號站牌",
+      "bookingRef": "45188422",
+      "pax": "3 位成人（每人限 1 件行李箱）",
+      "amount": "5,700 JPY (已付)"
+    },
+    {
+      "id": "ev-madarao-mimaru",
+      "type": "stay",
+      "date": "2026-12-30",
+      "endDate": "2027-01-03",
+      "time": "15:00",
+      "title": "東京住宿：MIMARU Tokyo Ikebukuro",
+      "location": "東京都豊島區池袋 2-61-1",
+      "tel": "03-5927-8877",
+      "bookingRef": "T84DDD460DA5D",
+      "guest": "Tammy Lin / +6585335150",
+      "room": "One-Bedroom Japanese Apartment (Non-Smoking)",
+      "checkIn": "15:00",
+      "checkOut": "11:00",
+      "amount": "SGD 2,897.78 (已付)",
+      "policyUrl": "https://mimaruhotels.com/manual/usage_policy_new.pdf"
+    },
+    {
+      "id": "ev-madarao-hakutaka559",
+      "type": "transit",
+      "date": "2027-01-03",
+      "time": "10:33",
+      "endTime": "12:17",
+      "title": "北陸新幹線 東京 → 飯山（Hakutaka 559）",
+      "location": "東京駅 → 飯山駅",
+      "bookingRef": "E06409",
+      "memberId": "411598833",
+      "seats": "10號車 4-A、4-B、4-C（3 位大人）",
+      "amount": "27,270 JPY (VISA 2302 已付)",
+      "icCardStatus": "Unregistered — ⚠️ 上車前務必至 Eki-net 綁定 3 張交通 IC 卡免取票進站"
+    },
+    {
+      "id": "ev-madarao-snowsports",
+      "type": "ski",
+      "date": "2027-01-03",
+      "endDate": "2027-01-07",
+      "title": "斑尾民宿與滑雪課（Japan Snowsports）",
+      "location": "Madarao / Japan Snowsports",
+      "invoices": [
+        { "no": "#01936", "desc": "住宿＋課程", "amount": "¥335,000", "paidBy": "Visa 2302" },
+        { "no": "#02113", "desc": "私人滑雪課", "amount": "¥63,000", "paidBy": "Visa 1503" }
+      ]
+    },
+    {
+      "id": "ev-madarao-dinner-0105",
+      "type": "dining",
+      "date": "2027-01-05",
+      "time": "18:30",
+      "title": "民宿晚餐（Dine with us 5 January 2027）",
+      "location": "Madarao / Japan Snowsports",
+      "invoiceNo": "#02126",
+      "amount": "¥26,100",
+      "dueDate": "2026/12/30",
+      "paymentUrl": "https://app.squareup.com/pay-invoice/invtmp:79cd8963-2f53-47b4-bf07-7d77f4516400"
+    },
+    {
+      "id": "ev-madarao-hakutaka560",
+      "type": "transit",
+      "date": "2027-01-08",
+      "time": "12:13",
+      "endTime": "13:52",
+      "title": "北陸新幹線 飯山 → 東京（Hakutaka 560）",
+      "location": "飯山駅 → 東京駅",
+      "bookingRef": "E66043",
+      "memberId": "411598833",
+      "seats": "5號車 15-A、15-B、15-C（3 位大人）",
+      "amount": "26,070 JPY (VISA 2302 已付)",
+      "icCardStatus": "Unregistered — ⚠️ 上車前務必至 Eki-net 綁定 3 張交通 IC 卡進站"
+    },
+    {
+      "id": "ev-madarao-br195",
+      "type": "flight",
+      "date": "2027-01-08",
+      "time": "20:20",
+      "title": "長榮航空 BR195 NRT T1 → TPE T2",
+      "location": "成田國際機場 T1 → 桃園國際機場 T2",
+      "duration": "04:05",
+      "cabin": "B/Y",
+      "pnr": "DL9GSQ / 594PWM",
+      "seats": "21J / 22K / 22G",
+      "tickets": {
+        "Wayne": "695 2466533483 (BR 3320520361)",
+        "Linus": "695 2466533484 (BR 3330261712)",
+        "Tammy": "695 2466751926 (SQ*G)"
+      }
+    },
+    {
+      "id": "ev-madarao-br215",
+      "type": "flight",
+      "date": "2027-01-10",
+      "time": "09:35",
+      "title": "長榮航空 BR215 TPE T2 → SIN T3",
+      "location": "桃園國際機場 T2 → 新加坡樟宜機場 T3",
+      "duration": "04:55",
+      "cabin": "B/Y",
+      "pnr": "DL9GSQ / 594PWM",
+      "seats": "46J / 46K / 46H",
+      "tickets": {
+        "Wayne": "695 2466533483 (BR 3320520361)",
+        "Linus": "695 2466533484 (BR 3330261712)",
+        "Tammy": "695 2466751926 (SQ*G)"
+      }
+    }
+  ]
+}

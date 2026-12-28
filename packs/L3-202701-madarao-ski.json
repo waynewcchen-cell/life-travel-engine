@@ -9,13 +9,110 @@
     "location": "桃園國際機場 T2 → 成田國際機場 T1",
     "code": "BR198",
     "bookingRef": "DL9GSQ / 594PWM",
+    "duration": "03:05",
+    "cabin": "B/Y",
     "bookingGroups": [
-      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wei Chung", "seat": "21H" }, { "name": "Hsin", "seat": "21K" }] },
-      { "pnr": "594PWM", "passengers": [{ "name": "Lin Haofan", "seat": "21J" }] }
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "21H" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "21J" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G", "seat": "21K" }] }
     ],
-    "note": "TPE T2 → NRT T1 · 08:50–12:55｜訂位代號 DL9GSQ（Wei Chung 21H、Hsin 21K）｜訂位代號 594PWM（Lin Haofan 21J）",
+    "attachments": [
+      "EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",
+      "EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf",
+      "EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf"
+    ],
+    "note": "TPE T2 08:50 → NRT T1 12:55（03:05）｜艙等 B/Y｜PNR DL9GSQ：Wayne 21H（票號 695 2466533483 / BR 3320520361）、Linus 21J（票號 695 2466533484 / BR 3330261712）｜PNR 594PWM：Tammy 21K（票號 695 2466751926 / SQ*G）｜全家共 7 件免費托運（基本各 2 件＋Tammy SQ*G +1 件 23kg，Priority 橘標掛 594PWM）",
     "visibility": "shared",
-    "updatedAt": "2026-12-28T01:15:00+08:00",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-wk8207",
+    "packId": "L3-202701-madarao-ski",
+    "type": "transit",
+    "title": "成田機場 → 池袋巴士（WILLER WK8207）",
+    "startAt": "2026-12-30T15:40:00+09:00",
+    "endAt": "2026-12-30T17:20:00+09:00",
+    "location": "成田機場 T1 一樓 3 號巴士站 → 池袋站西口 (7) 號站牌",
+    "code": "WK8207",
+    "bookingRef": "45188422",
+    "note": "預約號碼 45188422｜15:40 成田機場 T1 一樓 3 號巴士站發車 → 17:20 池袋站西口 (7) 號站牌抵達｜3 位成人（每人限 1 件行李箱）｜5,700 JPY 已付｜附 QR 碼確認單入口",
+    "visibility": "shared",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-mimaru",
+    "packId": "L3-202701-madarao-ski",
+    "type": "stay",
+    "title": "東京住宿：MIMARU Tokyo Ikebukuro",
+    "startAt": "2026-12-30T15:00:00+09:00",
+    "endAt": "2027-01-03T11:00:00+09:00",
+    "location": "東京都豊島區池袋 2-61-1",
+    "bookingRef": "T84DDD460DA5D",
+    "tel": "03-5927-8877",
+    "url": "https://mimaruhotels.com/manual/usage_policy_new.pdf",
+    "note": "訂位代號 T84DDD460DA5D（訂位人 Tammy Lin / +6585335150）｜房型 One-Bedroom Japanese Apartment (Non-Smoking)｜15:00 入住 / 11:00 退房｜金額 SGD 2,897.78 已付｜地址 東京都豊島區池袋 2-61-1｜TEL 03-5927-8877｜住客規範 PDF：https://mimaruhotels.com/manual/usage_policy_new.pdf",
+    "visibility": "shared",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-hakutaka559",
+    "packId": "L3-202701-madarao-ski",
+    "type": "transit",
+    "title": "北陸新幹線 東京 → 飯山（Hakutaka 559）",
+    "startAt": "2027-01-03T10:33:00+09:00",
+    "endAt": "2027-01-03T12:17:00+09:00",
+    "location": "東京駅 → 飯山駅",
+    "code": "Hakutaka 559",
+    "bookingRef": "E06409",
+    "note": "訂位代號 E06409（Eki-net 會員 411598833）｜指定席 10號車 4-A、4-B、4-C（3 位大人）｜金額 27,270 JPY（VISA 2302 已付）｜⚠️ IC 卡尚未綁定（Unregistered），上車前務必至 Eki-net 綁定 3 張交通 IC 卡免取票進站",
+    "visibility": "shared",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-snowsports",
+    "packId": "L3-202701-madarao-ski",
+    "type": "ski",
+    "title": "斑尾民宿與滑雪課（Japan Snowsports）",
+    "startAt": "2027-01-03T15:00:00+09:00",
+    "endAt": "2027-01-07T11:00:00+09:00",
+    "location": "Madarao / Japan Snowsports",
+    "bookingRef": "#01936 / #02113",
+    "note": "住宿＋課程發票 #01936（¥335,000，Visa 2302 已付）｜私人滑雪課發票 #02113（¥63,000，Visa 1503 已付，附收據 PDF 入口）",
+    "visibility": "shared",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-dinner-0105",
+    "packId": "L3-202701-madarao-ski",
+    "type": "dining",
+    "title": "民宿晚餐（Dine with us 5 January 2027）",
+    "startAt": "2027-01-05T18:30:00+09:00",
+    "endAt": "2027-01-05T20:30:00+09:00",
+    "location": "Madarao / Japan Snowsports",
+    "bookingRef": "#02126",
+    "url": "https://app.squareup.com/pay-invoice/invtmp:79cd8963-2f53-47b4-bf07-7d77f4516400",
+    "note": "Square 發票 #02126｜金額 ¥26,100｜繳費期限 2026/12/30｜付款連結：https://app.squareup.com/pay-invoice/invtmp:79cd8963-2f53-47b4-bf07-7d77f4516400",
+    "visibility": "shared",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
+    "updatedBy": "wayne"
+  },
+  {
+    "id": "ev-madarao-hakutaka560",
+    "packId": "L3-202701-madarao-ski",
+    "type": "transit",
+    "title": "北陸新幹線 飯山 → 東京（Hakutaka 560）",
+    "startAt": "2027-01-08T12:13:00+09:00",
+    "endAt": "2027-01-08T13:52:00+09:00",
+    "location": "飯山駅 → 東京駅",
+    "code": "Hakutaka 560",
+    "bookingRef": "E66043",
+    "note": "訂位代號 E66043（Eki-net 會員 411598833）｜指定席 5號車 15-A、15-B、15-C（3 位大人）｜金額 26,070 JPY（VISA 2302 已付）｜⚠️ IC 卡尚未綁定（Unregistered），上車前務必至 Eki-net 綁定 3 張交通 IC 卡進站",
+    "visibility": "shared",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
     "updatedBy": "wayne"
   },
   {
@@ -28,13 +125,20 @@
     "location": "成田國際機場 T1 → 桃園國際機場 T2",
     "code": "BR195",
     "bookingRef": "DL9GSQ / 594PWM",
+    "duration": "04:05",
+    "cabin": "B/Y",
     "bookingGroups": [
-      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wei Chung", "seat": "21J" }, { "name": "Hsin", "seat": "22K" }] },
-      { "pnr": "594PWM", "passengers": [{ "name": "Lin Haofan", "seat": "22G" }] }
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "21J" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "22G" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G", "seat": "22K" }] }
     ],
-    "note": "NRT T1 → TPE T2 · 20:20–23:25｜訂位代號 DL9GSQ（Wei Chung 21J、Hsin 22K）｜訂位代號 594PWM（Lin Haofan 22G）",
+    "attachments": [
+      "EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",
+      "EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf",
+      "EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf"
+    ],
+    "note": "NRT T1 20:20 → TPE T2 23:25（04:05）｜艙等 B/Y｜PNR DL9GSQ：Wayne 21J（票號 695 2466533483 / BR 3320520361）、Linus 22G（票號 695 2466533484 / BR 3330261712）｜PNR 594PWM：Tammy 22K（票號 695 2466751926 / SQ*G）｜全家共 7 件免費托運（基本各 2 件＋Tammy SQ*G +1 件 23kg，Priority 橘標掛 594PWM）",
     "visibility": "shared",
-    "updatedAt": "2026-12-28T01:15:00+08:00",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
     "updatedBy": "wayne"
   },
   {
@@ -47,37 +151,20 @@
     "location": "桃園國際機場 T2 → 新加坡樟宜機場 T3",
     "code": "BR215",
     "bookingRef": "DL9GSQ / 594PWM",
+    "duration": "04:55",
+    "cabin": "B/Y",
     "bookingGroups": [
-      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wei Chung", "seat": "46J" }, { "name": "Hsin", "seat": "46K" }] },
-      { "pnr": "594PWM", "passengers": [{ "name": "Lin Haofan", "seat": "46H" }] }
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "46J" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "46H" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G", "seat": "46K" }] }
     ],
-    "note": "TPE T2 → SIN T3 · 09:35–14:30｜訂位代號 DL9GSQ（Wei Chung 46J、Hsin 46K）｜訂位代號 594PWM（Lin Haofan 46H）",
+    "attachments": [
+      "EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",
+      "EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf",
+      "EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf"
+    ],
+    "note": "TPE T2 09:35 → SIN T3 14:30（04:55）｜艙等 B/Y｜PNR DL9GSQ：Wayne 46J（票號 695 2466533483 / BR 3320520361）、Linus 46H（票號 695 2466533484 / BR 3330261712）｜PNR 594PWM：Tammy 46K（票號 695 2466751926 / SQ*G）｜全家共 7 件免費托運（基本各 2 件＋Tammy SQ*G +1 件 23kg，Priority 橘標掛 594PWM）",
     "visibility": "shared",
-    "updatedAt": "2026-12-28T01:15:00+08:00",
-    "updatedBy": "wayne"
-  },
-  {
-    "id": "ev-madarao-wk8207",
-    "packId": "L3-202701-madarao-ski",
-    "type": "transit",
-    "title": "WILLER EXPRESS 巴士",
-    "startAt": "2026-12-30T15:40:00+09:00",
-    "endAt": "2026-12-30T17:20:00+09:00",
-    "code": "WK8207",
-    "visibility": "shared",
-    "updatedAt": "2026-12-25T08:00:00+08:00",
-    "updatedBy": "wayne"
-  },
-  {
-    "id": "ev-madarao-hakutaka560",
-    "packId": "L3-202701-madarao-ski",
-    "type": "transit",
-    "title": "北陸新幹線 飯山 → 東京",
-    "startAt": "2027-01-06T14:15:00+09:00",
-    "endAt": "2027-01-06T16:04:00+09:00",
-    "code": "Hakutaka 560",
-    "visibility": "shared",
-    "updatedAt": "2026-12-25T08:00:00+08:00",
+    "updatedAt": "2026-12-29T00:05:00+08:00",
     "updatedBy": "wayne"
   }
 ]

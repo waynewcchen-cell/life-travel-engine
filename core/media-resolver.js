@@ -1,5 +1,5 @@
 export const MEDIA_LEARN_KEY = 'life_media_learning_v1';
-export const MEDIA_MANIFEST_URL = './data/media-manifest.json';
+export const MEDIA_MANIFEST_URL = './data/media-manifest.json?v=32.33';
 export const MANAGED_CAL_IDS_KEY = 'life_managed_cal_ids_v1';
 
 export function loadManagedCalendarIds() {
@@ -33,7 +33,7 @@ export function resolveCalendarScope(ev = {}, whitelist = null) {
   const calName = String(ev.calendarName || '').trim();
   if (calId.toLowerCase() === 'primary') return 'managed';
   if (/^(私人|個人|primary|手動新增)$/i.test(calName)) return 'managed';
-  if (/family|家庭/i.test(calName)) return 'managed';
+  if (/family|家庭|weichung\s*chen/i.test(calName)) return 'managed';
   const list = Array.isArray(whitelist) ? whitelist : loadManagedCalendarIds();
   if (list.length > 0) {
     if (calId && list.includes(calId)) return 'managed';
@@ -84,7 +84,7 @@ export const CATEGORY_META = {
     label: '汽車／保養',
     color: '#0369a1',
     iconPath: '<path d="M5 17h14l-1.5-6h-11L5 17z"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M3 17h2M19 17h2M7.5 11l1.5-4h6l1.5 4"/>',
-    fallback: './img/library/vehicle-car-service.webp'
+    fallback: './img/library/vehicle-car-detailing.webp'
   },
   wellness: {
     label: '美容／舒壓',
@@ -323,7 +323,10 @@ function buildCompiledManifest(raw) {
         .map((r) => ({
           ...r,
           re: compileRegex(r.pattern),
-          excludeRe: compileRegex(r.excludePattern || r.exclude)
+          excludeRe: compileRegex(r.excludePattern || r.exclude),
+          excludeKeywords: Array.isArray(r.excludeKeywords)
+            ? r.excludeKeywords.map((k) => String(k || '').trim().toLowerCase()).filter(Boolean)
+            : []
         }))
     : [];
   return {
@@ -394,7 +397,10 @@ export function resolveSafeFallbackImage(categoryId, item = {}, matchedImage = '
     return './img/library/flight-generic.webp';
   }
   if (cat === 'medical_prep') {
-    return './img/library/civic-gushan-office.webp';
+    if (/牙醫|牙科|洗牙|矯正|植牙|齒顎|dentist|dental/.test(text)) {
+      return './img/library/med-dentist-generic.webp';
+    }
+    return './img/library/med-clinic-generic.webp';
   }
   if (cat === 'dining') {
     if (/台灣|新竹|台北|竹北|高雄|羊肉|鵝肉|川菜|開飯|薄多義|dining-tw/.test(text)) {
@@ -418,16 +424,13 @@ export function resolveSafeFallbackImage(categoryId, item = {}, matchedImage = '
     return './img/bg-ski.jpg';
   }
   if (cat === 'shopping') {
-    if (/雪具|ski|snowboard|神田|kanda|ochanomizu|victoria|shop-ski-gear/.test(text)) {
-      return './img/auto/kanda-ski-gear.jpg';
-    }
     return './img/library/shop-mall-supermarket.webp';
   }
   if (cat === 'business_work') {
     return './img/library/work-meeting.webp';
   }
   if (cat === 'vehicle_care') {
-    return './img/library/vehicle-car-service.webp';
+    return './img/library/vehicle-car-detailing.webp';
   }
   if (cat === 'wellness') {
     return './img/library/wellness-skincare-spa.webp';
@@ -479,14 +482,17 @@ function matchByManifest(text, manifest, forceCategory = '') {
     }
   }
 
-  // 2. SubRules (sorted by priority ascending, supporting excludePattern / exclude)
+  // 2. SubRules (sorted by priority ascending, supporting excludePattern / exclude / excludeKeywords)
+  const lowerText = String(text || '').toLowerCase();
   for (const rule of manifest.subRules) {
     if (forceCategory && rule.category !== forceCategory) continue;
     if (rule.re && rule.re.test(text)) {
       if (rule.excludeRe && rule.excludeRe.test(text)) continue;
+      if (Array.isArray(rule.excludeKeywords) && rule.excludeKeywords.some((kw) => lowerText.includes(kw))) continue;
       return {
         category: rule.category,
-        image: rule.image,
+        image: rule.noPhoto ? '' : rule.image,
+        noPhoto: Boolean(rule.noPhoto),
         focal: rule.focal || 'center',
         tier: 'subRules',
         source: `subRule:${rule.category}/${rule.priority}`,
@@ -534,15 +540,53 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
       match = matchByManifest(text, manifest, explicitNorm);
     }
   } else {
-    // Auto-detect by manifest priority (entities -> subRules)
-    match = matchByManifest(text, manifest, '');
-    if (match) {
-      resolvedCat = match.category;
-    } else if (item.type) {
-      const typeNorm = normalizeCanonicalType(item.type);
-      if (CATEGORY_META[typeNorm]) {
-        resolvedCat = typeNorm;
-        match = matchByManifest(text, manifest, typeNorm);
+    // Pre-manifest & architectural priority guardrails:
+    // 1) Flights (IATA/ICAO code, route dash/arrow, airport codes) override generic/social
+    const isGroundOrMeeting = /送機|接機|接送|包車|shuttle|bus|willer|高鐵|新幹線|thsr|shinkansen|hakutaka|會議|簡報|董事會|資安|公會|協會/i.test(text);
+    const hasFlightCode = /\b(?:DL|BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA|AA|AF|KL|LH|EK|QR|ET|VN|PR|MU|CZ|CA|FM|HO|HX|MM|GK|IT|VZ|SL|FD|AK|D7|OD)\s?\d{2,4}\b/i.test(text);
+    const hasAirportPair = /\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\b\s*[-→–—]\s*\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\b/i.test(text);
+    const isCarDetailing = /小美容|大美容|洗車|鍍膜|打蠟|內裝清潔/i.test(text) && !/護膚|spa|做臉|按摩|海洋拉娜|la\s*mer|頂高機|檢修|修車|保養廠|換胎|驗車/i.test(text);
+    const isMedicalDental = /兒科|成長科|小兒|耳鼻喉|皮膚科|眼科|復健科|診所|醫院|看診|門診|疫苗|體檢|牙醫|牙科|洗牙|矯正|植牙|齒顎|dentist|dental|clinic|hospital|pediatric/i.test(text);
+    const isTutoring = /chinese\s*class|中文課|家教|課後輔導|補習|tutor|tutoring|mandarin\s*class/i.test(text);
+    const isLinusWeekdayAfterSchool = (() => {
+      if (!/\blinus\b/i.test(text)) return false;
+      const dStr = String(item.date || '').slice(0, 10);
+      const tStr = String(item.time || '').slice(0, 5);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr) || !/^\d{2}:\d{2}$/.test(tStr)) return false;
+      const dt = new Date(`${dStr}T00:00:00`);
+      const dow = dt.getDay();
+      if (dow < 1 || dow > 5) return false;
+      const [hh, mm] = tStr.split(':').map(Number);
+      const mins = hh * 60 + mm;
+      return mins >= 15 * 60 && mins < 18 * 60;
+    })();
+
+    if (!isGroundOrMeeting && (hasFlightCode || hasAirportPair)) {
+      resolvedCat = 'flight';
+      match = manifest ? matchByManifest(text, manifest, 'flight') : null;
+    } else if (isCarDetailing) {
+      resolvedCat = 'vehicle_care';
+      match = { category: 'vehicle_care', image: 'vehicle-car-detailing.webp', noPhoto: false, focal: 'center', tier: 'subRules', source: 'subRule:vehicle_care/25', matchedRule: { image: 'vehicle-car-detailing.webp', pendingAsset: false, noPhoto: false } };
+    } else if (isMedicalDental) {
+      resolvedCat = 'medical_prep';
+      match = manifest ? matchByManifest(text, manifest, 'medical_prep') : { category: 'medical_prep', image: /dental|牙醫|牙科/i.test(text) ? 'med-dentist-generic.webp' : 'med-clinic-generic.webp', focal: 'center', tier: 'subRules', source: 'subRule:medical_prep', matchedRule: { pendingAsset: false } };
+    } else if (isTutoring) {
+      resolvedCat = 'school_youth';
+      match = manifest ? matchByManifest(text, manifest, 'school_youth') : { category: 'school_youth', image: 'school-tutoring-lesson.webp', focal: 'center', tier: 'subRules', source: 'subRule:school_youth/64.5', matchedRule: { pendingAsset: false } };
+    } else if (isLinusWeekdayAfterSchool) {
+      resolvedCat = 'school_youth';
+      match = manifest ? matchByManifest(text, manifest, 'school_youth') : { category: 'school_youth', image: 'school-sas-campus.webp', focal: 'center', tier: 'subRules', source: 'rule:linus-weekday-afterschool-sas', matchedRule: null };
+    } else {
+      // Auto-detect by manifest priority (entities -> subRules)
+      match = matchByManifest(text, manifest, '');
+      if (match) {
+        resolvedCat = match.category;
+      } else if (item.type) {
+        const typeNorm = normalizeCanonicalType(item.type);
+        if (CATEGORY_META[typeNorm]) {
+          resolvedCat = typeNorm;
+          match = matchByManifest(text, manifest, typeNorm);
+        }
       }
     }
   }
@@ -591,6 +635,25 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
       tier: 'externalSharedGate',
       source: 'calendarScope:external_shared',
       matchedRule: null,
+      manualLock: false,
+      isFallback: false
+    };
+  }
+
+  // Car detailing noPhoto gate (do not render any photo slot on card or inspector)
+  if (match?.noPhoto || match?.matchedRule?.noPhoto) {
+    return {
+      category: resolvedCat,
+      label: meta.label,
+      image: '',
+      suggestedImage: '',
+      libraryPath: '',
+      fallbackImage: '',
+      noPhoto: true,
+      focal: 'center',
+      tier: match?.tier || 'subRules',
+      source: match?.source || 'noPhoto:vehicle_care',
+      matchedRule: match?.matchedRule || null,
       manualLock: false,
       isFallback: false
     };

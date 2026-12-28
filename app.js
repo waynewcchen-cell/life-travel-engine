@@ -461,7 +461,7 @@ function openSettingsDrawer() {
       <details class="settings-group" style="padding:10px 12px;background:rgba(15,23,42,0.04);border-radius:16px;border:1px solid rgba(15,23,42,0.08)">
         <summary style="cursor:pointer;font-size:12.5px;font-weight:800">🛡️ 受管配圖行事曆白名單（Managed vs. 外部共享）</summary>
         <div style="display:grid;gap:6px;margin-top:8px;font-size:12px">
-          <div class="muted" style="font-size:11px;line-height:1.4">預設僅對「私人主行事曆（primary）」與「Family 家庭行事曆」執行 16 類情境配圖；其餘外部共享行事曆自動套用低干擾預設圖。勾選可升級為受管配圖：</div>
+          <div class="muted" style="font-size:11px;line-height:1.4">預設僅對「私人主行事曆（primary / Weichung chen）」與「Family 家庭行事曆」執行 16 類情境配圖；其餘外部共享行事曆自動套用低干擾預設圖。勾選可升級為受管配圖：</div>
           ${(() => {
             const managedList = loadManagedCalendarIds();
             const calEntries = new Map();
@@ -474,7 +474,7 @@ function openSettingsDrawer() {
             });
             if (calEntries.size === 0) return '<div class="muted" style="font-size:11px">尚無已同步的行事曆清單</div>';
             return Array.from(calEntries.values()).map((c) => {
-              const autoManaged = /^(私人|個人|primary|手動新增)$/i.test(c.name) || /family|家庭/i.test(c.name);
+              const autoManaged = /^(私人|個人|primary|手動新增)$/i.test(c.name) || /family|家庭|weichung\s*chen/i.test(c.name);
               const isChecked = autoManaged || managedList.includes(c.name) || managedList.includes(c.id);
               return `<label class="toggle-row" style="font-size:11.5px;gap:8px"><span>${c.name}${c.count ? ` (${c.count})` : ''}${autoManaged ? ' · <em class="muted">預設核心</em>' : ''}</span><input type="checkbox" data-managed-cal="${c.name}" ${isChecked ? 'checked' : ''} ${autoManaged ? 'disabled' : ''} /></label>`;
             }).join('');
@@ -683,13 +683,50 @@ function openSettingsDrawer() {
   };
 }
 
+let _tripSnapshotMeta = null;
+async function loadTripSnapshotFallback() {
+  if (_tripSnapshotMeta) return _tripSnapshotMeta;
+  try {
+    const res = await fetch('./data/trip-snapshot.json?v=32.34', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || !data.snapshotAt) return null;
+    // Read-only in memory only — never write snapshot payload to localStorage
+    _tripSnapshotMeta = {
+      snapshotAt: data.snapshotAt,
+      eventCount: Array.isArray(data.events) ? data.events.length : 0,
+      version: data.version || 'v32.34'
+    };
+    window.__tripSnapshotAt = data.snapshotAt;
+    window.__tripSnapshotMeta = _tripSnapshotMeta;
+    updateSnapshotBadgeLabel();
+    return _tripSnapshotMeta;
+  } catch {
+    return null;
+  }
+}
+
+function updateSnapshotBadgeLabel() {
+  const pill = el.syncPill;
+  if (!pill || !window.__tripSnapshotAt) return;
+  const d = new Date(window.__tripSnapshotAt);
+  if (Number.isNaN(d.getTime())) return;
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const mmdd = `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  if (pill.classList.contains('offline')) {
+    pill.textContent = `離線快照 · ${mmdd} ${hh}:${mm}`;
+  }
+}
+
 async function syncGoogleCalendar({ force = false, gasUrlOverride = '' } = {}) {
   if (localStorage.getItem('life_gcal_use_demo') === '1' && !gasUrlOverride) {
     return { ok: false, reason: 'DEMO_MODE', events: [] };
   }
   if (navigator.onLine === false) {
-    setStatusBadge('offline', '離線快取');
-    return { ok: false, reason: 'OFFLINE', events: [] };
+    await loadTripSnapshotFallback();
+    setStatusBadge('offline', window.__tripSnapshotAt ? `離線快照 · ${new Date(window.__tripSnapshotAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}` : '離線快取');
+    return { ok: false, reason: 'OFFLINE', events: [], snapshotFallback: true };
   }
   const gasUrl = (gasUrlOverride || localStorage.getItem('life_gcal_gas_url') || DEFAULT_GCAL_GAS_URL).trim();
   if (!gasUrl) return { ok: false, reason: 'NO_GAS_URL', events: [] };
@@ -714,7 +751,9 @@ async function syncGoogleCalendar({ force = false, gasUrlOverride = '' } = {}) {
       renderActiveTab();
     }
   } else {
-    setStatusBadge(hasCached ? 'fresh' : 'offline', hasCached ? `Google 快取 · ${currentCache.gcalEvents.length} 筆` : '離線快取');
+    await loadTripSnapshotFallback();
+    const snapTs = window.__tripSnapshotAt ? ` · 快照 ${new Date(window.__tripSnapshotAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}` : '';
+    setStatusBadge(hasCached ? 'fresh' : 'offline', hasCached ? `Google 快取 · ${currentCache.gcalEvents.length} 筆${snapTs}` : `離線快照${snapTs}`);
   }
   return res;
 }
@@ -1012,6 +1051,9 @@ function bindGlobalEvents() {
   });
   el.settingsDrawerBtn?.addEventListener('click', openSettingsDrawer);
   window.addEventListener('lte-rerender-tab', () => renderActiveTab());
+  window.addEventListener('lte-media-manifest-ready', () => {
+    if (activeTab === 'daily') renderActiveTab();
+  });
   el.shareFab.addEventListener('click', () => {
     const text = `行程摘要 (${currentSettings.user}) - ${activeTab}`;
     if (navigator.share) navigator.share({ title: '行程摘要', text }).catch(() => {});
@@ -1229,7 +1271,7 @@ document.addEventListener('click', async (e) => {
 
   // Global click-outside-to-collapse & card expand with visual-anchor scroll-lock
   document.addEventListener('click', (e) => {
-    if (e.target.closest('button, a, input, textarea, select, .trip-note, .qr-drawer, .card-actions, .btn-row, .p-det, .desk-inspector, #tripRouteMap, .leaflet-container, .lte-fullscreen-overlay')) {
+    if (e.target.closest('button, a, input, textarea, select, label, .trip-note, .qr-drawer, .card-actions, .btn-row, .p-det, .desk-inspector, .desk-inspector-card, #tripRouteMap, .leaflet-container, .lte-fullscreen-overlay, #settingsDrawer, .bnav')) {
       return;
     }
     const card = e.target.closest('.puzzle-card');
@@ -1241,7 +1283,10 @@ document.addEventListener('click', async (e) => {
           return r.bottom > 0 && r.top < window.innerHeight;
         }) || openCards[0];
         const beforeTop = refCard ? refCard.getBoundingClientRect().top : 0;
-        openCards.forEach((c) => c.classList.remove('is-open'));
+        openCards.forEach((c) => {
+          c.classList.remove('is-open');
+          c.setAttribute('aria-expanded', 'false');
+        });
         if (refCard) {
           const delta = refCard.getBoundingClientRect().top - beforeTop;
           if (Math.abs(delta) > 1) {
@@ -1251,7 +1296,9 @@ document.addEventListener('click', async (e) => {
       }
       return;
     }
-    if (window.innerWidth >= 860) {
+    const insp = document.getElementById('v25DeskInspector');
+    const deskInspectorVisible = window.innerWidth >= 860 && Boolean(insp) && window.getComputedStyle(insp).display !== 'none' && insp.offsetParent !== null;
+    if (deskInspectorVisible) {
       document.querySelectorAll('.puzzle-card.is-active').forEach((c) => c.classList.remove('is-active'));
       card.classList.add('is-active');
       if (typeof window.__syncDeskInspector === 'function') {
@@ -1265,9 +1312,17 @@ document.addEventListener('click', async (e) => {
     const beforeTop = card.getBoundingClientRect().top;
     const wasOpen = card.classList.contains('is-open');
     document.querySelectorAll('.puzzle-card.is-open').forEach((c) => {
-      if (c !== card) c.classList.remove('is-open');
+      if (c !== card) {
+        c.classList.remove('is-open');
+        c.setAttribute('aria-expanded', 'false');
+      }
     });
-    card.classList.toggle('is-open', !wasOpen);
+    const nextOpen = !wasOpen;
+    card.classList.toggle('is-open', nextOpen);
+    card.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+    if (nextOpen && typeof window.__syncMobileCardDet === 'function') {
+      window.__syncMobileCardDet(card);
+    }
     const delta = card.getBoundingClientRect().top - beforeTop;
     if (Math.abs(delta) > 1) {
       window.scrollBy({ top: delta, behavior: 'instant' });
@@ -1570,6 +1625,163 @@ document.addEventListener('click', async (e) => {
     document.getElementById('v25AddModalBackdrop').classList.remove('hidden');
   };
 
+  window.__buildSmartEventInfoHtml = function buildSmartEventInfoHtml({ title: t, loc: l, noteText: n, catType: ct, readOnly: ro }) {
+    const comb = `${t || ''} ${l || ''} ${n || ''}`;
+    const isGroundOrMeeting = /送機|接機|接送|包車|shuttle|bus|willer|高鐵|新幹線|thsr|shinkansen|hakutaka|會議|簡報|董事會|資安|公會|協會/i.test(comb);
+    const hasFlightCode = /\b(?:dl|br|ci|jx|sq|ua|nh|jl|cx|tr|tg|ke|oz|qf|ba|aa|af|kl|lh|ek|qr)\s?\d{2,4}\b/i.test(comb);
+    if (ct === 'flight' || (!isGroundOrMeeting && (/長榮|eva/i.test(comb) || hasFlightCode))) {
+      const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(comb) && !/nrt\s*→|成田\s*→|br195/i.test(comb);
+      const isFromNrt = /nrt\s*→|成田\s*→|br195/i.test(comb);
+      if (ro) {
+        return `<div class="fb-card"><div class="fb-row"><span class="fb-lbl">航站</span><span class="fb-val">${isFromNrt ? '成田 T1 南翼 · 4F 出境大廳 I 區' : '桃園 T2 · 3F 出境大廳'}</span></div></div>`;
+      }
+      const isEvaTarget = /\b(br198|br195|br215)\b/i.test(comb);
+      if (!isFromTpe && !isFromNrt && !isEvaTarget) {
+        return `<div class="fb-card"><div class="fb-row"><span class="fb-lbl">✈️ 航班</span><span class="fb-val">${escHtml(t)}</span></div></div>`;
+      }
+      const routeText = /\bbr198\b/i.test(comb)
+        ? 'BR198 · TPE T2 08:50 → NRT T1 12:55（03:05）｜艙等 B/Y'
+        : /\bbr195\b/i.test(comb)
+          ? 'BR195 · NRT T1 20:20 → TPE T2 23:25（04:05）｜艙等 B/Y'
+          : /\bbr215\b/i.test(comb)
+            ? 'BR215 · TPE T2 09:35 → SIN T3 14:30（04:55）｜艙等 B/Y'
+            : `${escHtml(t)}`;
+      const seatsText = /\bbr198\b/i.test(comb)
+        ? '21H / 21K / 21J'
+        : /\bbr195\b/i.test(comb)
+          ? '21J / 22K / 22G'
+          : '46J / 46K / 46H';
+      const counterText = isFromNrt
+        ? '成田 T1 南翼星盟金卡櫃台 ＋ <strong>Star Alliance Gold Track</strong> 快速安檢；<strong>Zone 1</strong> 優先登機'
+        : 'Tammy <strong>15 號</strong>星盟金卡櫃台（可協同 <code>DL9GSQ</code> + <code>594PWM</code> 合併辦理）、Wayne <strong>18 號</strong>銀卡櫃台；<strong>Zone 1</strong> 優先登機';
+      const loungeText = isFromNrt
+        ? 'Tammy＋Linus：<strong>United Club</strong>（3F 31 號門旁）或 <strong>ANA Lounge</strong>（第 5 衛星樓 4F 51 號門旁）'
+        : 'Tammy＋Linus：<strong>The STAR</strong>（4F · 04:30–23:30，帶 1 人）<br>Wayne：<strong>The CLUB</strong>（4F · 05:30–10:00 / 16:00–21:30，準時不廣播）';
+      const eticketLinks = [
+        { label: 'Wayne DL9GSQ PDF', file: './docs/EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf' },
+        { label: 'Linus DL9GSQ PDF', file: './docs/EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf' },
+        { label: 'Tammy 594PWM PDF', file: './docs/EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf' }
+      ].map((a) => `<a class="btn-sec-pill" href="${encodeURI(a.file)}" target="_blank" rel="noopener noreferrer">📄 ${a.label}</a>`).join(' ');
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🧭 PNR 與航段</span><span class="fb-val">${routeText}<br>座位：<strong>${seatsText}</strong><br><code>DL9GSQ</code>：Wayne（票號 <code>695 2466533483</code> / BR <code>3320520361</code>）· Linus（票號 <code>695 2466533484</code> / BR <code>3330261712</code>）<br><code>594PWM</code>：Tammy（票號 <code>695 2466751926</code> / <code>SQ*G</code>）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧳 行李與橘標</span><span class="fb-val"><strong>B/Y 艙</strong>基本各含 2 件托運 ＋ Tammy 新航金卡（<strong>SQ*G</strong>）額外 <strong>+1 件</strong> 23kg ＝ <strong>全家共 7 件免費托運</strong>（<strong>Priority 橘標</strong>掛 <code>594PWM</code>）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🪪 報到與通關</span><span class="fb-val">${counterText}</span></div>
+        <div class="fb-row"><span class="fb-lbl">🛋️ 貴賓室分工</span><span class="fb-val">${loungeText}</span></div>
+        <div class="fb-row"><span class="fb-lbl">📎 電子機票</span><span class="fb-val" style="display:flex;flex-wrap:wrap;gap:4px">${eticketLinks}</span></div>
+      </div>`;
+    }
+    if (/(hakutaka\s*560|e66043)/i.test(comb) && !ro) {
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🚄 列車與時間</span><span class="fb-val"><strong>Hakutaka 560</strong> · 飯山 12:13 → 東京 13:52</span></div>
+        <div class="fb-row"><span class="fb-lbl">🎟️ 訂位與座位</span><span class="fb-val">訂位代號 <code>E66043</code>（Eki-net 會員 <code>411598833</code>）<br>指定席 <strong>5號車 15-A、15-B、15-C</strong>（3 位大人）</span></div>
+        <div class="fb-row"><span class="fb-lbl">💳 付款資訊</span><span class="fb-val"><strong>26,070 JPY</strong>（VISA <code>2302</code> 已付）</span></div>
+        <div class="fb-row"><span class="fb-lbl">⚠️ IC 卡狀態</span><span class="fb-val" style="color:#fbbf24;font-weight:700">⚠️ IC 卡尚未綁定（Unregistered），上車前務必至 Eki-net 綁定 3 張交通 IC 卡進站</span></div>
+      </div>`;
+    }
+    if (/(hakutaka\s*559|e06409)/i.test(comb) && !/hakutaka\s*560|e66043/i.test(comb) && !ro) {
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🚄 列車與時間</span><span class="fb-val"><strong>Hakutaka 559</strong> · 東京 10:33 → 飯山 12:17</span></div>
+        <div class="fb-row"><span class="fb-lbl">🎟️ 訂位與座位</span><span class="fb-val">訂位代號 <code>E06409</code>（Eki-net 會員 <code>411598833</code>）<br>指定席 <strong>10號車 4-A、4-B、4-C</strong>（3 位大人）</span></div>
+        <div class="fb-row"><span class="fb-lbl">💳 付款資訊</span><span class="fb-val"><strong>27,270 JPY</strong>（VISA <code>2302</code> 已付）</span></div>
+        <div class="fb-row"><span class="fb-lbl">⚠️ IC 卡狀態</span><span class="fb-val" style="color:#fbbf24;font-weight:700">⚠️ IC 卡尚未綁定（Unregistered），上車前務必至 Eki-net 綁定 3 張交通 IC 卡免取票進站</span></div>
+      </div>`;
+    }
+    if (/(wk8207|bus\s*to\s*池袋|willer|成田.*池袋.*巴士)/i.test(comb) && !ro) {
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🚌 班次與站牌</span><span class="fb-val"><strong>WILLER WK8207</strong> · <strong>15:40</strong> 成田機場 T1 一樓 3 號巴士站發車 → <strong>17:20</strong> 池袋站西口 (7) 號站牌抵達</span></div>
+        <div class="fb-row"><span class="fb-lbl">🎟️ 預約與行李</span><span class="fb-val">預約號碼 <code>45188422</code> · 3 位成人（每人限 1 件行李箱）</span></div>
+        <div class="fb-row"><span class="fb-lbl">💳 付款資訊</span><span class="fb-val"><strong>5,700 JPY</strong> 已付</span></div>
+        <div class="fb-row"><span class="fb-lbl">📱 確認單</span><span class="fb-val"><button type="button" class="btn booking action-pass-bigcard-btn" data-title="WILLER WK8207 成田→池袋" data-date="2026-12-30" data-time="15:40–17:20" data-loc="成田 T1 1F 3號站 → 池袋西口(7)號站" data-note="預約號碼 45188422 · 3位成人 · 5,700 JPY 已付">📱 QR 碼確認單</button></span></div>
+      </div>`;
+    }
+    if (/mimaru|tokyo\s*stay/i.test(comb)) {
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🏨 飯店資訊</span><span class="fb-val"><strong>MIMARU Tokyo Ikebukuro</strong><br>東京都豊島區池袋 2-61-1 · TEL <a href="tel:0359278877">03-5927-8877</a></span></div>
+        ${ro ? '' : `<div class="fb-row"><span class="fb-lbl">🔑 訂位與金額</span><span class="fb-val">訂位代號 <code>T84DDD460DA5D</code>（Tammy Lin / <code>+6585335150</code>）<br>金額 <strong>SGD 2,897.78</strong> 已付</span></div>`}
+        <div class="fb-row"><span class="fb-lbl">🛏️ 房型與時段</span><span class="fb-val">One-Bedroom Japanese Apartment (Non-Smoking)<br><strong>15:00</strong> 入住 ／ <strong>11:00</strong> 退房</span></div>
+        <div class="fb-row"><span class="fb-lbl">📎 住客規範</span><span class="fb-val"><a class="btn-sec-pill" href="https://mimaruhotels.com/manual/usage_policy_new.pdf" target="_blank" rel="noopener noreferrer">📄 住客規範 PDF</a></span></div>
+      </div>`;
+    }
+    if (/(民宿晚餐|dine\s*with\s*us)/i.test(comb) && !ro) {
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🍽️ 活動名稱</span><span class="fb-val"><strong>民宿晚餐（Dine with us 5 January 2027）</strong></span></div>
+        <div class="fb-row"><span class="fb-lbl">🧾 發票與金額</span><span class="fb-val">Square 發票 <code>#02126</code> · <strong>¥26,100</strong></span></div>
+        <div class="fb-row"><span class="fb-lbl">⏰ 繳費期限</span><span class="fb-val"><strong>2026/12/30</strong></span></div>
+        <div class="fb-row"><span class="fb-lbl">💳 付款連結</span><span class="fb-val"><a class="btn booking" href="https://app.squareup.com/pay-invoice/invtmp:79cd8963-2f53-47b4-bf07-7d77f4516400" target="_blank" rel="noopener noreferrer">💳 前往 Square 付款</a></span></div>
+      </div>`;
+    }
+    if (/(japan\s*snowsports|斑尾民宿|私人滑雪課)/i.test(comb) && !ro) {
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">⛷️ 供應商</span><span class="fb-val"><strong>Japan Snowsports（斑尾民宿與滑雪課）</strong></span></div>
+        <div class="fb-row"><span class="fb-lbl">🧾 住宿＋課程</span><span class="fb-val">發票 <code>#01936</code> · <strong>¥335,000</strong>（Visa <code>2302</code> 已付）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧾 私人滑雪課</span><span class="fb-val">發票 <code>#02113</code> · <strong>¥63,000</strong>（Visa <code>1503</code> 已付 · 附收據 PDF 入口）</span></div>
+      </div>`;
+    }
+    if (/(送機|接機|接送).*(br198|br195|br215)/i.test(comb) && !ro) {
+      const flt = (comb.match(/\b(BR198|BR195|BR215)\b/i) || ['', ''])[1].toUpperCase();
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">🚐 接送任務</span><span class="fb-val">${escHtml(t)}</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧭 關聯航班</span><span class="fb-val">${flt} · <code>DL9GSQ</code>（Wayne／Tammy） · <code>594PWM</code>（Linus）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧳 行李提醒</span><span class="fb-val">重件／雪具優先掛 Tammy <code>SQ*G</code>（<code>594PWM</code>，+1 件／Priority 橘標）</span></div>
+        ${l ? `<div class="fb-row"><span class="fb-lbl">📍 上下車點</span><span class="fb-val">${escHtml(l)}</span></div>` : ''}
+      </div>`;
+    }
+    const plain = typeof window.__buildSmartEventInfoNote === 'function'
+      ? window.__buildSmartEventInfoNote({ title: t, loc: l, noteText: n, catType: ct, readOnly: ro })
+      : '';
+    return plain ? `<div class="insp-info-note mob-info-note" style="white-space:pre-line">${escHtml(plain)}</div>` : '';
+  };
+
+  window.__buildSmartEventInfoNote = function buildSmartEventInfoNote({ title: t, loc: l, noteText: n, catType: ct, readOnly: ro }) {
+    const comb = `${t || ''} ${l || ''} ${n || ''}`;
+    if (ct === 'flight' || (!/接機|送機|接送|包車/.test(comb) && /長榮|eva|\b(br|ci|jx|sq|ua|nh|jl)\s*\d{1,4}\b/i.test(comb))) {
+      const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(comb) && !/nrt\s*→|成田\s*→|br195/i.test(comb);
+      const isFromNrt = /nrt\s*→|成田\s*→|br195/i.test(comb);
+      if (ro) {
+        return isFromNrt ? '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區' : '✈️ 桃園 T2 · 3F 出境大廳';
+      }
+      const isTargetEva = /\b(br198|br195|br215)\b/i.test(comb);
+      const baggageLine = '🧳 托運行李（計件制）：Tammy 新航金卡（SQ*G）原票額度額外 +1 件免費托運（經濟 23kg／豪經 28kg，享 Priority 橘標），全家報到可將較重或額外行李／雪具掛在 Tammy（594PWM）名下；Wayne（長榮銀卡）計件制無額外加件。';
+      if (isFromTpe) {
+        return [
+          '✈️ 桃園 T2 · 3F 出境大廳（新航金卡／長榮銀卡權益）：',
+          baggageLine,
+          '🪪 報到與通關：Tammy 15 號星盟金卡櫃台（可協同 DL9GSQ + 594PWM 合併辦理）、Wayne 18 號銀卡櫃台；Zone 1 優先登機。',
+          '🛋️ 貴賓室分配：桃園 T2 4F Tammy＋Linus 進 The STAR（04:30–23:30，帶 1 人）、Wayne 進 The CLUB（05:30–10:00 / 16:00–21:30，準時不廣播登機）。'
+        ].join('\n');
+      }
+      if (isFromNrt || isTargetEva) {
+        return [
+          '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區（起飛前 2.5h 開櫃、40m 關櫃）：',
+          baggageLine,
+          '🪪 報到與通關：成田 T1 南翼星盟金卡櫃台與 Star Alliance Gold Track 快速安檢；Zone 1 優先登機。',
+          '🛋️ 貴賓室分配：成田 T1 管制區 Tammy＋Linus 進 United Club（3F 31 號門旁）或 ANA Lounge（第 5 衛星樓 4F 51 號門旁）。'
+        ].join('\n');
+      }
+      return `✈️ ${t}\n${baggageLine}`;
+    }
+    if (/mimaru|tokyo\s*stay/i.test(comb)) {
+      const orderMatch = String(n || '').match(/(?:訂購單號|訂房編號|確認碼|預約編號|Order|Ref)[：:\s]*([A-Z0-9-]{4,20})/i);
+      const orderNo = orderMatch ? orderMatch[1] : '待核對訂房確認信';
+      return [
+        '🏨 MIMARU TOKYO IKEBUKURO（池袋西口步行約 5 分鐘）',
+        ro ? '• 入住／退房：15:00 入住 ／ 11:00 退房' : `• 訂購單號：${orderNo}`,
+        '• 入住／退房：15:00 入住 ／ 11:00 退房（可提前寄放行李）',
+        '• 房型：公寓式家庭房（附簡易廚房／餐桌／獨立衛浴）',
+        '• 家庭備註：12/30 抵達先寄放行李或直接 check-in；確認加床／嬰兒備品與垃圾分類規定。'
+      ].join('\n');
+    }
+    if (/hakutaka\s*560|北陸新幹線.*飯山/i.test(comb)) {
+      return [
+        '🚄 北陸新幹線 Hakutaka 560（飯山 → 東京）',
+        ro ? '• 指定席：建議提早 15–20 分鐘至飯山站新幹線月台' : '• 預約代號：E66043 ｜ 指定席座位：15-A, 15-B, 15-C',
+        '• IC 卡綁定：綁定 Suica／PASMO（手機 Wallet 或實體卡），出發前核對每位乘車人綁定完成，刷卡直接進站免換紙票。',
+        '• 月台／轉乘備註：飯山站新幹線月台（建議提早 15–20 分鐘抵站並放置雪具／大件行李於末排座位後或專屬行李區）；抵達東京站後依指示轉乘 JR 或地鐵。'
+      ].join('\n');
+    }
+    return '';
+  };
+
   window.__syncDeskInspector = function syncDeskInspector(card) {
     const insp = document.getElementById('v25DeskInspector');
     if (!insp || !card) return;
@@ -1614,15 +1826,16 @@ document.addEventListener('click', async (e) => {
     const mapUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
     const primaryBtns = [];
     const secBtns = [];
+    const cardNoPhoto = card.dataset.noPhoto === '1';
+    const infoHtml = (typeof window.__buildSmartEventInfoHtml === 'function')
+      ? window.__buildSmartEventInfoHtml({ title, loc, noteText, catType, dateStr, readOnly })
+      : '';
     let infoNote = '';
     const safeNote = readOnly ? '' : noteText;
     const safeCopyCode = readOnly ? '' : copyCode;
 
     if (catType === 'flight' || (!/接機|送機|接送|包車/.test(combined) && /長榮|eva|\b(br|ci|jx|sq|ua|nh|jl)\s*\d{1,4}\b/i.test(combined))) {
-      const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
-      infoNote = isFromTpe
-        ? (readOnly ? '✈️ 桃園 T2 · 3F 出境大廳' : '✈️ 桃園 T2 · 3F 出境大廳：\n★ 星空聯盟金卡（太太）：19–20 號皇璽桂冠／星盟金卡專屬（同行家人可併同優先報到）\n★ 長榮銀卡：18 號專屬 ｜ 一般經濟艙：16–17 自助託運／21–24 號櫃台')
-        : (readOnly ? '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區' : '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區（Zone I，起飛前 2.5h 開櫃、40m 關櫃）：\n★ 星空聯盟金卡（太太）：Zone I Star Alliance Gold 優先通道\n★ 長榮銀卡／一般經濟艙：Zone I 經濟艙櫃台與自助報到機');
+      const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(combined) && !/nrt\s*→|成田\s*→|br195/i.test(combined);
       if (!readOnly) {
         primaryBtns.push(`<button type="button" class="btn booking action-pass-bigcard-btn" data-title="${title}" data-date="${card.dataset.date || ''}" data-time="${badgeTime}" data-loc="${loc}" data-note="${safeNote}" data-url="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx">🎫 票證大字卡</button>`);
         primaryBtns.push(`<a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>`);
@@ -1701,19 +1914,19 @@ document.addEventListener('click', async (e) => {
     insp.dataset.type = catType || '';
 
     insp.innerHTML = `
-      <div class="insp-photo" data-focal="${escHtml(focalAnchor)}" data-calendar-scope="${escHtml(cardCalScope)}" data-photo-collapsed="${isExtShared ? '1' : '0'}">
-        <img src="${heroImg}" alt="${title}" loading="lazy" decoding="async" onerror="this.src='./img/library/external-shared-default.webp'" />
+      <div class="insp-photo" data-focal="${escHtml(focalAnchor)}" data-calendar-scope="${escHtml(cardCalScope)}" data-photo-collapsed="${(isExtShared || cardNoPhoto) ? '1' : '0'}" data-no-photo="${cardNoPhoto ? '1' : '0'}">
+        ${cardNoPhoto ? '' : `<img src="${heroImg}" alt="${title}" loading="lazy" decoding="async" onerror="this.src='./img/library/external-shared-default.webp'" />`}
         <div class="insp-tl-row">
           ${badgeTime ? `<span class="insp-badge tnum">${badgeTime}</span>` : ''}
           ${isExtShared ? `<span class="mpill ext-shared">外部共享</span><button type="button" class="edit-time-pill insp-toggle-bg-btn" data-toggle-bg="1">🖼️ 顯示底圖</button>` : ''}
           ${!readOnly ? `<button type="button" class="edit-time-pill inspector-edit-btn" data-edit-id="${escHtml(evId)}">✏️ 修訂／換類別</button><button type="button" class="edit-time-pill inspector-hide-btn" data-hide-id="${escHtml(evId)}" title="僅於頁面隱藏，不影響原 Google 行事曆">🙈 隱藏</button>` : ''}
         </div>
-        <button type="button" class="swap-img-pill inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>
+        ${cardNoPhoto ? '' : `<button type="button" class="swap-img-pill inspector-rotate-btn" data-rotate-id="${evId}">🔄 換圖</button>`}
       </div>
       <div class="insp-body-clean">
         <div class="insp-title-row" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:1.12rem;font-weight:900;margin-bottom:4px">${iconSvg}<span>${title}</span>${catLabel ? `<span class="mpill blue" style="font-size:11px">🏷️ ${escHtml(catLabel)}</span>` : ''}</div>
         ${loc ? `<div class="insp-loc-row" style="font-size:0.86rem;font-weight:600;margin-bottom:8px">📍 ${loc}</div>` : ''}
-        ${infoNote ? `<div class="insp-info-note">${infoNote}</div>` : ''}
+        ${infoHtml || (infoNote ? `<div class="insp-info-note">${infoNote}</div>` : '')}
         ${bookingGroupsHtml}
         ${safeNote ? `<div style="margin-bottom:10px">${safeCopyCode ? `<button type="button" class="code-copy-pill v18-copy-code" data-copy-code="${safeCopyCode}">📋 ${safeNote}</button>` : `<div class="insp-info-note">${safeNote}</div>`}</div>` : ''}
         ${primaryBtns.length ? `<div class="btn-row" style="margin-bottom:8px">${primaryBtns.join('')}</div>` : ''}
@@ -1809,7 +2022,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v32.28 · 2026/12/28${syncStr}（本機預覽）`;
+    const nextVer = `v32.34 · 2026/12/29${syncStr}（本機預覽）`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }
@@ -2279,44 +2492,142 @@ document.addEventListener('click', (e) => {
     </div>`;
 });
 
-/* ===== v30.0: Cross-Device Parity — Mobile Smart Actions Sync & Auto-Inspector Refresh ===== */
+/* ===== v30.0 / v32.29: Cross-Device Parity — Mobile Accordion Details, Packing Gear, Family Notes & external_shared Compact Header ===== */
 (() => {
-  // Sync mobile inline .p-det smart buttons when expanding a card on < 860px
-  document.addEventListener('click', (e) => {
-    if (window.innerWidth >= 860) return;
-    const card = e.target.closest('.puzzle-card.p-node');
-    if (!card || e.target.closest('button, a, input, textarea, select')) return;
-    setTimeout(() => {
-      if (!card.classList.contains('is-open')) return;
-      const detInner = card.querySelector('.p-det-inner');
-      if (!detInner || detInner.dataset.smartSynced === '1') return;
+  const NOTES_KEY = 'life_notes_v25';
+  const GEAR_KEY = 'life_gear_v25';
+  const esc = (s) => String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const loadJson = (k, fb) => {
+    try { return JSON.parse(localStorage.getItem(k) || '') ?? fb; } catch { return fb; }
+  };
+  const saveJson = (k, v) => {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+  };
+  const isReadOnly = () => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return p.get('mode') === 'readonly' || p.get('role') === 'companion' || document.documentElement.getAttribute('data-role') === 'companion';
+    } catch { return false; }
+  };
+
+  window.__syncMobileCardDet = function syncMobileCardDet(card) {
+    if (!card) return;
+    const detInner = card.querySelector('.p-det-inner');
+    if (!detInner) return;
+
+    const evId = card.dataset.evId || card.querySelector('.trip-title')?.textContent?.trim() || 'event';
+    const title = card.querySelector('.trip-title')?.textContent?.trim() || '';
+    const dateStr = card.dataset.date || '';
+    const timeStr = card.dataset.time || card.querySelector('.c-time')?.textContent?.trim() || '';
+    const loc = card.dataset.loc || '';
+    const noteText = card.dataset.note || '';
+    const catType = card.dataset.type || '';
+    const isExtShared = (card.dataset.calendarScope || 'managed') === 'external_shared';
+    const readOnly = isReadOnly();
+    const badgeTime = [dateStr ? dateStr.slice(5).replace('-', '/') : '', timeStr].filter(Boolean).join(' · ');
+    const insp = document.getElementById('v25DeskInspector');
+    const packingSummary = insp?.dataset.packingSummary || '尚無必帶物品';
+
+    // 1. One-time smart actions & external_shared compact single-line header
+    if (detInner.dataset.smartSynced !== '1') {
       detInner.dataset.smartSynced = '1';
-      const title = card.querySelector('.trip-title')?.textContent?.trim() || '';
-      const loc = card.dataset.loc || '';
-      const noteText = card.dataset.note || '';
-      const catType = card.dataset.type || '';
       const combined = `${title} ${loc} ${noteText}`;
-      const mapUrl = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
       const extra = [];
-      if (catType === 'flight' || /長榮|eva|br\d+/i.test(combined)) {
-        const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→/i.test(combined);
-        extra.push(`<div class="insp-info-note" style="white-space:pre-line">${isFromTpe ? '✈️ 桃園 T2 3F：★ 星盟金卡（太太）19–20 號優先｜銀卡 18 號｜一般 16–17 自助／21–24 號' : '✈️ 成田 T1 南翼 4F I 區（Zone I）：★ 星盟金卡（太太）優先通道｜銀卡／一般經濟艙 I 區'}</div>`);
+      if (isExtShared) {
+        extra.push(`<div class="mob-ext-header" data-calendar-scope="external_shared">
+          <span class="mpill ext-shared">外部共享</span>
+          <span class="mob-ext-title">${esc(badgeTime)}${card.dataset.calName ? ` · ${esc(card.dataset.calName)}` : ''}</span>
+        </div>`);
+      }
+      const smartHtml = (typeof window.__buildSmartEventInfoHtml === 'function')
+        ? window.__buildSmartEventInfoHtml({ title, loc, noteText, catType, dateStr, readOnly })
+        : '';
+      if (smartHtml) {
+        extra.push(smartHtml);
+      }
+      if (catType === 'flight' || (!/接機|送機|接送|包車/.test(combined) && /長榮|eva|\bbr\d+/i.test(combined))) {
+        const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(combined) && !/nrt\s*→|成田\s*→|br195/i.test(combined);
         extra.push(`<div class="btn-row" style="margin-bottom:6px">
           <a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>
           <a class="btn-sec-pill" href="${isFromTpe ? 'https://www.taoyuan-airport.com/map_t2' : 'https://www.narita-airport.jp/en/map'}" target="_blank" rel="noopener">🗺️ 機場平面圖</a>
         </div>`);
-      } else if (catType === 'stay') {
+      } else if (catType === 'stay' || catType === 'lodging') {
         extra.push(`<div class="btn-row" style="margin-bottom:6px">
-          <button type="button" class="btn booking" data-big-card-title="${title}" data-big-card-loc="${loc || title}">🚕 司機大字卡</button>
+          <button type="button" class="btn booking" data-big-card-title="${esc(title)}" data-big-card-loc="${esc(loc || title)}">🚕 司機大字卡</button>
         </div>`);
       }
       if (extra.length) {
         const box = document.createElement('div');
+        box.className = 'mob-smart-top';
         box.innerHTML = extra.join('');
         detInner.prepend(box);
       }
-    }, 30);
-  });
+    }
+
+    // 2. Sync interactive Packing Gear + Family Notes + Packing Summary footer (skip in readonly)
+    if (readOnly) return;
+    let toolsEl = detInner.querySelector('.mob-det-tools');
+    if (!toolsEl) {
+      toolsEl = document.createElement('div');
+      toolsEl.className = 'mob-det-tools';
+      detInner.appendChild(toolsEl);
+    }
+    const notes = loadJson(NOTES_KEY, {});
+    const gears = loadJson(GEAR_KEY, {});
+    const gearList = Array.isArray(gears[evId]) ? gears[evId] : [];
+    const safeUid = String(evId).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    toolsEl.innerHTML = `
+      <div class="mob-det-sec">
+        <div class="insp-sec-label">🎒 必帶 / 準備物品</div>
+        <div class="mob-gear-row">
+          <input type="text" class="insp-field mob-gear-input" id="mobGearIn_${safeUid}" placeholder="新增必帶物品（如：行動電源、雨傘）" />
+          <button type="button" class="btn primary mob-add-gear-btn">＋ 新增</button>
+        </div>
+        ${gearList.length ? `<div class="mob-gear-tags">${gearList.map((g, i) => `<span class="mpill blue">${esc(g)} <button type="button" class="mob-del-gear-btn" data-del-gear="${i}" aria-label="移除">✕</button></span>`).join('')}</div>` : ''}
+      </div>
+      <div class="mob-det-sec">
+        <div class="insp-sec-label">📝 家庭筆記</div>
+        <textarea class="insp-field mob-note-input" id="mobNoteIn_${safeUid}" rows="2" placeholder="輸入臨時備忘、已取票、集合點或餐廳筆記...">${esc(notes[evId] || '')}</textarea>
+        <button type="button" class="btn booking mob-save-note-btn">💾 儲存筆記</button>
+      </div>
+      <div class="insp-packing-footer mob-packing-footer">
+        <div class="insp-sec-label">🎒 必帶物品抓取</div>
+        <p class="mob-packing-text">${esc(packingSummary)}</p>
+      </div>
+    `;
+
+    toolsEl.querySelector('.mob-add-gear-btn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const input = toolsEl.querySelector('.mob-gear-input');
+      const val = input ? input.value.trim() : '';
+      if (!val) return;
+      const all = loadJson(GEAR_KEY, {});
+      all[evId] = [...(Array.isArray(all[evId]) ? all[evId] : []), val];
+      saveJson(GEAR_KEY, all);
+      syncMobileCardDet(card);
+    });
+    toolsEl.querySelectorAll('.mob-del-gear-btn').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const all = loadJson(GEAR_KEY, {});
+        all[evId] = (Array.isArray(all[evId]) ? all[evId] : []).filter((_, idx) => idx !== Number(btn.dataset.delGear));
+        saveJson(GEAR_KEY, all);
+        syncMobileCardDet(card);
+      });
+    });
+    toolsEl.querySelector('.mob-save-note-btn')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const ta = toolsEl.querySelector('.mob-note-input');
+      const all = loadJson(NOTES_KEY, {});
+      all[evId] = ta ? ta.value : '';
+      saveJson(NOTES_KEY, all);
+      const b = ev.currentTarget;
+      b.textContent = '✓ 已儲存';
+      setTimeout(() => { b.textContent = '💾 儲存筆記'; }, 1200);
+    });
+  };
 
   // Auto-refresh right inspector when viewMode or date range re-renders the list
   const inspSyncObs = new MutationObserver(() => {

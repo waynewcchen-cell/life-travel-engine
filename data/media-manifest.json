@@ -1,7 +1,14 @@
 {
   "version": "2.4.0",
-  "updatedAt": "2026-12-28",
-  "decisionOrder": ["manualLock", "externalSharedGate", "entities", "subRules", "categoryDefault", "categorySafeFallback"],
+  "updatedAt": "2026-12-29T00:05:00+08:00",
+  "decisionOrder": [
+    "manualLock",
+    "externalSharedGate",
+    "entities",
+    "subRules",
+    "categoryDefault",
+    "categorySafeFallback"
+  ],
   "spec": {
     "aspectRatio": "16:9",
     "width": 640,
@@ -19,6 +26,8 @@
     "flight-generic.webp",
     "hotel-mimaru-ikebukuro.webp",
     "lodging-generic.webp",
+    "med-clinic-generic.webp",
+    "med-dentist-generic.webp",
     "milestone-reminder.webp",
     "perf-concert-hall.webp",
     "school-club-craft.webp",
@@ -28,46 +37,211 @@
     "school-sas-campus.webp",
     "school-stem-academic.webp",
     "school-swimming.webp",
+    "school-tutoring-lesson.webp",
     "shop-mall-supermarket.webp",
     "sight-harrypotter.webp",
     "social-group-dinner.webp",
     "social-nanpu-house.webp",
     "transfer-jp-ikebukuro.webp",
     "transfer-tw-private.webp",
-    "vehicle-car-service.webp",
+    "vehicle-car-detailing.webp",
     "wellness-skincare-spa.webp",
     "work-meeting.webp"
   ],
   "categories": [
-    { "id": "ground_transfer", "priority": 10, "label": "地面接駁／交通", "colorToken": "ev-transport", "defaultImage": "transfer-jp-ikebukuro.webp" },
-    { "id": "flight", "priority": 20, "label": "航班", "colorToken": "ev-flight", "defaultImage": "flight-generic.webp" },
-    { "id": "vehicle_care", "priority": 30, "label": "汽車／保養", "colorToken": "cal-type-car", "defaultImage": "vehicle-car-service.webp" },
-    { "id": "wellness", "priority": 40, "label": "美容／舒壓", "colorToken": "cal-type-beauty", "defaultImage": "wellness-skincare-spa.webp" },
-    { "id": "medical_prep", "priority": 50, "label": "醫療／行前備忘", "colorToken": "ev-medical", "defaultImage": "med-clinic-generic.webp" },
-    { "id": "school_youth", "priority": 60, "label": "學校／孩子成長", "colorToken": "cal-type-school", "defaultImage": "school-sas-campus.webp" },
-    { "id": "business_work", "priority": 70, "label": "商務／工作", "colorToken": "cal-type-business", "defaultImage": "work-meeting.webp" },
-    { "id": "personal_civic", "priority": 80, "label": "個人／家庭行政", "colorToken": "cal-type-civic", "defaultImage": "civic-gushan-office.webp" },
-    { "id": "milestone_reminder", "priority": 90, "label": "生日／紀念日提醒", "colorToken": "cal-type-reminder", "defaultImage": "milestone-reminder.webp" },
-    { "id": "social_gathering", "priority": 100, "label": "社交／家庭聚餐", "colorToken": "cal-type-family", "defaultImage": "social-group-dinner.webp" },
-    { "id": "dining", "priority": 110, "label": "日常餐飲", "colorToken": "ev-food", "defaultImage": "dining-tw-general.webp" },
-    { "id": "lodging", "priority": 120, "label": "住宿", "colorToken": "ev-hotel", "defaultImage": "lodging-generic.webp" },
-    { "id": "performance", "priority": 130, "label": "演出／藝文", "colorToken": "cal-type-perf", "defaultImage": "perf-concert-hall.webp" },
-    { "id": "sightseeing", "priority": 140, "label": "觀光／展館", "colorToken": "ev-sight", "defaultImage": "sight-museum-gallery.webp" },
-    { "id": "themepark_ski", "priority": 150, "label": "滑雪／主題樂園", "colorToken": "ev-ski", "defaultImage": "ski-madarao-lesson.webp" },
-    { "id": "shopping", "priority": 160, "label": "購物／採買", "colorToken": "ev-shop", "defaultImage": "shop-mall-supermarket.webp" }
+    {
+      "id": "ground_transfer",
+      "priority": 10,
+      "label": "地面接駁／交通",
+      "colorToken": "ev-transport",
+      "defaultImage": "transfer-jp-ikebukuro.webp"
+    },
+    {
+      "id": "flight",
+      "priority": 20,
+      "label": "航班",
+      "colorToken": "ev-flight",
+      "defaultImage": "flight-generic.webp"
+    },
+    {
+      "id": "vehicle_care",
+      "priority": 30,
+      "label": "汽車／保養",
+      "colorToken": "cal-type-car",
+      "defaultImage": "vehicle-car-detailing.webp"
+    },
+    {
+      "id": "wellness",
+      "priority": 40,
+      "label": "美容／舒壓",
+      "colorToken": "cal-type-beauty",
+      "defaultImage": "wellness-skincare-spa.webp"
+    },
+    {
+      "id": "medical_prep",
+      "priority": 50,
+      "label": "醫療／行前備忘",
+      "colorToken": "ev-medical",
+      "defaultImage": "med-clinic-generic.webp"
+    },
+    {
+      "id": "school_youth",
+      "priority": 60,
+      "label": "學校／孩子成長",
+      "colorToken": "cal-type-school",
+      "defaultImage": "school-sas-campus.webp"
+    },
+    {
+      "id": "business_work",
+      "priority": 70,
+      "label": "商務／工作",
+      "colorToken": "cal-type-business",
+      "defaultImage": "work-meeting.webp"
+    },
+    {
+      "id": "personal_civic",
+      "priority": 80,
+      "label": "個人／家庭行政",
+      "colorToken": "cal-type-civic",
+      "defaultImage": "civic-gushan-office.webp"
+    },
+    {
+      "id": "milestone_reminder",
+      "priority": 90,
+      "label": "生日／紀念日提醒",
+      "colorToken": "cal-type-reminder",
+      "defaultImage": "milestone-reminder.webp"
+    },
+    {
+      "id": "social_gathering",
+      "priority": 100,
+      "label": "社交／家庭聚餐",
+      "colorToken": "cal-type-family",
+      "defaultImage": "social-group-dinner.webp"
+    },
+    {
+      "id": "dining",
+      "priority": 110,
+      "label": "日常餐飲",
+      "colorToken": "ev-food",
+      "defaultImage": "dining-tw-general.webp"
+    },
+    {
+      "id": "lodging",
+      "priority": 120,
+      "label": "住宿",
+      "colorToken": "ev-hotel",
+      "defaultImage": "lodging-generic.webp"
+    },
+    {
+      "id": "performance",
+      "priority": 130,
+      "label": "演出／藝文",
+      "colorToken": "cal-type-perf",
+      "defaultImage": "perf-concert-hall.webp"
+    },
+    {
+      "id": "sightseeing",
+      "priority": 140,
+      "label": "觀光／展館",
+      "colorToken": "ev-sight",
+      "defaultImage": "sight-museum-gallery.webp"
+    },
+    {
+      "id": "themepark_ski",
+      "priority": 150,
+      "label": "滑雪／主題樂園",
+      "colorToken": "ev-ski",
+      "defaultImage": "ski-madarao-lesson.webp"
+    },
+    {
+      "id": "shopping",
+      "priority": 160,
+      "label": "購物／採買",
+      "colorToken": "ev-shop",
+      "defaultImage": "shop-mall-supermarket.webp"
+    }
   ],
   "entities": [
-    { "id": "ent-mimaru-ikebukuro", "category": "lodging", "pattern": "MIMARU.*池袋|MIMARU Tokyo Ikebukuro", "image": "hotel-mimaru-ikebukuro.webp", "enQuery": "MIMARU Tokyo Ikebukuro hotel exterior" },
-    { "id": "ent-swnk-kl", "category": "lodging", "pattern": "SWNK|Lucentia.*LaLaport", "image": "hotel-swnk-kl.webp", "enQuery": "SWNK Houze Bukit Bintang Kuala Lumpur building" },
-    { "id": "ent-citysuites-kh", "category": "lodging", "pattern": "城市商旅.*真愛|City Suites.*Kaohsiung", "image": "hotel-citysuites-kh.webp", "enQuery": "City Suites Kaohsiung Chenai building exterior" },
-    { "id": "ent-royal-hsinchu", "category": "lodging", "pattern": "新竹老爺|Hotel Royal Hsinchu", "image": "hotel-royal-hsinchu.webp", "enQuery": "Hotel Royal Hsinchu exterior" },
-    { "id": "ent-gushan-office", "category": "personal_civic", "pattern": "鼓山戶政", "image": "civic-gushan-office.webp", "enQuery": "modern government civic service building exterior" },
-    { "id": "ent-harrypotter-tokyo", "category": "sightseeing", "pattern": "哈利波特影城|Harry Potter Studio|Making of Harry Potter", "image": "sight-harrypotter.webp", "focal": "top", "enQuery": "Warner Bros Studio Tour Tokyo exterior" },
-    { "id": "ent-willer-ikebukuro", "category": "ground_transfer", "pattern": "Narita Shuttle|WK8207|Bus to 池袋|WILLER", "image": "transfer-jp-ikebukuro.webp", "focal": "center", "enQuery": "WILLER Express bus Narita Ikebukuro" },
-    { "id": "ent-kanda-ski", "category": "shopping", "pattern": "神田雪具|Victoria.*御茶之水|Ochanomizu", "image": "shop-ski-gear.webp", "enQuery": "ski snowboard gear shop display Tokyo" },
-    { "id": "ent-costco-hsinchu", "category": "shopping", "pattern": "Costco|好市多", "image": "costco-hsinchu.webp", "enQuery": "Costco wholesale warehouse exterior" },
-    { "id": "ent-nanpu-house", "category": "social_gathering", "pattern": "南埔", "image": "social-nanpu-house.webp", "enQuery": "traditional Taiwanese rural house exterior" },
-    { "id": "ent-sas-campus", "category": "school_youth", "pattern": "SAS|Singapore American School", "image": "school-sas-campus.webp", "enQuery": "Singapore American School campus exterior" }
+    {
+      "id": "ent-mimaru-ikebukuro",
+      "category": "lodging",
+      "pattern": "MIMARU.*池袋|MIMARU Tokyo Ikebukuro",
+      "image": "hotel-mimaru-ikebukuro.webp",
+      "enQuery": "MIMARU Tokyo Ikebukuro hotel exterior"
+    },
+    {
+      "id": "ent-swnk-kl",
+      "category": "lodging",
+      "pattern": "SWNK|Lucentia.*LaLaport",
+      "image": "hotel-swnk-kl.webp",
+      "enQuery": "SWNK Houze Bukit Bintang Kuala Lumpur building"
+    },
+    {
+      "id": "ent-citysuites-kh",
+      "category": "lodging",
+      "pattern": "城市商旅.*真愛|City Suites.*Kaohsiung",
+      "image": "hotel-citysuites-kh.webp",
+      "enQuery": "City Suites Kaohsiung Chenai building exterior"
+    },
+    {
+      "id": "ent-royal-hsinchu",
+      "category": "lodging",
+      "pattern": "新竹老爺|Hotel Royal Hsinchu",
+      "image": "hotel-royal-hsinchu.webp",
+      "enQuery": "Hotel Royal Hsinchu exterior"
+    },
+    {
+      "id": "ent-gushan-office",
+      "category": "personal_civic",
+      "pattern": "鼓山戶政",
+      "image": "civic-gushan-office.webp",
+      "enQuery": "modern government civic service building exterior"
+    },
+    {
+      "id": "ent-harrypotter-tokyo",
+      "category": "sightseeing",
+      "pattern": "哈利波特影城|Harry Potter Studio|Making of Harry Potter",
+      "image": "sight-harrypotter.webp",
+      "focal": "top",
+      "enQuery": "Warner Bros Studio Tour Tokyo exterior"
+    },
+    {
+      "id": "ent-willer-ikebukuro",
+      "category": "ground_transfer",
+      "pattern": "Narita Shuttle|WK8207|Bus to 池袋|WILLER",
+      "image": "transfer-jp-ikebukuro.webp",
+      "focal": "center",
+      "enQuery": "WILLER Express bus Narita Ikebukuro"
+    },
+    {
+      "id": "ent-kanda-ski",
+      "category": "shopping",
+      "pattern": "神田雪具|Victoria.*御茶之水|Ochanomizu",
+      "image": "shop-mall-supermarket.webp",
+      "enQuery": "ski snowboard gear shop display Tokyo"
+    },
+    {
+      "id": "ent-costco-hsinchu",
+      "category": "shopping",
+      "pattern": "Costco|好市多",
+      "image": "costco-hsinchu.webp",
+      "enQuery": "Costco wholesale warehouse exterior"
+    },
+    {
+      "id": "ent-nanpu-house",
+      "category": "social_gathering",
+      "pattern": "南埔",
+      "image": "social-nanpu-house.webp",
+      "enQuery": "traditional Taiwanese rural house exterior"
+    },
+    {
+      "id": "ent-sas-campus",
+      "category": "school_youth",
+      "pattern": "SAS|Singapore American School",
+      "image": "school-sas-campus.webp",
+      "enQuery": "Singapore American School campus exterior"
+    }
   ],
   "subRules": [
     {
@@ -105,32 +279,71 @@
     },
     {
       "category": "flight",
-      "priority": 21,
-      "name": "通用國際航班（中性客機，不綁特定航司）",
-      "pattern": "\\b(BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA)\\s?\\d{2,4}\\b|航班|登機|飛往|Flight",
-      "exclude": "接機|送機|接送|巴士|Bus",
+      "priority": 18,
+      "name": "通用國際航班（IATA/ICAO 航班號／航段／機場代碼，優先於社交與聚餐）",
+      "pattern": "\\b(?:DL|BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA|AA|AF|KL|LH|EK|QR|ET|VN|PR|MU|CZ|CA|FM|HO|HX|MM|GK|IT|VZ|SL|FD|AK|D7|OD)\\s?\\d{2,4}\\b|\\b[A-Z]{2}\\s?\\d{3,4}\\b.*(?:\\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\\b|[-→–—])|(?:\\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL)\\b\\s*[-→–—]\\s*\\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL)\\b)|航班|登機|飛行|\\bFlight\\b",
+      "excludeKeywords": [
+        "送機",
+        "接機",
+        "接送",
+        "包車",
+        "Shuttle",
+        "Bus",
+        "WILLER",
+        "高鐵",
+        "新幹線",
+        "THSR",
+        "Shinkansen",
+        "Hakutaka",
+        "會議",
+        "簡報",
+        "董事會",
+        "資安",
+        "公會",
+        "協會"
+      ],
       "image": "flight-generic.webp",
-      "enQuery": "commercial airplane wing clouds sunset"
+      "pendingAsset": false,
+      "enQuery": "commercial passenger airplane sky neutral"
     },
     {
       "category": "vehicle_care",
       "priority": 25,
-      "name": "汽車美容／洗車鍍膜（待補專屬美容照）",
+      "name": "汽車美容／洗車鍍膜",
       "pattern": "小美容|大美容|洗車|鍍膜|打蠟|內裝清潔",
-      "excludePattern": "護膚|SPA|做臉|按摩|海洋拉娜|La Mer",
+      "excludeKeywords": [
+        "護膚",
+        "SPA",
+        "做臉",
+        "按摩",
+        "海洋拉娜",
+        "La Mer"
+      ],
       "image": "vehicle-car-detailing.webp",
-      "fallbackImage": "vehicle-car-service.webp",
-      "pendingAsset": true,
+      "fallbackImage": "vehicle-car-detailing.webp",
+      "noPhoto": false,
+      "pendingAsset": false,
       "enQuery": "car detailing foam wash clean vehicle"
     },
     {
       "category": "vehicle_care",
       "priority": 26,
-      "name": "汽車保養／檢修／頂高機",
+      "name": "汽車保養／檢修（統一車用素材）",
       "pattern": "Forester|保養廠|汽車保養|保養|檢修|頂高機|換胎|輪胎|驗車|監理所|車廠",
       "excludePattern": "護膚|SPA|做臉|按摩|海洋拉娜|La Mer",
-      "image": "vehicle-car-service.webp",
-      "enQuery": "modern auto service repair workshop"
+      "image": "vehicle-car-detailing.webp",
+      "enQuery": "modern auto service repair workshop",
+      "excludeKeywords": [
+        "護膚",
+        "SPA",
+        "做臉",
+        "按摩",
+        "海洋拉娜",
+        "La Mer"
+      ],
+      "fallbackImage": "vehicle-car-detailing.webp",
+      "pendingAsset": false,
+      "noPhoto": false
     },
     {
       "category": "wellness",
@@ -144,18 +357,34 @@
     {
       "category": "medical_prep",
       "priority": 51,
-      "name": "牙醫診所（去特定招牌）",
-      "pattern": "牙醫|牙科|洗牙|矯正|Dentist|Dental",
+      "name": "牙醫／牙科診所",
+      "pattern": "牙醫|牙科|洗牙|矯正|植牙|齒顎|Dentist|Dental",
+      "excludeKeywords": [
+        "戶政",
+        "銀行",
+        "開戶",
+        "行政"
+      ],
       "image": "med-dentist-generic.webp",
-      "enQuery": "modern clean dental clinic chair"
+      "fallbackImage": "external-shared-default.webp",
+      "pendingAsset": false,
+      "enQuery": "modern clean dental clinic interior bright calm"
     },
     {
       "category": "medical_prep",
       "priority": 52,
-      "name": "一般診所／醫院／疫苗",
-      "pattern": "診所|醫院|看診|門診|疫苗|體檢|Clinic|Hospital",
+      "name": "一般診所／兒科／成長科／門診",
+      "pattern": "兒科|成長科|小兒|耳鼻喉|皮膚科|眼科|復健科|診所|醫院|看診|門診|疫苗|體檢|Clinic|Hospital|Pediatric|Medical",
+      "excludeKeywords": [
+        "戶政",
+        "銀行",
+        "開戶",
+        "行政"
+      ],
       "image": "med-clinic-generic.webp",
-      "enQuery": "modern medical consultation room"
+      "fallbackImage": "external-shared-default.webp",
+      "pendingAsset": false,
+      "enQuery": "modern bright medical pediatric clinic waiting room"
     },
     {
       "category": "medical_prep",
@@ -177,7 +406,7 @@
       "category": "school_youth",
       "priority": 62,
       "name": "弦樂／中提琴／搖滾樂團社",
-      "pattern": "Strings|Viola|Violin|School of Rock|弦樂|中提琴|小提琴|Corak Seni",
+      "pattern": "String(?:\\s+Exchange|s)?|Viola|Violin|School of Rock|弦樂|中提琴|小提琴|Corak Seni",
       "image": "school-music-strings.webp",
       "enQuery": "viola violin sheet music orchestra rehearsal"
     },
@@ -192,10 +421,26 @@
     {
       "category": "school_youth",
       "priority": 64,
-      "name": "天文／數學競賽／中文課",
-      "pattern": "Astronomy|AMC8|Chinese Class|天文|數學|中文課",
+      "name": "天文／數學競賽",
+      "pattern": "Astronomy|AMC8|天文|數學競賽",
       "image": "school-stem-academic.webp",
-      "enQuery": "astronomy telescope night sky education"
+      "pendingAsset": false,
+      "enQuery": "astronomy math stem academic workshop students"
+    },
+    {
+      "category": "school_youth",
+      "priority": 64.5,
+      "name": "家教／中文課／課後輔導",
+      "pattern": "Chinese Class|中文課|家教|課後輔導|補習|Tutor|Tutoring|Mandarin Class",
+      "excludeKeywords": [
+        "護膚",
+        "牙醫",
+        "門診"
+      ],
+      "image": "school-tutoring-lesson.webp",
+      "fallbackImage": "external-shared-default.webp",
+      "pendingAsset": false,
+      "enQuery": "warm quiet private tutoring study desk books"
     },
     {
       "category": "school_youth",
@@ -240,16 +485,26 @@
     {
       "category": "business_work",
       "priority": 72,
-      "name": "商務會議／機構參訪／拜會",
-      "pattern": "開會|會議|參訪|拜會|簡報|專案|Meeting|Conference",
+      "name": "商務會議／機構參訪／拜訪／金融洽談",
+      "pattern": "開會|會議|參訪|拜會|拜訪|找.*董|董董|簡報|專案|Meeting|Conference|國泰世華|富邦|玉山|中國信託|台新|兆豐|銀行|開戶|理財|金融|投信|證券|金控|券商",
       "image": "work-meeting.webp",
-      "enQuery": "modern glass conference room business meeting"
+      "enQuery": "modern glass conference room business meeting",
+      "excludeKeywords": [
+        "戶政",
+        "區公所",
+        "護照",
+        "簽證",
+        "疫苗",
+        "門診",
+        "牙醫",
+        "牙科"
+      ]
     },
     {
       "category": "personal_civic",
       "priority": 81,
-      "name": "戶政／銀行／護照簽證／居家行政",
-      "pattern": "銀行|兆豐|戶政|區公所|稅務|郵局|公證|護照|簽證|Visa|開戶|水電|管委會|修繕",
+      "name": "戶政／公證／護照簽證／居家行政",
+      "pattern": "戶政|區公所|稅務|郵局|公證|護照|簽證|Visa|水電|管委會|修繕",
       "image": "civic-gushan-office.webp",
       "enQuery": "passport travel documents desk administration"
     },
@@ -290,7 +545,7 @@
       "category": "dining",
       "priority": 113,
       "name": "日式料理（拉麵／壽司／燒肉／居酒屋）",
-      "pattern": "拉麵|壽司|燒肉|居酒屋|日料|Omakase|Ramen|Sushi|Yakiniku",
+      "pattern": "民宿晚餐|Dine with us|拉麵|壽司|燒肉|居酒屋|日料|Omakase|Ramen|Sushi|Yakiniku",
       "image": "dining-jp-general.webp",
       "enQuery": "Japanese restaurant sushi ramen wooden table"
     },
@@ -298,7 +553,7 @@
       "category": "dining",
       "priority": 114,
       "name": "台式／中式／一般餐廳",
-      "pattern": "餐廳|開飯|川菜|鵝肉|薄多義|Dinner|Lunch|Breakfast|咖啡|下午茶",
+      "pattern": "餐廳|開飯|川菜|鵝肉|薄多義|Dinner|Lunch|Breakfast|咖啡|下午茶|晚餐|午餐|早餐|消夜",
       "image": "dining-tw-general.webp",
       "enQuery": "Taiwanese Chinese restaurant dishes dining table"
     },
@@ -308,7 +563,13 @@
       "name": "一般飯店／民宿入住",
       "pattern": "飯店|酒店|民宿|住宿|Check-in|Check-out|Hotel|Resort|House",
       "image": "lodging-generic.webp",
-      "enQuery": "modern boutique hotel lobby bedroom"
+      "enQuery": "modern boutique hotel lobby bedroom",
+      "excludeKeywords": [
+        "晚餐",
+        "午餐",
+        "早餐",
+        "聚餐"
+      ]
     },
     {
       "category": "performance",

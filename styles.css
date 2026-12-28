@@ -384,44 +384,36 @@ body {
 .puzzle-card.ev-medical, .trip-card.ev-medical { border-left: 4px solid #dc2626; }
 .puzzle-card.ev-note, .trip-card.ev-note { border-left: 4px solid #64748b; }
 
-html[data-sky="night"] .puzzle-card.ev-flight, html[data-sky="night"] .trip-card.ev-flight { background: linear-gradient(135deg, rgba(2, 132, 199, 0.22), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-hotel, html[data-sky="night"] .trip-card.ev-hotel { background: linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-transport, html[data-sky="night"] .trip-card.ev-transport { background: linear-gradient(135deg, rgba(13, 148, 136, 0.22), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-food, html[data-sky="night"] .trip-card.ev-food { background: linear-gradient(135deg, rgba(234, 88, 12, 0.22), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-ski, html[data-sky="night"] .trip-card.ev-ski { background: linear-gradient(135deg, rgba(6, 182, 212, 0.24), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-shop, html[data-sky="night"] .trip-card.ev-shop { background: linear-gradient(135deg, rgba(219, 39, 119, 0.22), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-sight, html[data-sky="night"] .trip-card.ev-sight { background: linear-gradient(135deg, rgba(22, 163, 74, 0.22), rgba(30, 41, 59, 0.94)); }
-html[data-sky="night"] .puzzle-card.ev-medical, html[data-sky="night"] .trip-card.ev-medical { background: linear-gradient(135deg, rgba(220, 38, 38, 0.22), rgba(30, 41, 59, 0.94)); }
+html[data-sky="night"] .puzzle-card.ev-flight, html[data-sky="night"] .trip-card.ev-flight,
+html[data-sky="night"] .puzzle-card.ev-hotel, html[data-sky="night"] .trip-card.ev-hotel,
+html[data-sky="night"] .puzzle-card.ev-transport, html[data-sky="night"] .trip-card.ev-transport,
+html[data-sky="night"] .puzzle-card.ev-food, html[data-sky="night"] .trip-card.ev-food,
+html[data-sky="night"] .puzzle-card.ev-ski, html[data-sky="night"] .trip-card.ev-ski,
+html[data-sky="night"] .puzzle-card.ev-shop, html[data-sky="night"] .trip-card.ev-shop,
+html[data-sky="night"] .puzzle-card.ev-sight, html[data-sky="night"] .trip-card.ev-sight,
+html[data-sky="night"] .puzzle-card.ev-medical, html[data-sky="night"] .trip-card.ev-medical,
 html[data-sky="night"] .puzzle-card.cal-type-family,
-html[data-sky="night"] .puzzle-card.card-family {
-  background: var(--card-family-bg, #262018);
-  border: 1px solid rgba(251, 191, 36, 0.28);
+html[data-sky="night"] .puzzle-card.card-family,
+html[data-sky="night"] .puzzle-card.cal-type-personal,
+html[data-sky="night"] .puzzle-card.card-private {
+  background: linear-gradient(125deg, #1d3557 0%, #27446d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 html[data-sky="night"] .puzzle-card.cal-type-family .trip-title,
-html[data-sky="night"] .puzzle-card.card-family .trip-title {
-  color: #FEF3C7 !important;
+html[data-sky="night"] .puzzle-card.card-family .trip-title,
+html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title,
+html[data-sky="night"] .puzzle-card.card-private .trip-title {
+  color: #f1f5f9 !important;
 }
 html[data-sky="night"] .puzzle-card.cal-type-family .trip-time,
 html[data-sky="night"] .puzzle-card.cal-type-family .trip-meta,
 html[data-sky="night"] .puzzle-card.card-family .trip-time,
-html[data-sky="night"] .puzzle-card.card-family .trip-meta {
-  color: #FDE68A;
-}
-
-html[data-sky="night"] .puzzle-card.cal-type-personal,
-html[data-sky="night"] .puzzle-card.card-private {
-  background: var(--card-private-bg, #1B1E3B);
-  border: 1px solid rgba(129, 140, 248, 0.28);
-}
-html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title,
-html[data-sky="night"] .puzzle-card.card-private .trip-title {
-  color: #E0E7FF !important;
-}
+html[data-sky="night"] .puzzle-card.card-family .trip-meta,
 html[data-sky="night"] .puzzle-card.cal-type-personal .trip-time,
 html[data-sky="night"] .puzzle-card.cal-type-personal .trip-meta,
 html[data-sky="night"] .puzzle-card.card-private .trip-time,
 html[data-sky="night"] .puzzle-card.card-private .trip-meta {
-  color: #A5B4FC;
+  color: #cbd5e1;
 }
 
 .puzzle-card.cal-type-family::before,
@@ -2433,62 +2425,74 @@ html:not([data-sky="night"]) .puzzle-card.cal-type-personal .trip-title,
   font-weight: 900 !important;
 }
 
-/* Night mode: high-contrast dark tinted surfaces + crisp bright white titles across all 16 categories */
-html[data-sky="night"] .puzzle-card.p-node {
+/* Night mode: brightened ocean navy card base (#1d3557 -> #27446d), thin 3-4px left category bar only */
+html[data-sky="night"] .puzzle-card.p-node,
+html[data-sky="night"] .puzzle-card.p-node[data-type] {
   color: #f8fafc !important;
-  border-color: rgba(148, 163, 184, 0.32) !important;
-  background: linear-gradient(var(--gdir), rgba(30, 41, 59, 0.96) 0%, rgba(15, 23, 42, 0.94) 72%) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  border-left-width: 4px !important;
+  background: linear-gradient(125deg, #1d3557 0%, #27446d 100%) !important;
 }
 html[data-sky="night"] .puzzle-card.p-node .c-title,
 html[data-sky="night"] .puzzle-card.p-node .trip-title,
 html[data-sky="night"] .puzzle-card.cal-type-family .trip-title,
 html[data-sky="night"] .puzzle-card.cal-type-personal .trip-title {
-  color: #f8fafc !important;
-  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.65);
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
 }
 html[data-sky="night"] .puzzle-card.p-node .c-time,
 html[data-sky="night"] .puzzle-card.p-node .trip-time,
 html[data-sky="night"] .puzzle-card.p-node .trip-meta {
-  color: #cbd5e1 !important;
+  color: #bae6fd !important;
+  background: rgba(15, 23, 42, 0.36);
+  border-color: rgba(186, 230, 253, 0.26);
 }
 html[data-sky="night"] .puzzle-card.p-node .p-bg-img {
-  opacity: 0.48 !important;
+  opacity: 0.72 !important;
+  filter: contrast(1.06) brightness(0.98) saturate(1.02);
 }
-html[data-sky="night"] .puzzle-card.p-node[data-type="ground_transfer"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="transfer"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="transport"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="transit"] { background: linear-gradient(var(--gdir), rgba(13, 148, 136, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="flight"] { background: linear-gradient(var(--gdir), rgba(2, 106, 162, 0.36) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="vehicle_care"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="car"] { background: linear-gradient(var(--gdir), rgba(3, 105, 161, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="wellness"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="beauty"] { background: linear-gradient(var(--gdir), rgba(219, 39, 119, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="medical_prep"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="medical"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="option"] { background: linear-gradient(var(--gdir), rgba(225, 29, 72, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="school_youth"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="school"] { background: linear-gradient(var(--gdir), rgba(79, 70, 229, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="business_work"] { background: linear-gradient(var(--gdir), rgba(71, 85, 105, 0.42) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="personal_civic"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="civic"] { background: linear-gradient(var(--gdir), rgba(124, 58, 237, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="milestone_reminder"] { background: linear-gradient(var(--gdir), rgba(217, 119, 6, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="social_gathering"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="family"] { background: linear-gradient(var(--gdir), rgba(202, 138, 4, 0.30) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="dining"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="food"] { background: linear-gradient(var(--gdir), rgba(234, 88, 12, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="lodging"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="stay"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="hotel"] { background: linear-gradient(var(--gdir), rgba(21, 128, 61, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="performance"] { background: linear-gradient(var(--gdir), rgba(162, 28, 175, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="sightseeing"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="attraction"] { background: linear-gradient(var(--gdir), rgba(147, 51, 234, 0.32) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="themepark_ski"],
-html[data-sky="night"] .puzzle-card.p-node[data-type="ski"] { background: linear-gradient(var(--gdir), rgba(67, 56, 202, 0.36) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
-html[data-sky="night"] .puzzle-card.p-node[data-type="shopping"] { background: linear-gradient(var(--gdir), rgba(15, 118, 110, 0.34) 0%, rgba(15, 23, 42, 0.94) 72%) !important; }
+html[data-sky="night"] .puzzle-card.p-node .p-bg-img::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(19, 35, 56, 0.94) 0%,
+    rgba(29, 53, 87, 0.76) 36%,
+    rgba(29, 53, 87, 0.24) 64%,
+    rgba(15, 23, 42, 0.0) 100%
+  );
+  pointer-events: none;
+}
 html[data-sky="night"] .puzzle-card.p-node .mpill {
-  background: rgba(15, 23, 42, 0.72) !important;
+  background: rgba(15, 23, 42, 0.58) !important;
   color: #e2e8f0 !important;
-  border-color: rgba(148, 163, 184, 0.35) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node .cal-right-badge {
+  background: rgba(30, 58, 95, 0.82) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+html[data-sky="night"] .puzzle-card.p-node[data-cal-name*="family" i] .cal-right-badge,
+html[data-sky="night"] .puzzle-card.p-node[data-cal-name*="家庭"] .cal-right-badge {
+  background: rgba(245, 196, 105, 0.92) !important;
+  color: #1c1917 !important;
+  border-color: rgba(253, 224, 71, 0.48) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node[data-cal-name="私人"] .cal-right-badge,
+html[data-sky="night"] .puzzle-card.p-node[data-cal-name="個人"] .cal-right-badge,
+html[data-sky="night"] .puzzle-card.p-node.cal-type-personal .cal-right-badge {
+  background: rgba(129, 140, 248, 0.22) !important;
+  color: #e0e7ff !important;
+  border-color: rgba(165, 180, 252, 0.42) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node[data-cal-name*="weichung" i] .cal-right-badge {
+  background: rgba(56, 189, 248, 0.20) !important;
+  color: #e0f2fe !important;
+  border-color: rgba(125, 211, 252, 0.40) !important;
 }
 
 /* Guarantee zero button text overflow across all pills & controls */
@@ -3297,6 +3301,7 @@ html[data-sky="night"] #settingsDrawer .settings-head {
 .mcal-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .mcal-dow span { text-align: center; font-size: 10.5px; font-weight: 800; color: var(--muted); padding: 4px 0; }
+html[data-sky="night"] .mcal-dow span { color: #cbd5e1; }
 .mcal-cell {
   position: relative;
   min-height: 54px;
@@ -3590,25 +3595,25 @@ html:not([data-sky="night"]) .puzzle-card.p-node[data-calendar-scope="external_s
   ) !important;
 }
 
-/* Night mode external_shared cards: deep harmonious slate-blue surface, dark scrim, crisp light text */
+/* Night mode external_shared cards: brightened ocean navy surface, lighter scrim, crisp light text */
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] {
-  background: linear-gradient(125deg, #132238 0%, #192b46 65%, #1e3352 100%) !important;
-  color: #f1f5f9 !important;
-  border-color: rgba(148, 163, 184, 0.32) !important;
+  background: linear-gradient(125deg, #1d3557 0%, #27446d 100%) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
 }
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .c-title,
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .trip-title {
-  color: #f8fafc !important;
-  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.38);
 }
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .c-time,
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .trip-time,
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .muted {
-  color: #cbd5e1 !important;
+  color: #e2e8f0 !important;
 }
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .p-bg-img {
-  opacity: 0.36 !important;
-  filter: saturate(0.75) brightness(0.78);
+  opacity: 0.44 !important;
+  filter: saturate(0.84) brightness(0.88);
 }
 html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"] .p-bg-img::after {
   content: "";
@@ -3616,10 +3621,10 @@ html[data-sky="night"] .puzzle-card.p-node[data-calendar-scope="external_shared"
   inset: 0;
   background: linear-gradient(
     90deg,
-    rgba(19, 34, 56, 0.96) 0%,
-    rgba(19, 34, 56, 0.84) 50%,
-    rgba(25, 43, 70, 0.38) 80%,
-    rgba(30, 51, 82, 0.14) 100%
+    rgba(29, 53, 87, 0.88) 0%,
+    rgba(29, 53, 87, 0.62) 48%,
+    rgba(39, 68, 109, 0.26) 80%,
+    rgba(39, 68, 109, 0.08) 100%
   );
   pointer-events: none;
 }
@@ -3690,6 +3695,190 @@ html[data-sky="night"] #v25DeskInspector .insp-photo[data-photo-collapsed="1"] {
 }
 html[data-sky="night"] .insp-packing-footer {
   border-top-color: rgba(148, 163, 184, 0.28);
+}
+
+/* v32.29: Mobile accordion expanded panel readability & interactive tools */
+.puzzle-card.p-node .p-det {
+  position: relative;
+  z-index: 2;
+}
+.puzzle-card.p-node.is-open .p-det-inner {
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+}
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner {
+  background: rgba(24, 44, 72, 0.96);
+  color: #f8fafc;
+  border-top-color: rgba(255, 255, 255, 0.16);
+}
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .trip-note,
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .muted,
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .mob-packing-text {
+  color: #cbd5e1 !important;
+}
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .insp-sec-label {
+  color: #f8fafc !important;
+}
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .insp-info-note {
+  background: rgba(15, 23, 42, 0.65) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(125, 211, 252, 0.24) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .insp-field {
+  background: rgba(15, 23, 42, 0.84) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, 0.36) !important;
+}
+html[data-sky="night"] .puzzle-card.p-node.is-open .p-det-inner .insp-field::placeholder {
+  color: #94a3b8 !important;
+}
+.mob-ext-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: rgba(226, 232, 240, 0.65);
+  border: 1px solid rgba(100, 116, 139, 0.24);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-sky="night"] .mob-ext-header {
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #cbd5e1;
+}
+.mob-ext-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mob-det-tools {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(100, 116, 139, 0.28);
+  display: grid;
+  gap: 10px;
+}
+.mob-det-sec {
+  display: grid;
+  gap: 6px;
+}
+.mob-gear-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mob-gear-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+}
+.mob-gear-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.mob-del-gear-btn {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: #ef4444;
+  font-weight: 800;
+  padding: 0 2px;
+}
+.mob-note-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.mob-packing-footer {
+  margin-top: 2px;
+  padding-top: 8px;
+}
+.mob-packing-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475569;
+}
+
+/* v32.31: Structured Layered Flight Benefits Card (SQ*G / EVA Silver) */
+.flight-benefit-grid {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(2, 132, 199, 0.07);
+  border: 1px solid rgba(2, 132, 199, 0.22);
+}
+.fb-row {
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: start;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(100, 116, 139, 0.22);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.fb-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.fb-lbl {
+  font-weight: 800;
+  color: #0369a1;
+  white-space: nowrap;
+}
+.fb-val {
+  color: #0f172a;
+}
+.fb-val code {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.08);
+  font-weight: 700;
+}
+html[data-sky="night"] .flight-benefit-grid {
+  background: rgba(15, 23, 42, 0.48);
+  border-color: rgba(125, 211, 252, 0.28);
+}
+html[data-sky="night"] .fb-row {
+  border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+html[data-sky="night"] .fb-lbl {
+  color: #7dd3fc;
+}
+html[data-sky="night"] .fb-val {
+  color: #f1f5f9;
+}
+html[data-sky="night"] .fb-val code {
+  background: rgba(56, 189, 248, 0.16);
+  color: #e0f2fe;
+}
+html[data-sky="night"] .fb-val a[href^="tel:"] {
+  color: #7dd3fc;
+}
+@media (max-width: 420px) {
+  .fb-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
 }
 
 footer.app-ver,
