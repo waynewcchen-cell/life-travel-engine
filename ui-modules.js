@@ -681,7 +681,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       next.location = ov.location;
     }
     return next;
-  }));
+  })));
   const hiddenEvents = allAccessible.filter((e) => hiddenIds.has(e.id));
   const nonHidden = allAccessible.filter((e) => !hiddenIds.has(e.id));
 

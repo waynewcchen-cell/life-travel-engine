@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v32.36';
+const CACHE_VERSION = 'life-engine-v32.37';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -6,7 +6,7 @@ const DYNAMIC_MEDIA_LIMIT = 25;
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=32.36',
+  './styles.css?v=32.37',
   './app.js',
   './module-registry.js',
   './adapter.js',
