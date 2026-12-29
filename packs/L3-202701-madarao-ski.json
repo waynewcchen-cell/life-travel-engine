@@ -12,8 +12,8 @@
     "duration": "03:05",
     "cabin": "B/Y",
     "bookingGroups": [
-      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "21H" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "21J" }] },
-      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G", "seat": "21K" }] }
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "待確認", "cabin": "B" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "待確認", "cabin": "B" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G / BR 3309852140", "seat": "21J", "cabin": "Y" }] }
     ],
     "attachments": [
       "EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",
@@ -128,8 +128,8 @@
     "duration": "04:05",
     "cabin": "B/Y",
     "bookingGroups": [
-      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "21J" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "22G" }] },
-      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G", "seat": "22K" }] }
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "21J", "cabin": "B" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "21K", "cabin": "B" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G / BR 3309852140", "seat": "22G", "cabin": "B" }] }
     ],
     "attachments": [
       "EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",
@@ -154,8 +154,8 @@
     "duration": "04:55",
     "cabin": "B/Y",
     "bookingGroups": [
-      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "46J" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "46H" }] },
-      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G", "seat": "46K" }] }
+      { "pnr": "DL9GSQ", "passengers": [{ "name": "Wayne", "ticketNo": "695 2466533483", "ffp": "BR 3320520361", "seat": "46J", "cabin": "B" }, { "name": "Linus", "ticketNo": "695 2466533484", "ffp": "BR 3330261712", "seat": "46K", "cabin": "B" }] },
+      { "pnr": "594PWM", "passengers": [{ "name": "Tammy", "ticketNo": "695 2466751926", "ffp": "SQ*G / BR 3309852140", "seat": "46H", "cabin": "B" }] }
     ],
     "attachments": [
       "EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf",

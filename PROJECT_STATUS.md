@@ -75,6 +75,16 @@
   - 清理 `app.js` 殘留舊版死碼（`v28.11`、`initMultiFx`、`renderTripTab`、`renderSystemTab`、`#fxAmountIn`），累計瘦身逾 600 行。
 - **可重複套用實戰範本**：新增 `docs/COUPONS_AND_STYLE_PLAYBOOK.md`，完整記錄折價券三軌蒐集／三層視覺降級規範、21:9 橫幅生圖防走鐘鐵律、App Icon、四天色對比 CSS 與開新旅程快速啟動指令。
 
+## v32.36 (2026-12-29) — 解析器與卡片排版根源重構（接送機／航班／物流／防截斷）
+- **資料解析層（`adapter.js`、`core/media-resolver.js`、`ui-modules.js`）**：
+  - 新增 `parseAirportTransfer()`、`isAirportTransferEvent()`、`isCourierOrLogisticsEvent()`、`splitNoteAndMeta()`、`sanitizeLocation()`。
+  - **接送機解析**：嚴格優先於航班解析，杜絕 `06:30`／`竹北地址` 誤判為 `BR198` 出發時間與機場；結構化擷取司機姓名、可點擊 `tel:` 電話、車號／車型、乘車人數、上下車點與關聯航班，自動去重重複地址並將 `【網頁筆記】(timestamp)` 抽離至卡片最底部折疊小字 `<details class="meta-footnote">`。
+  - **全航班通用解析**：對照 `ny2027-c8k4m7` / `eva-eticket-*.pdf` 統一 `BR226` / `BR198` / `BR195` / `BR215` 航廈、當地時間＋時區（`UTC+8`/`UTC+9`）、飛行時長、艙等與跨 PNR 座位；修正 `BR195`（`22G/21J/21K`）、`BR215`（`46H/46J/46K`）與 `BR198`（`21J`／另 2 位待確認）；移除誤植「`準時不廣播`」；電子機票按鈕統一顯示 `乘客 · PNR (末四碼)`（如 `Wayne · DL9GSQ (3483)`）；並支援未來航班（如 `SQ22`、`UA2785`）通用模板。
+  - **物流／一般備註清洗**：`media-resolver.js` 將黑貓／宅急便／宅配排除於 `flight` 之外，左欄改標示 `📦 宅配物流`（不再誤掛 `✈️ T1 BR198`）；`sanitizeLocation` 清除末尾多餘冒號，移除 `shortLoc` `.slice(0, 16)` 硬截斷避免 `Victoria 御茶之水本店（Vict`；新增 `enrichAndDedupeTransit()` 合併 `12/30` 重複的 `Bus to 池袋站西口` 與 `WILLER WK8207`（`15:40` / `45188422`）。
+- **卡片 UI 與快取**：
+  - 新增 `.transfer-driver-card` 高對比派車資訊卡、`.meta-footnote` 與不截斷提示框樣式（深淺模式皆清晰）。
+  - 同步更新 `packs/L3-202701-madarao-ski.json` 與 `data/trip-snapshot.json`；`sw.js` 升至 `life-engine-v32.36`、`index.html` 升至 `v32.36`。
+
 ## v32.16 (2026-12-27 12:00，本機預覽中) — 所有旅程卡片事後更換類別與手動事件原生整合
 - **本機預覽狀態**：本機目錄 `C:\Users\wayne\SynologyDrive\life-travel-engine` 已更新至 **`v32.16 · 12/27 12:00（本機預覽）`**（`sw.js` 升版至 `life-engine-v32.16`）。
 - **所有旅程卡片皆可事後更換類別**：

@@ -7,7 +7,11 @@ import {
   adaptReminders,
   adaptExploreSpots,
   extractPackingItems,
-  getZeroAiBackdrop
+  getZeroAiBackdrop,
+  sanitizeLocation,
+  splitNoteAndMeta,
+  isCourierOrLogisticsEvent,
+  isAirportTransferEvent
 } from './adapter.js';
 import {
   loadPackRegistry,
@@ -250,8 +254,12 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     .replace(/^[\s·]+|[\s·]+$/g, '')
     .replace(/\s+/g, ' ').trim();
 
-  const safeNote = readOnly ? '' : stripHtmlText(item.note || '');
-  const hayForPills = `${item.title || ''} ${item.location || ''} ${safeNote}`;
+  const { cleanNote: rawCleanNote, metaNote } = splitNoteAndMeta(item.note || '');
+  const cleanLoc = sanitizeLocation(item.location || '');
+  const safeNote = readOnly ? '' : stripHtmlText(rawCleanNote);
+  const hayForPills = `${item.title || ''} ${cleanLoc} ${safeNote}`;
+  const isCourier = isCourierOrLogisticsEvent(item);
+  const isTransfer = isAirportTransferEvent(item);
 
   // Option A (Flighty-style structured pills): max 3 concise key pills on collapsed banner
   const bannerPills = [];
@@ -260,7 +268,15 @@ function renderCard(item, showMap, showQr, readOnly = false) {
   } else if (catType === 'external_shared') {
     bannerPills.push('<span class="mpill ext-shared">外部共享</span>');
   }
-  if (catType === 'flight') {
+  if (isCourier) {
+    bannerPills.push('<span class="mpill amber">📦 宅配物流</span>');
+    const recM = hayForPills.match(/(?:收據|單號|追蹤)[：:\s]*(\d{8,14})/);
+    if (recM && !readOnly) bannerPills.push(`<span class="mpill green tnum">#${esc(recM[1])}</span>`);
+  } else if (isTransfer) {
+    bannerPills.push('<span class="mpill ice">🚐 機場接送</span>');
+    const fltM = hayForPills.match(/\b((?:BR|CI|JX|SQ|UA|NH|JL|CX)\s?\d{2,4})\b/i);
+    if (fltM) bannerPills.push(`<span class="mpill blue tnum">關聯 ${esc(fltM[1].replace(/\s+/g, '').toUpperCase())}</span>`);
+  } else if (catType === 'flight') {
     const termM = hayForPills.match(/\b(T[1-5](?:\s*(?:南翼|北翼|3F|4F))?|Terminal\s*[1-5])\b/i);
     if (termM) bannerPills.push(`<span class="mpill ice">🛫 ${esc(termM[1])}</span>`);
     const codeM = hayForPills.match(/\b([A-Z]{2}\s?\d{2,4})\b/);
@@ -275,10 +291,10 @@ function renderCard(item, showMap, showQr, readOnly = false) {
         bannerPills.push(`<span class="mpill green tnum">💺 ${esc(item._flightSeatsShort)}</span>`);
       } else {
         const seatM = safeNote.match(/(?:座位|Seat)[：:\s]*([0-9]{1,2}[A-K](?:\s*[,、]\s*[0-9]{1,2}[A-K])*)/i);
-        if (seatM) bannerPills.push(`<span class="mpill green tnum">💺 ${esc(seatM[1].slice(0, 18))}</span>`);
+        if (seatM) bannerPills.push(`<span class="mpill green tnum">💺 ${esc(seatM[1])}</span>`);
       }
     }
-  } else if (catType === 'transfer') {
+  } else if (catType === 'transfer' || catType === 'ground_transfer') {
     const termM = hayForPills.match(/(成田\s*T\d(?:\s*\d號站牌)?|池袋西口(?:\s*\d號站牌)?|桃園\s*T\d|\d+號站牌)/i);
     if (termM) bannerPills.push(`<span class="mpill ice">🚏 ${esc(termM[1])}</span>`);
     if (!readOnly) {
@@ -295,10 +311,10 @@ function renderCard(item, showMap, showQr, readOnly = false) {
       if (refM) bannerPills.push(`<span class="mpill amber tnum">#${esc(refM[1])}</span>`);
     }
   }
-  if (bannerPills.length < 2 && item.location) {
-    const shortLoc = String(item.location).split(/[,，/｜;；(（]/)[0].trim().slice(0, 16);
+  if (bannerPills.length < 2 && cleanLoc) {
+    const shortLoc = sanitizeLocation(cleanLoc.split(/[,，/｜;；(（]/)[0].trim());
     if (shortLoc && !String(item.title || '').toLowerCase().includes(shortLoc.toLowerCase())) {
-      bannerPills.push(`<span class="mpill">📍 ${esc(shortLoc)}</span>`);
+      bannerPills.push(`<span class="mpill mpill-loc">📍 ${esc(shortLoc)}</span>`);
     }
   }
   const pillsHtml = bannerPills.slice(0, 3).join('');
@@ -307,7 +323,7 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     ? esc(JSON.stringify(item.bookingGroups))
     : '';
   return `
-    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-calendar-scope="${esc(calScope)}" data-no-photo="${noPhoto ? '1' : '0'}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(item.location || '')}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(safeNote)}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-media-tier="${esc(resolved.tier || '')}" data-media-source="${esc(resolved.source || '')}" data-media-file="${esc(bgImg)}" data-focal="${esc(resolved.focal || 'center')}" data-booking-groups="${bookingGroupsAttr}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
+    <article class="puzzle-card p-node cal-type-${calType}" data-type="${esc(catType)}" data-calendar-scope="${esc(calScope)}" data-no-photo="${noPhoto ? '1' : '0'}" data-explicit-type="${esc(explicitCat)}" data-is-custom="${item.isCustom ? '1' : '0'}" data-cal-name="${esc(calName)}" data-cal-color="${esc(calColor)}" data-cat-label="${esc(catLabel)}" data-ev-id="${esc(item.id)}" data-item-id="${esc(item.id)}" data-loc="${esc(cleanLoc)}" data-date="${esc(item.date || '')}" data-time="${esc(timeLabel)}" data-note="${esc(safeNote)}" data-meta-note="${esc(readOnly ? '' : metaNote)}" data-url="${esc(item.url || item.officialUrl || '')}" data-tel="${esc(item.tel || item.phone || '')}" data-needs-media="${isFallbackImg ? '1' : '0'}" data-media-tier="${esc(resolved.tier || '')}" data-media-source="${esc(resolved.source || '')}" data-media-file="${esc(bgImg)}" data-focal="${esc(resolved.focal || 'center')}" data-booking-groups="${bookingGroupsAttr}" data-bg-index="${item.bgIndex || 0}" style="--cal-accent:${esc(calColor)};border-right:6px solid ${esc(calColor)} !important">
       ${noPhoto ? '' : `<div class="p-bg-img is-cover" style="background-image:url('${esc(bgImg)}')"></div>`}
       <div class="p-hd">
         <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(mediaItem) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
@@ -326,10 +342,11 @@ function renderCard(item, showMap, showQr, readOnly = false) {
             ${calBadge}
             ${scopeTag}
             <span class="tag card-visual-badge">${esc(catLabel)}</span>
-            ${item.location ? `<span class="tag">📌 ${esc(item.location)}</span>` : ''}
+            ${cleanLoc ? `<span class="tag">📌 ${esc(cleanLoc)}</span>` : ''}
             ${item.category ? `<span class="tag">${esc(item.category)}</span>` : ''}
           </div>
           ${safeNote ? `<p class="trip-note">${esc(safeNote)}</p>` : ''}
+          ${(!readOnly && metaNote) ? `<details class="meta-footnote"><summary>系統同步備註</summary><div class="meta-footnote-body">${esc(metaNote)}</div></details>` : ''}
           <div class="card-actions btn-row">
             ${mapHtml}
             ${urlHtml}
@@ -447,31 +464,44 @@ export function renderPlaceholderSlotTab(mountEl, title, desc) {
 }
 
 const EVA_FLIGHT_ENRICH = {
+  '2026-12-19|BR226': {
+    route: 'SIN T3 → TPE T2',
+    timeRange: '13:15 (UTC+8) – 17:50 (UTC+8)',
+    duration: '04:35',
+    location: '新加坡樟宜機場 T3 → 桃園國際機場 T2',
+    bookingGroups: [
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '67J', cabin: 'Y', ticketNo: '695 2466751926' }] },
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '46J', cabin: 'B', ticketNo: '695 2466533483' }, { name: 'Linus', seat: '46K', cabin: 'B', ticketNo: '695 2466533484' }] }
+    ]
+  },
   '2026-12-30|BR198': {
     route: 'TPE T2 → NRT T1',
-    timeRange: '08:50–12:55',
+    timeRange: '08:50 (UTC+8) – 12:55 (UTC+9)',
+    duration: '03:05',
     location: '桃園國際機場 T2 → 成田國際機場 T1',
     bookingGroups: [
-      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '21H' }, { name: 'Linus', seat: '21J' }] },
-      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '21K' }] }
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '21J', cabin: 'Y', ticketNo: '695 2466751926' }] },
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '待確認', cabin: 'B', ticketNo: '695 2466533483' }, { name: 'Linus', seat: '待確認', cabin: 'B', ticketNo: '695 2466533484' }] }
     ]
   },
   '2027-01-08|BR195': {
     route: 'NRT T1 → TPE T2',
-    timeRange: '20:20–23:25',
+    timeRange: '20:20 (UTC+9) – 23:25 (UTC+8)',
+    duration: '04:05',
     location: '成田國際機場 T1 → 桃園國際機場 T2',
     bookingGroups: [
-      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '21J' }, { name: 'Linus', seat: '22G' }] },
-      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '22K' }] }
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '22G', cabin: 'B', ticketNo: '695 2466751926' }] },
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '21J', cabin: 'B', ticketNo: '695 2466533483' }, { name: 'Linus', seat: '21K', cabin: 'B', ticketNo: '695 2466533484' }] }
     ]
   },
   '2027-01-10|BR215': {
     route: 'TPE T2 → SIN T3',
-    timeRange: '09:35–14:30',
+    timeRange: '09:35 (UTC+8) – 14:30 (UTC+8)',
+    duration: '04:55',
     location: '桃園國際機場 T2 → 新加坡樟宜機場 T3',
     bookingGroups: [
-      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '46J' }, { name: 'Linus', seat: '46H' }] },
-      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '46K' }] }
+      { pnr: '594PWM', passengers: [{ name: 'Tammy', seat: '46H', cabin: 'B', ticketNo: '695 2466751926' }] },
+      { pnr: 'DL9GSQ', passengers: [{ name: 'Wayne', seat: '46J', cabin: 'B', ticketNo: '695 2466533483' }, { name: 'Linus', seat: '46K', cabin: 'B', ticketNo: '695 2466533484' }] }
     ]
   }
 };
@@ -495,8 +525,9 @@ function formatBookingGroupsDetailLine(meta) {
 function getFlightDedupKey(ev) {
   if (!ev) return '';
   const rawText = `${ev.title || ''} ${ev.code || ''}`;
-  // Never treat airport ground transfers (送機/接機/接送) as flights
-  if (/送機|接機|接送|shuttle|bus|willer|transfer/i.test(rawText)) return '';
+  // Never treat airport ground transfers or couriers/logistics as flights
+  if (isCourierOrLogisticsEvent(ev) || isAirportTransferEvent(ev)) return '';
+  if (/送機|接機|接送|shuttle|bus|willer|transfer|黑貓|宅急便|宅配/i.test(rawText)) return '';
   const m = rawText.match(/\b((?:BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA)\s?\d{2,4})\b/i);
   if (!m) return '';
   const fltNo = m[1].replace(/\s+/g, '').toUpperCase();
@@ -557,6 +588,42 @@ function enrichAndDedupeFlights(events) {
   return result;
 }
 
+function enrichAndDedupeTransit(events) {
+  // Merge duplicate 12/30 Narita -> Ikebukuro WILLER bus events into a single confirmed WK8207 card
+  const out = [];
+  let willerIdx = -1;
+  for (const ev of events) {
+    const dateStr = String(ev.date || '').slice(0, 10);
+    const comb = `${ev.title || ''} ${ev.location || ''} ${ev.note || ''}`;
+    const is1230IkebukuroBus = dateStr === '2026-12-30' && !isCourierOrLogisticsEvent(ev) && /bus\s*to\s*池袋|willer|wk8207|45188422|成田.*池袋.*巴士/i.test(comb);
+    if (!is1230IkebukuroBus) {
+      out.push(ev);
+      continue;
+    }
+    const merged = {
+      ...ev,
+      time: '15:40',
+      title: 'WILLER 巴士 WK8207：成田 T1 → 池袋西口',
+      location: '成田機場 T1 一樓 3 號巴士站 → 池袋站西口 (7) 號站牌',
+      bookingRef: '45188422',
+      code: 'WK8207',
+      note: '預約號碼 45188422｜15:40 發車 → 17:20 抵達｜3 位成人（每人限 1 件行李箱）｜5,700 JPY 已付'
+    };
+    if (willerIdx === -1) {
+      willerIdx = out.length;
+      out.push(merged);
+    } else {
+      out[willerIdx] = {
+        ...out[willerIdx],
+        ...merged,
+        calendarName: out[willerIdx].calendarName || merged.calendarName,
+        calendarColor: out[willerIdx].calendarColor || merged.calendarColor
+      };
+    }
+  }
+  return out;
+}
+
 export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const calRange = getCalendarRange(settings.rollingDays || 30);
   const readOnly = isReadOnlyMode();
@@ -597,7 +664,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     calendarColor: '#0284c7',
     isCustom: true
   }));
-  const allAccessible = enrichAndDedupeFlights([...dailyList, ...mountedL3, ...customAdded].filter((e) => {
+  const allAccessible = enrichAndDedupeTransit(enrichAndDedupeFlights([...dailyList, ...mountedL3, ...customAdded].filter((e) => {
     if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
     return true;
   }).map((e) => {

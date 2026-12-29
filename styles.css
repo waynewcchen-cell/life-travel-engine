@@ -3881,6 +3881,80 @@ html[data-sky="night"] .fb-val a[href^="tel:"] {
   }
 }
 
+/* v32.36: Structured Airport Transfer Driver Card, Meta Footnote & Non-Truncating Pills */
+.transfer-driver-card {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(2, 132, 199, 0.25);
+}
+.td-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.td-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+}
+.transfer-tel-link {
+  color: #0284c7;
+  font-weight: 800;
+  text-decoration: underline;
+}
+html[data-sky="night"] .transfer-driver-card {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(125, 211, 252, 0.35);
+}
+html[data-sky="night"] .td-lbl {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+html[data-sky="night"] .transfer-tel-link {
+  color: #38bdf8;
+}
+.meta-footnote {
+  margin: 6px 0 8px;
+  font-size: 11px;
+  color: #64748b;
+}
+.meta-footnote summary {
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.meta-footnote-body {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(100, 116, 139, 0.08);
+  word-break: break-word;
+  line-height: 1.4;
+}
+html[data-sky="night"] .meta-footnote {
+  color: #94a3b8;
+}
+.c-pills .mpill.mpill-loc {
+  white-space: normal;
+  word-break: break-word;
+}
+.insp-info-note,
+.mob-info-note {
+  white-space: pre-line;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: unset;
+}
+
 footer.app-ver,
 footer.app-ver #appVerText {
   color: #334155 !important;

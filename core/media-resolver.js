@@ -542,7 +542,7 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
   } else {
     // Pre-manifest & architectural priority guardrails:
     // 1) Flights (IATA/ICAO code, route dash/arrow, airport codes) override generic/social
-    const isGroundOrMeeting = /送機|接機|接送|包車|shuttle|bus|willer|高鐵|新幹線|thsr|shinkansen|hakutaka|會議|簡報|董事會|資安|公會|協會/i.test(text);
+    const isGroundOrMeeting = /送機|接機|接送|包車|shuttle|bus|willer|高鐵|新幹線|thsr|shinkansen|hakutaka|黑貓|ヤマト|宅急便|宅配|寄送|寄件|物流|貨運|kuroneko|yamato|takkyubin|courier|會議|簡報|董事會|資安|公會|協會/i.test(text);
     const hasFlightCode = /\b(?:DL|BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA|AA|AF|KL|LH|EK|QR|ET|VN|PR|MU|CZ|CA|FM|HO|HX|MM|GK|IT|VZ|SL|FD|AK|D7|OD)\s?\d{2,4}\b/i.test(text);
     const hasAirportPair = /\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\b\s*[-→–—]\s*\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\b/i.test(text);
     const isCarDetailing = /小美容|大美容|洗車|鍍膜|打蠟|內裝清潔/i.test(text) && !/護膚|spa|做臉|按摩|海洋拉娜|la\s*mer|頂高機|檢修|修車|保養廠|換胎|驗車/i.test(text);

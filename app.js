@@ -5,6 +5,13 @@ import {
   saveDashboardCache,
   enqueuePendingOp
 } from './db.js';
+import {
+  parseAirportTransfer,
+  isAirportTransferEvent,
+  isCourierOrLogisticsEvent,
+  splitNoteAndMeta,
+  sanitizeLocation
+} from './adapter.js';
 import { probeNas } from './sync.js';
 import {
   pullCalendarFromNas,
@@ -1625,66 +1632,117 @@ document.addEventListener('click', async (e) => {
     document.getElementById('v25AddModalBackdrop').classList.remove('hidden');
   };
 
-  window.__buildSmartEventInfoHtml = function buildSmartEventInfoHtml({ title: t, loc: l, noteText: n, catType: ct, readOnly: ro }) {
-    const comb = `${t || ''} ${l || ''} ${n || ''}`;
-    const isGroundOrMeeting = /送機|接機|接送|包車|shuttle|bus|willer|高鐵|新幹線|thsr|shinkansen|hakutaka|會議|簡報|董事會|資安|公會|協會/i.test(comb);
+  window.__buildSmartEventInfoHtml = function buildSmartEventInfoHtml({ title: t, loc: l, noteText: n, metaNote: mn, timeStr: tm, catType: ct, readOnly: ro }) {
+    const cleanLoc = sanitizeLocation(l || '');
+    const split = splitNoteAndMeta(n || '');
+    const cleanNote = split.cleanNote;
+    const metaNote = mn || split.metaNote || '';
+    const comb = `${t || ''} ${cleanLoc} ${cleanNote}`;
+    const metaHtml = (!ro && metaNote)
+      ? `<details class="meta-footnote"><summary>系統同步備註</summary><div class="meta-footnote-body">${escHtml(metaNote)}</div></details>`
+      : '';
+
+    // 1. Airport Transfer Parser (STRICTLY before flight parser so transfer time/address never misparse as flight!)
+    if (isAirportTransferEvent({ title: t, location: cleanLoc, note: cleanNote })) {
+      const tr = parseAirportTransfer({ title: t, time: tm || '', location: cleanLoc, note: cleanNote });
+      const routeText = tr.pickup && tr.dropoff
+        ? `${escHtml(tr.pickup)} → ${escHtml(tr.dropoff)}`
+        : escHtml(tr.pickup || cleanLoc || '待確認上下車地點');
+      const driverCardRows = [];
+      if (tr.driverName || tr.phoneRaw || tr.plate || tr.vehicle || tr.pax) {
+        driverCardRows.push(`<div class="transfer-driver-card">
+          ${tr.driverName ? `<div class="td-item"><span class="td-lbl">司機</span><strong class="td-val">${escHtml(tr.driverName)}</strong></div>` : ''}
+          ${tr.phoneRaw ? `<div class="td-item"><span class="td-lbl">電話</span><a class="transfer-tel-link" href="tel:${escHtml(tr.phoneTel)}">📞 ${escHtml(tr.phoneRaw)}</a></div>` : ''}
+          ${(tr.plate || tr.vehicle) ? `<div class="td-item"><span class="td-lbl">車輛</span><span class="td-val">${tr.plate ? `<code>${escHtml(tr.plate)}</code> ` : ''}${escHtml(tr.vehicle)}</span></div>` : ''}
+          ${tr.pax ? `<div class="td-item"><span class="td-lbl">人數</span><span class="td-val">${escHtml(tr.pax)}</span></div>` : ''}
+        </div>`);
+      }
+      return `<div class="flight-benefit-grid transfer-card-grid">
+        <div class="fb-row"><span class="fb-lbl">🚐 接送任務</span><span class="fb-val"><strong>${escHtml(tr.title)}</strong>${tr.transferTime ? ` · 接送時間 <strong class="tnum">${escHtml(tr.transferTime)}</strong>` : ''}</span></div>
+        <div class="fb-row"><span class="fb-lbl">📍 上下車路線</span><span class="fb-val">${routeText}</span></div>
+        ${(!ro && driverCardRows.length) ? `<div class="fb-row"><span class="fb-lbl">👤 派車資訊</span><span class="fb-val">${driverCardRows.join('')}</span></div>` : ''}
+        ${(!ro && tr.flightRef) ? `<div class="fb-row"><span class="fb-lbl">🧭 關聯航班</span><span class="fb-val"><strong>${escHtml(tr.flightRef)}</strong> · <code>DL9GSQ</code>（Wayne / Linus） · <code>594PWM</code>（Tammy）</span></div>` : ''}
+        ${!ro ? `<div class="fb-row"><span class="fb-lbl">🧳 行李提醒</span><span class="fb-val">大件／雪具建議優先掛 Tammy <code>SQ*G</code>（<code>594PWM</code>，全家理論 7 件免費托運 · Priority 橘標）</span></div>` : ''}
+        ${(!ro && tr.extraNote) ? `<div class="fb-row"><span class="fb-lbl">📝 精簡備註</span><span class="fb-val">${escHtml(tr.extraNote)}</span></div>` : ''}
+      </div>${metaHtml}`;
+    }
+
+    // 2. Courier / Logistics Parser (never treat as flight!)
+    if (isCourierOrLogisticsEvent({ title: t, location: cleanLoc, note: cleanNote })) {
+      const recM = comb.match(/(?:收據|單號|追蹤)[：:\s]*(\d{8,14})/);
+      return `<div class="flight-benefit-grid">
+        <div class="fb-row"><span class="fb-lbl">📦 物流任務</span><span class="fb-val"><strong>${escHtml(t)}</strong></span></div>
+        ${recM && !ro ? `<div class="fb-row"><span class="fb-lbl">🧾 收據／單號</span><span class="fb-val"><code>${escHtml(recM[1])}</code></span></div>` : ''}
+        ${cleanLoc ? `<div class="fb-row"><span class="fb-lbl">📍 寄件地點</span><span class="fb-val">${escHtml(cleanLoc)}</span></div>` : ''}
+        ${(!ro && cleanNote) ? `<div class="fb-row"><span class="fb-lbl">📝 寄件備註</span><span class="fb-val">${escHtml(cleanNote)}</span></div>` : ''}
+      </div>${metaHtml}`;
+    }
+
+    // 3. Universal Flight Parser (BR198 / BR195 / BR215 / BR226 + future flights SQ22 / UA2785 etc.)
+    const isGroundOrMeeting = /高鐵|新幹線|thsr|shinkansen|hakutaka|willer|巴士|bus|會議|簡報|董事會|資安|公會|協會/i.test(comb);
     const hasFlightCode = /\b(?:dl|br|ci|jx|sq|ua|nh|jl|cx|tr|tg|ke|oz|qf|ba|aa|af|kl|lh|ek|qr)\s?\d{2,4}\b/i.test(comb);
     if (ct === 'flight' || (!isGroundOrMeeting && (/長榮|eva/i.test(comb) || hasFlightCode))) {
+      const fltM = comb.match(/\b((?:DL|BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA|AA|AF|KL|LH|EK|QR)\s?\d{2,4})\b/i);
+      const fltCode = fltM ? fltM[1].replace(/\s+/g, '').toUpperCase() : '';
       const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(comb) && !/nrt\s*→|成田\s*→|br195/i.test(comb);
       const isFromNrt = /nrt\s*→|成田\s*→|br195/i.test(comb);
+      const isFromSin = /sin\s*→|新加坡\s*→|樟宜\s*→|br226/i.test(comb);
       if (ro) {
-        return `<div class="fb-card"><div class="fb-row"><span class="fb-lbl">航站</span><span class="fb-val">${isFromNrt ? '成田 T1 南翼 · 4F 出境大廳 I 區' : '桃園 T2 · 3F 出境大廳'}</span></div></div>`;
+        return `<div class="flight-benefit-grid"><div class="fb-row"><span class="fb-lbl">航站</span><span class="fb-val">${isFromNrt ? '成田 T1 南翼 · 4F 出境大廳 I 區' : (isFromSin ? '新加坡樟宜 T3 · 2F Row 8' : '桃園 T2 · 3F 出境大廳')}</span></div></div>`;
       }
-      const isEvaTarget = /\b(br198|br195|br215)\b/i.test(comb);
-      if (!isFromTpe && !isFromNrt && !isEvaTarget) {
-        return `<div class="fb-card"><div class="fb-row"><span class="fb-lbl">✈️ 航班</span><span class="fb-val">${escHtml(t)}</span></div></div>`;
+      const EVA_SPECS = {
+        BR226: { route: 'SIN T3 → TPE T2', time: '13:15 (UTC+8) → 17:50 (UTC+8)', dur: '04:35', cabin: 'Y / B 經濟艙', seats: 'Tammy 67J (Y) · Wayne 46J (B) · Linus 46K (B)' },
+        BR198: { route: 'TPE T2 → NRT T1', time: '08:50 (UTC+8) → 12:55 (UTC+9)', dur: '03:05', cabin: 'Y / B 經濟艙', seats: 'Tammy 21J (Y) · Wayne/Linus PDF 未列待確認 (B)' },
+        BR195: { route: 'NRT T1 → TPE T2', time: '20:20 (UTC+9) → 23:25 (UTC+8)', dur: '04:05', cabin: 'B 經濟艙', seats: 'Tammy 22G · Wayne 21J · Linus 21K' },
+        BR215: { route: 'TPE T2 → SIN T3', time: '09:35 (UTC+8) → 14:30 (UTC+8)', dur: '04:55', cabin: 'B 經濟艙', seats: 'Tammy 46H · Wayne 46J · Linus 46K' }
+      };
+      const spec = EVA_SPECS[fltCode];
+      if (!spec) {
+        return `<div class="flight-benefit-grid">
+          <div class="fb-row"><span class="fb-lbl">✈️ 航班</span><span class="fb-val"><strong>${escHtml(fltCode || t)}</strong>${cleanLoc ? `<br>${escHtml(cleanLoc)}` : ''}</span></div>
+          ${tm ? `<div class="fb-row"><span class="fb-lbl">🕒 當地時間</span><span class="fb-val tnum">${escHtml(tm)}（請依電子機票核對時區與跨日 +1）</span></div>` : ''}
+          ${cleanNote ? `<div class="fb-row"><span class="fb-lbl">📝 航班備註</span><span class="fb-val">${escHtml(cleanNote)}</span></div>` : ''}
+        </div>${metaHtml}`;
       }
-      const routeText = /\bbr198\b/i.test(comb)
-        ? 'BR198 · TPE T2 08:50 → NRT T1 12:55（03:05）｜艙等 B/Y'
-        : /\bbr195\b/i.test(comb)
-          ? 'BR195 · NRT T1 20:20 → TPE T2 23:25（04:05）｜艙等 B/Y'
-          : /\bbr215\b/i.test(comb)
-            ? 'BR215 · TPE T2 09:35 → SIN T3 14:30（04:55）｜艙等 B/Y'
-            : `${escHtml(t)}`;
-      const seatsText = /\bbr198\b/i.test(comb)
-        ? '21H / 21K / 21J'
-        : /\bbr195\b/i.test(comb)
-          ? '21J / 22K / 22G'
-          : '46J / 46K / 46H';
       const counterText = isFromNrt
-        ? '成田 T1 南翼星盟金卡櫃台 ＋ <strong>Star Alliance Gold Track</strong> 快速安檢；<strong>Zone 1</strong> 優先登機'
-        : 'Tammy <strong>15 號</strong>星盟金卡櫃台（可協同 <code>DL9GSQ</code> + <code>594PWM</code> 合併辦理）、Wayne <strong>18 號</strong>銀卡櫃台；<strong>Zone 1</strong> 優先登機';
+        ? '成田 T1 南翼星盟金卡櫃台 ＋ <strong>Star Alliance Gold Track</strong> 快速安檢；<strong>Zone 1</strong> 優先登機（跨 PNR 併辦依現場核驗）'
+        : isFromSin
+          ? '新加坡樟宜 T3 · 2F 出境大廳 Row 8（起飛前約 2.5 小時開櫃）'
+          : '桃園 T2 <strong>15 號</strong>星盟金卡櫃台（<strong>18 號</strong>銀卡櫃台備援）；跨 PNR 併辦與 <strong>Zone 1</strong> 優先登機依現場核驗';
       const loungeText = isFromNrt
-        ? 'Tammy＋Linus：<strong>United Club</strong>（3F 31 號門旁）或 <strong>ANA Lounge</strong>（第 5 衛星樓 4F 51 號門旁）'
-        : 'Tammy＋Linus：<strong>The STAR</strong>（4F · 04:30–23:30，帶 1 人）<br>Wayne：<strong>The CLUB</strong>（4F · 05:30–10:00 / 16:00–21:30，準時不廣播）';
+        ? 'Tammy <strong>SQ*G</strong> 依星盟規則可攜 1 名同航班同行者進 <strong>United Club</strong>（3F 31 號門旁）或 <strong>ANA Lounge</strong>（第 5 衛星樓 4F 51 號門旁）；外站成田 T1 無長榮銀卡貴賓室'
+        : isFromSin
+          ? '樟宜 T3 跨 PNR 攜伴與長榮銀卡資格建議報到時向櫃台核驗'
+          : 'Tammy <strong>SQ*G</strong> 依星盟規則可攜 1 名同航班同行者進 <strong>The STAR</strong>（4F · 04:30–23:30）<br>Wayne/Linus 長榮銀卡本人限進 <strong>The CLUB</strong>（4F · 05:30–10:00 / 16:00–21:30，不可攜伴）';
       const eticketLinks = [
-        { label: 'Wayne DL9GSQ PDF', file: './docs/EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf' },
-        { label: 'Linus DL9GSQ PDF', file: './docs/EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf' },
-        { label: 'Tammy 594PWM PDF', file: './docs/EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf' }
+        { label: 'Wayne · DL9GSQ (3483)', file: './docs/EVA Air Electronic Ticket-EMD Receipt for CHEN WEI CHUNG DL9GSQ.pdf' },
+        { label: 'Linus · DL9GSQ (3484)', file: './docs/EVA Air Electronic Ticket-EMD Receipt for CHEN HSIN DL9GSQ.pdf' },
+        { label: 'Tammy · 594PWM (1926)', file: './docs/EVA Air Electronic Ticket-EMD Receipt for LIN HAOFAN 594PWM.pdf' }
       ].map((a) => `<a class="btn-sec-pill" href="${encodeURI(a.file)}" target="_blank" rel="noopener noreferrer">📄 ${a.label}</a>`).join(' ');
       return `<div class="flight-benefit-grid">
-        <div class="fb-row"><span class="fb-lbl">🧭 PNR 與航段</span><span class="fb-val">${routeText}<br>座位：<strong>${seatsText}</strong><br><code>DL9GSQ</code>：Wayne（票號 <code>695 2466533483</code> / BR <code>3320520361</code>）· Linus（票號 <code>695 2466533484</code> / BR <code>3330261712</code>）<br><code>594PWM</code>：Tammy（票號 <code>695 2466751926</code> / <code>SQ*G</code>）</span></div>
-        <div class="fb-row"><span class="fb-lbl">🧳 行李與橘標</span><span class="fb-val"><strong>B/Y 艙</strong>基本各含 2 件托運 ＋ Tammy 新航金卡（<strong>SQ*G</strong>）額外 <strong>+1 件</strong> 23kg ＝ <strong>全家共 7 件免費托運</strong>（<strong>Priority 橘標</strong>掛 <code>594PWM</code>）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧭 航段與時區</span><span class="fb-val"><strong>${fltCode}</strong> · ${spec.route}<br>時間：<strong class="tnum">${spec.time}</strong>（飛行 ${spec.dur}）｜${spec.cabin}</span></div>
+        <div class="fb-row"><span class="fb-lbl">💺 PNR 與座位</span><span class="fb-val">${spec.seats}<br><code>DL9GSQ</code>：Wayne（<code>695 2466533483</code> / BR 銀卡 <code>3320520361</code>）· Linus（<code>695 2466533484</code> / BR 銀卡 <code>3330261712</code>）<br><code>594PWM</code>：Tammy（<code>695 2466751926</code> / <code>SQ*G</code>）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧳 行李與橘標</span><span class="fb-val"><strong>B/Y 艙</strong>基本各含 2 件托運 ＋ Tammy 新航金卡（<strong>SQ*G</strong>）額外 <strong>+1 件</strong> 23kg ＝ <strong>全家共 7 件免費托運</strong>（<strong>Priority 橘標</strong>掛 <code>594PWM</code>；Wayne 長榮銀卡計件制無加件）</span></div>
         <div class="fb-row"><span class="fb-lbl">🪪 報到與通關</span><span class="fb-val">${counterText}</span></div>
-        <div class="fb-row"><span class="fb-lbl">🛋️ 貴賓室分工</span><span class="fb-val">${loungeText}</span></div>
+        <div class="fb-row"><span class="fb-lbl">🛋️ 貴賓室參考</span><span class="fb-val">${loungeText}</span></div>
         <div class="fb-row"><span class="fb-lbl">📎 電子機票</span><span class="fb-val" style="display:flex;flex-wrap:wrap;gap:4px">${eticketLinks}</span></div>
-      </div>`;
+      </div>${metaHtml}`;
     }
     if (/(hakutaka\s*560|e66043)/i.test(comb) && !ro) {
       return `<div class="flight-benefit-grid">
-        <div class="fb-row"><span class="fb-lbl">🚄 列車與時間</span><span class="fb-val"><strong>Hakutaka 560</strong> · 飯山 12:13 → 東京 13:52</span></div>
+        <div class="fb-row"><span class="fb-lbl">🚄 列車與時間</span><span class="fb-val"><strong>Hakutaka 560</strong> · 飯山 12:13 → 東京 13:52 (UTC+9)</span></div>
         <div class="fb-row"><span class="fb-lbl">🎟️ 訂位與座位</span><span class="fb-val">訂位代號 <code>E66043</code>（Eki-net 會員 <code>411598833</code>）<br>指定席 <strong>5號車 15-A、15-B、15-C</strong>（3 位大人）</span></div>
         <div class="fb-row"><span class="fb-lbl">💳 付款資訊</span><span class="fb-val"><strong>26,070 JPY</strong>（VISA <code>2302</code> 已付）</span></div>
         <div class="fb-row"><span class="fb-lbl">⚠️ IC 卡狀態</span><span class="fb-val" style="color:#fbbf24;font-weight:700">⚠️ IC 卡尚未綁定（Unregistered），上車前務必至 Eki-net 綁定 3 張交通 IC 卡進站</span></div>
-      </div>`;
+      </div>${metaHtml}`;
     }
     if (/(hakutaka\s*559|e06409)/i.test(comb) && !/hakutaka\s*560|e66043/i.test(comb) && !ro) {
       return `<div class="flight-benefit-grid">
-        <div class="fb-row"><span class="fb-lbl">🚄 列車與時間</span><span class="fb-val"><strong>Hakutaka 559</strong> · 東京 10:33 → 飯山 12:17</span></div>
+        <div class="fb-row"><span class="fb-lbl">🚄 列車與時間</span><span class="fb-val"><strong>Hakutaka 559</strong> · 東京 10:33 → 飯山 12:17 (UTC+9)</span></div>
         <div class="fb-row"><span class="fb-lbl">🎟️ 訂位與座位</span><span class="fb-val">訂位代號 <code>E06409</code>（Eki-net 會員 <code>411598833</code>）<br>指定席 <strong>10號車 4-A、4-B、4-C</strong>（3 位大人）</span></div>
         <div class="fb-row"><span class="fb-lbl">💳 付款資訊</span><span class="fb-val"><strong>27,270 JPY</strong>（VISA <code>2302</code> 已付）</span></div>
         <div class="fb-row"><span class="fb-lbl">⚠️ IC 卡狀態</span><span class="fb-val" style="color:#fbbf24;font-weight:700">⚠️ IC 卡尚未綁定（Unregistered），上車前務必至 Eki-net 綁定 3 張交通 IC 卡免取票進站</span></div>
-      </div>`;
+      </div>${metaHtml}`;
     }
     if (/(wk8207|bus\s*to\s*池袋|willer|成田.*池袋.*巴士)/i.test(comb) && !ro) {
       return `<div class="flight-benefit-grid">
@@ -1692,7 +1750,7 @@ document.addEventListener('click', async (e) => {
         <div class="fb-row"><span class="fb-lbl">🎟️ 預約與行李</span><span class="fb-val">預約號碼 <code>45188422</code> · 3 位成人（每人限 1 件行李箱）</span></div>
         <div class="fb-row"><span class="fb-lbl">💳 付款資訊</span><span class="fb-val"><strong>5,700 JPY</strong> 已付</span></div>
         <div class="fb-row"><span class="fb-lbl">📱 確認單</span><span class="fb-val"><button type="button" class="btn booking action-pass-bigcard-btn" data-title="WILLER WK8207 成田→池袋" data-date="2026-12-30" data-time="15:40–17:20" data-loc="成田 T1 1F 3號站 → 池袋西口(7)號站" data-note="預約號碼 45188422 · 3位成人 · 5,700 JPY 已付">📱 QR 碼確認單</button></span></div>
-      </div>`;
+      </div>${metaHtml}`;
     }
     if (/mimaru|tokyo\s*stay/i.test(comb)) {
       return `<div class="flight-benefit-grid">
@@ -1700,7 +1758,7 @@ document.addEventListener('click', async (e) => {
         ${ro ? '' : `<div class="fb-row"><span class="fb-lbl">🔑 訂位與金額</span><span class="fb-val">訂位代號 <code>T84DDD460DA5D</code>（Tammy Lin / <code>+6585335150</code>）<br>金額 <strong>SGD 2,897.78</strong> 已付</span></div>`}
         <div class="fb-row"><span class="fb-lbl">🛏️ 房型與時段</span><span class="fb-val">One-Bedroom Japanese Apartment (Non-Smoking)<br><strong>15:00</strong> 入住 ／ <strong>11:00</strong> 退房</span></div>
         <div class="fb-row"><span class="fb-lbl">📎 住客規範</span><span class="fb-val"><a class="btn-sec-pill" href="https://mimaruhotels.com/manual/usage_policy_new.pdf" target="_blank" rel="noopener noreferrer">📄 住客規範 PDF</a></span></div>
-      </div>`;
+      </div>${metaHtml}`;
     }
     if (/(民宿晚餐|dine\s*with\s*us)/i.test(comb) && !ro) {
       return `<div class="flight-benefit-grid">
@@ -1708,54 +1766,48 @@ document.addEventListener('click', async (e) => {
         <div class="fb-row"><span class="fb-lbl">🧾 發票與金額</span><span class="fb-val">Square 發票 <code>#02126</code> · <strong>¥26,100</strong></span></div>
         <div class="fb-row"><span class="fb-lbl">⏰ 繳費期限</span><span class="fb-val"><strong>2026/12/30</strong></span></div>
         <div class="fb-row"><span class="fb-lbl">💳 付款連結</span><span class="fb-val"><a class="btn booking" href="https://app.squareup.com/pay-invoice/invtmp:79cd8963-2f53-47b4-bf07-7d77f4516400" target="_blank" rel="noopener noreferrer">💳 前往 Square 付款</a></span></div>
-      </div>`;
+      </div>${metaHtml}`;
     }
     if (/(japan\s*snowsports|斑尾民宿|私人滑雪課)/i.test(comb) && !ro) {
       return `<div class="flight-benefit-grid">
         <div class="fb-row"><span class="fb-lbl">⛷️ 供應商</span><span class="fb-val"><strong>Japan Snowsports（斑尾民宿與滑雪課）</strong></span></div>
         <div class="fb-row"><span class="fb-lbl">🧾 住宿＋課程</span><span class="fb-val">發票 <code>#01936</code> · <strong>¥335,000</strong>（Visa <code>2302</code> 已付）</span></div>
         <div class="fb-row"><span class="fb-lbl">🧾 私人滑雪課</span><span class="fb-val">發票 <code>#02113</code> · <strong>¥63,000</strong>（Visa <code>1503</code> 已付 · 附收據 PDF 入口）</span></div>
-      </div>`;
-    }
-    if (/(送機|接機|接送).*(br198|br195|br215)/i.test(comb) && !ro) {
-      const flt = (comb.match(/\b(BR198|BR195|BR215)\b/i) || ['', ''])[1].toUpperCase();
-      return `<div class="flight-benefit-grid">
-        <div class="fb-row"><span class="fb-lbl">🚐 接送任務</span><span class="fb-val">${escHtml(t)}</span></div>
-        <div class="fb-row"><span class="fb-lbl">🧭 關聯航班</span><span class="fb-val">${flt} · <code>DL9GSQ</code>（Wayne／Tammy） · <code>594PWM</code>（Linus）</span></div>
-        <div class="fb-row"><span class="fb-lbl">🧳 行李提醒</span><span class="fb-val">重件／雪具優先掛 Tammy <code>SQ*G</code>（<code>594PWM</code>，+1 件／Priority 橘標）</span></div>
-        ${l ? `<div class="fb-row"><span class="fb-lbl">📍 上下車點</span><span class="fb-val">${escHtml(l)}</span></div>` : ''}
-      </div>`;
+      </div>${metaHtml}`;
     }
     const plain = typeof window.__buildSmartEventInfoNote === 'function'
-      ? window.__buildSmartEventInfoNote({ title: t, loc: l, noteText: n, catType: ct, readOnly: ro })
+      ? window.__buildSmartEventInfoNote({ title: t, loc: cleanLoc, noteText: cleanNote, catType: ct, readOnly: ro })
       : '';
-    return plain ? `<div class="insp-info-note mob-info-note" style="white-space:pre-line">${escHtml(plain)}</div>` : '';
+    return (plain ? `<div class="insp-info-note mob-info-note" style="white-space:pre-line">${escHtml(plain)}</div>` : '') + metaHtml;
   };
 
   window.__buildSmartEventInfoNote = function buildSmartEventInfoNote({ title: t, loc: l, noteText: n, catType: ct, readOnly: ro }) {
     const comb = `${t || ''} ${l || ''} ${n || ''}`;
-    if (ct === 'flight' || (!/接機|送機|接送|包車/.test(comb) && /長榮|eva|\b(br|ci|jx|sq|ua|nh|jl)\s*\d{1,4}\b/i.test(comb))) {
+    if (isAirportTransferEvent({ title: t, location: l, note: n }) || isCourierOrLogisticsEvent({ title: t, location: l, note: n })) {
+      return '';
+    }
+    if (ct === 'flight' || (!/接機|送機|接送|包車|黑貓|宅急便|宅配/.test(comb) && /長榮|eva|\b(br|ci|jx|sq|ua|nh|jl)\s*\d{1,4}\b/i.test(comb))) {
       const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(comb) && !/nrt\s*→|成田\s*→|br195/i.test(comb);
       const isFromNrt = /nrt\s*→|成田\s*→|br195/i.test(comb);
       if (ro) {
         return isFromNrt ? '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區' : '✈️ 桃園 T2 · 3F 出境大廳';
       }
       const isTargetEva = /\b(br198|br195|br215)\b/i.test(comb);
-      const baggageLine = '🧳 托運行李（計件制）：Tammy 新航金卡（SQ*G）原票額度額外 +1 件免費托運（經濟 23kg／豪經 28kg，享 Priority 橘標），全家報到可將較重或額外行李／雪具掛在 Tammy（594PWM）名下；Wayne（長榮銀卡）計件制無額外加件。';
+      const baggageLine = '🧳 托運行李（計件制）：B/Y 基本各含 2 件 ＋ Tammy 新航金卡（SQ*G）額外 +1 件 23kg（享 Priority 橘標）＝ 全家共 7 件免費托運；Wayne（長榮銀卡）計件制無額外加件。';
       if (isFromTpe) {
         return [
           '✈️ 桃園 T2 · 3F 出境大廳（新航金卡／長榮銀卡權益）：',
           baggageLine,
-          '🪪 報到與通關：Tammy 15 號星盟金卡櫃台（可協同 DL9GSQ + 594PWM 合併辦理）、Wayne 18 號銀卡櫃台；Zone 1 優先登機。',
-          '🛋️ 貴賓室分配：桃園 T2 4F Tammy＋Linus 進 The STAR（04:30–23:30，帶 1 人）、Wayne 進 The CLUB（05:30–10:00 / 16:00–21:30，準時不廣播登機）。'
+          '🪪 報到與通關：桃園 T2 15 號星盟金卡櫃台（18 號銀卡櫃台備援）；Zone 1 優先登機依現場核驗。',
+          '🛋️ 貴賓室參考：Tammy SQ*G 可攜 1 名同航班同行者進 The STAR（04:30–23:30）、Wayne/Linus 銀卡本人限進 The CLUB（05:30–10:00 / 16:00–21:30，不可攜伴）。'
         ].join('\n');
       }
       if (isFromNrt || isTargetEva) {
         return [
           '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區（起飛前 2.5h 開櫃、40m 關櫃）：',
           baggageLine,
-          '🪪 報到與通關：成田 T1 南翼星盟金卡櫃台與 Star Alliance Gold Track 快速安檢；Zone 1 優先登機。',
-          '🛋️ 貴賓室分配：成田 T1 管制區 Tammy＋Linus 進 United Club（3F 31 號門旁）或 ANA Lounge（第 5 衛星樓 4F 51 號門旁）。'
+          '🪪 報到與通關：成田 T1 南翼星盟金卡櫃台與 Star Alliance Gold Track 快速安檢；Zone 1 優先登機依現場核驗。',
+          '🛋️ 貴賓室參考：Tammy SQ*G 可攜 1 名同航班同行者進 United Club（3F 31 號門旁）或 ANA Lounge（第 5 衛星樓 4F 51 號門旁）。'
         ].join('\n');
       }
       return `✈️ ${t}\n${baggageLine}`;
@@ -1828,13 +1880,14 @@ document.addEventListener('click', async (e) => {
     const secBtns = [];
     const cardNoPhoto = card.dataset.noPhoto === '1';
     const infoHtml = (typeof window.__buildSmartEventInfoHtml === 'function')
-      ? window.__buildSmartEventInfoHtml({ title, loc, noteText, catType, dateStr, readOnly })
+      ? window.__buildSmartEventInfoHtml({ title, loc, noteText, metaNote: card.dataset.metaNote || '', timeStr, catType, dateStr, readOnly })
       : '';
     let infoNote = '';
     const safeNote = readOnly ? '' : noteText;
     const safeCopyCode = readOnly ? '' : copyCode;
+    const isStructuredCard = infoHtml.includes('flight-benefit-grid');
 
-    if (catType === 'flight' || (!/接機|送機|接送|包車/.test(combined) && /長榮|eva|\b(br|ci|jx|sq|ua|nh|jl)\s*\d{1,4}\b/i.test(combined))) {
+    if (!isAirportTransferEvent({ title, location: loc, note: noteText }) && !isCourierOrLogisticsEvent({ title, location: loc, note: noteText }) && (catType === 'flight' || (!/接機|送機|接送|包車/.test(combined) && /長榮|eva|\b(br|ci|jx|sq|ua|nh|jl)\s*\d{1,4}\b/i.test(combined)))) {
       const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(combined) && !/nrt\s*→|成田\s*→|br195/i.test(combined);
       if (!readOnly) {
         primaryBtns.push(`<button type="button" class="btn booking action-pass-bigcard-btn" data-title="${title}" data-date="${card.dataset.date || ''}" data-time="${badgeTime}" data-loc="${loc}" data-note="${safeNote}" data-url="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx">🎫 票證大字卡</button>`);
@@ -1928,7 +1981,7 @@ document.addEventListener('click', async (e) => {
         ${loc ? `<div class="insp-loc-row" style="font-size:0.86rem;font-weight:600;margin-bottom:8px">📍 ${loc}</div>` : ''}
         ${infoHtml || (infoNote ? `<div class="insp-info-note">${infoNote}</div>` : '')}
         ${bookingGroupsHtml}
-        ${safeNote ? `<div style="margin-bottom:10px">${safeCopyCode ? `<button type="button" class="code-copy-pill v18-copy-code" data-copy-code="${safeCopyCode}">📋 ${safeNote}</button>` : `<div class="insp-info-note">${safeNote}</div>`}</div>` : ''}
+        ${(!isStructuredCard && safeNote) ? `<div style="margin-bottom:10px">${safeCopyCode ? `<button type="button" class="code-copy-pill v18-copy-code" data-copy-code="${safeCopyCode}">📋 ${safeNote}</button>` : `<div class="insp-info-note" style="white-space:pre-line;word-break:break-word">${safeNote}</div>`}</div>` : ''}
         ${primaryBtns.length ? `<div class="btn-row" style="margin-bottom:8px">${primaryBtns.join('')}</div>` : ''}
         ${secBtns.length ? `<div class="btn-row" style="margin-bottom:12px">${secBtns.join('')}</div>` : ''}
         ${readOnly ? '<div class="insp-info-note" style="font-size:11.5px">🔒 唯讀分享模式已自動隱蔽票券代碼、座位、個人備註與編輯功能。</div>' : `
@@ -2541,12 +2594,12 @@ document.addEventListener('click', (e) => {
         </div>`);
       }
       const smartHtml = (typeof window.__buildSmartEventInfoHtml === 'function')
-        ? window.__buildSmartEventInfoHtml({ title, loc, noteText, catType, dateStr, readOnly })
+        ? window.__buildSmartEventInfoHtml({ title, loc, noteText, metaNote: card.dataset.metaNote || '', timeStr: card.dataset.time || '', catType, dateStr, readOnly })
         : '';
       if (smartHtml) {
         extra.push(smartHtml);
       }
-      if (catType === 'flight' || (!/接機|送機|接送|包車/.test(combined) && /長榮|eva|\bbr\d+/i.test(combined))) {
+      if (!isAirportTransferEvent({ title, location: loc, note: noteText }) && !isCourierOrLogisticsEvent({ title, location: loc, note: noteText }) && (catType === 'flight' || (!/接機|送機|接送|包車/.test(combined) && /長榮|eva|\bbr\d+/i.test(combined)))) {
         const isFromTpe = /tpe\s*→|台北\s*→|桃園\s*→|br198|br215/i.test(combined) && !/nrt\s*→|成田\s*→|br195/i.test(combined);
         extra.push(`<div class="btn-row" style="margin-bottom:6px">
           <a class="btn booking" href="https://booking.evaair.com/flyeva/EVA/B2C/manage-your-trip/log_in.aspx" target="_blank" rel="noopener">✈️ 登機證／報到</a>
