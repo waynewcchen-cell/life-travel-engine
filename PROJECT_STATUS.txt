@@ -75,6 +75,12 @@
   - 清理 `app.js` 殘留舊版死碼（`v28.11`、`initMultiFx`、`renderTripTab`、`renderSystemTab`、`#fxAmountIn`），累計瘦身逾 600 行。
 - **可重複套用實戰範本**：新增 `docs/COUPONS_AND_STYLE_PLAYBOOK.md`，完整記錄折價券三軌蒐集／三層視覺降級規範、21:9 橫幅生圖防走鐘鐵律、App Icon、四天色對比 CSS 與開新旅程快速啟動指令。
 
+## v32.38 (2026-12-29) — 修復 IndexedDB 並發開啟鎖死導致 `<main>` 空白
+- 根因修復（`db.js`）：新增 singleton `_dbPromise`、`onblocked`、`onversionchange` 與 2.5 秒逾時降級回傳預設資料（`DEFAULT_SETTINGS` / `DEFAULT_CACHE_DATA`），徹底解決 iOS Safari / 跨分頁下 `Promise.all([loadSettings(), loadDashboardCache()])` 卡死在 `indexedDB.open()` 的問題。
+- 修正 `app.js` 頁尾硬編碼版號（移除舊字樣 `v32.35（本機預覽）`），對齊 `v32.38`。
+- 本機 Chrome 無頭實測通過：`PRE_R` → `POST_R`，`MOUNT=11910`，零 console error。
+- `sw.js` 升版至 `life-engine-v32.38`、`index.html` 升版至 `v32.38`。
+
 ## v32.37 (2026-12-29) — 緊急修復 `ui-modules.js` 語法錯誤導致空白頁
 - 修復 `ui-modules.js` 第 684 行 `enrichAndDedupeTransit(enrichAndDedupeFlights(...))` 少一個閉括號 `)` 造成的 `SyntaxError`（導致 `app.js` 模組載入中斷、`<main>` 空白）。
 - `sw.js` 升版至 `life-engine-v32.37`、`index.html` 升版至 `v32.37`，強制手機端更新快取。

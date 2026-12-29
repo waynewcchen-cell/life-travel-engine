@@ -80,34 +80,85 @@ export const DEFAULT_CACHE_DATA = {
   }
 };
 
+let _dbPromise = null;
+
 function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (event) => {
-      const db = event.target.result;
-      if (!db.objectStoreNames.contains('settings')) {
-        db.createObjectStore('settings', { keyPath: 'id' });
+  if (_dbPromise) return _dbPromise;
+  _dbPromise = new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        _dbPromise = null;
+        reject(new Error('IndexedDB open timeout'));
       }
-      if (!db.objectStoreNames.contains('cache')) {
-        db.createObjectStore('cache', { keyPath: 'id' });
+    }, 2500);
+    try {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains('settings')) {
+          db.createObjectStore('settings', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('cache')) {
+          db.createObjectStore('cache', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('pendingOps')) {
+          db.createObjectStore('pendingOps', { keyPath: 'opId', autoIncrement: true });
+        }
+      };
+      req.onblocked = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          _dbPromise = null;
+          reject(new Error('IndexedDB open blocked'));
+        }
+      };
+      req.onsuccess = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          const db = req.result;
+          db.onversionchange = () => { db.close(); _dbPromise = null; };
+          resolve(db);
+        } else {
+          req.result.close();
+        }
+      };
+      req.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          _dbPromise = null;
+          reject(req.error || new Error('IndexedDB open error'));
+        }
+      };
+    } catch (e) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        _dbPromise = null;
+        reject(e);
       }
-      if (!db.objectStoreNames.contains('pendingOps')) {
-        db.createObjectStore('pendingOps', { keyPath: 'opId', autoIncrement: true });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    }
   });
+  return _dbPromise;
 }
 
 async function getRecord(storeName, key) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readonly');
-    const req = tx.objectStore(storeName).get(key);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
-  });
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[db] getRecord fallback:', storeName, key, err?.message || err);
+    return null;
+  }
 }
 
 async function putRecord(storeName, value) {

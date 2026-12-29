@@ -2075,7 +2075,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v32.35 · 2026/12/29${syncStr}（本機預覽）`;
+    const nextVer = `v32.38 · 2026/12/29${syncStr}`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }
