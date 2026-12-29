@@ -2024,7 +2024,7 @@ document.addEventListener('click', async (e) => {
         <div class="fb-row"><span class="fb-lbl">📍 上下車路線</span><span class="fb-val">${routeText}</span></div>
         ${(!ro && driverCardRows.length) ? `<div class="fb-row"><span class="fb-lbl">👤 派車資訊</span><span class="fb-val">${driverCardRows.join('')}</span></div>` : ''}
         ${(!ro && tr.flightRef) ? `<div class="fb-row"><span class="fb-lbl">🧭 關聯航班</span><span class="fb-val"><strong>${escHtml(tr.flightRef)}</strong> · <code>DL9GSQ</code>（Wayne / Linus） · <code>594PWM</code>（Tammy）</span></div>` : ''}
-        ${!ro ? `<div class="fb-row"><span class="fb-lbl">🧳 行李提醒</span><span class="fb-val">大件／雪具建議優先掛 Tammy <code>SQ*G</code>（<code>594PWM</code>，全家理論 7 件免費托運 · Priority 橘標）</span></div>` : ''}
+        ${!ro ? `<div class="fb-row"><span class="fb-lbl">🧳 行李提醒</span><span class="fb-val">全家共 <strong>9 件</strong>免費托運（基本 6 件＋SQ*G +1＋Wayne/Linus 長榮銀卡各 +1）；大件／雪具（超過 158cm）優先掛 Tammy <code>SQ*G</code>（<code>594PWM</code>）取得 <strong>Priority 橘標</strong>，報到時跨 PNR 合併辦理</span></div>` : ''}
         ${(!ro && tr.extraNote) ? `<div class="fb-row"><span class="fb-lbl">📝 精簡備註</span><span class="fb-val">${escHtml(tr.extraNote)}</span></div>` : ''}
       </div>${metaHtml}`;
     }
@@ -2084,7 +2084,7 @@ document.addEventListener('click', async (e) => {
       return `<div class="flight-benefit-grid">
         <div class="fb-row"><span class="fb-lbl">🧭 航段與時區</span><span class="fb-val"><strong>${fltCode}</strong> · ${spec.route}<br>時間：<strong class="tnum">${spec.time}</strong>（飛行 ${spec.dur}）｜${spec.cabin}</span></div>
         <div class="fb-row"><span class="fb-lbl">💺 PNR 與座位</span><span class="fb-val">${spec.seats}<br><code>DL9GSQ</code>：Wayne（<code>695 2466533483</code> / BR 銀卡 <code>3320520361</code>）· Linus（<code>695 2466533484</code> / BR 銀卡 <code>3330261712</code>）<br><code>594PWM</code>：Tammy（<code>695 2466751926</code> / <code>SQ*G</code>）</span></div>
-        <div class="fb-row"><span class="fb-lbl">🧳 行李與橘標</span><span class="fb-val"><strong>B/Y 艙</strong>基本各含 2 件托運 ＋ Tammy 新航金卡（<strong>SQ*G</strong>）額外 <strong>+1 件</strong> 23kg ＝ <strong>全家共 7 件免費托運</strong>（<strong>Priority 橘標</strong>掛 <code>594PWM</code>；Wayne 長榮銀卡計件制無加件）</span></div>
+        <div class="fb-row"><span class="fb-lbl">🧳 行李與橘標</span><span class="fb-val"><strong>B/Y 艙</strong>每人基本 2 件（3 人共 6 件）＋ Tammy 新航金卡（<strong>SQ*G</strong> / <code>594PWM</code>）<strong>+1 件</strong> ＋ Wayne 長榮銀卡（<code>3320520361</code>）<strong>+1 件</strong> ＋ Linus 長榮銀卡（<code>3330261712</code>）<strong>+1 件</strong> ＝ <strong>全家共 9 件免費托運</strong>（大件／雪具超過 158cm 優先掛 Tammy <code>594PWM</code> 取得 <strong>Priority 橘標</strong>，報到時跨 PNR 合併辦理）</span></div>
         <div class="fb-row"><span class="fb-lbl">🪪 報到與通關</span><span class="fb-val">${counterText}</span></div>
         <div class="fb-row"><span class="fb-lbl">🛋️ 貴賓室參考</span><span class="fb-val">${loungeText}</span></div>
         <div class="fb-row"><span class="fb-lbl">📎 電子機票</span><span class="fb-val" style="display:flex;flex-wrap:wrap;gap:4px">${eticketLinks}</span></div>
@@ -2155,7 +2155,7 @@ document.addEventListener('click', async (e) => {
         return isFromNrt ? '✈️ 成田 T1 南翼 · 4F 出境大廳 I 區' : '✈️ 桃園 T2 · 3F 出境大廳';
       }
       const isTargetEva = /\b(br198|br195|br215)\b/i.test(comb);
-      const baggageLine = '🧳 托運行李（計件制）：B/Y 基本各含 2 件 ＋ Tammy 新航金卡（SQ*G）額外 +1 件 23kg（享 Priority 橘標）＝ 全家共 7 件免費托運；Wayne（長榮銀卡）計件制無額外加件。';
+      const baggageLine = '🧳 托運行李（計件制）：B/Y 艙每人基本 2 件（3 人共 6 件）＋ Tammy 新航金卡（SQ*G / 594PWM）+1 件 ＋ Wayne 長榮銀卡（3320520361）+1 件 ＋ Linus 長榮銀卡（3330261712）+1 件 ＝ 全家共 9 件免費托運（大件／雪具超過 158cm 優先掛 594PWM 取得 Priority 橘標，報到時跨 PNR 合併辦理）。';
       if (isFromTpe) {
         return [
           '✈️ 桃園 T2 · 3F 出境大廳（新航金卡／長榮銀卡權益）：',
@@ -2437,7 +2437,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v33.0 · 2026/12/29${syncStr}`;
+    const nextVer = `v33.1 · 2026/12/29${syncStr}`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }

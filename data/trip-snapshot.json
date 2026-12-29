@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "version": "v32.36",
+  "version": "v33.1",
   "mode": "metadata-only",
   "snapshotAt": "2026-12-29T00:08:00+08:00",
   "trip": "2026–2027 Tokyo & Madarao Ski",
@@ -10,7 +10,7 @@
     "Linus": "Haofan"
   },
   "benefits": {
-    "baggage": "B/Y 艙基本各含 2 件托運 ＋ Tammy 新航金卡 (SQ*G) 額外 +1 件 23kg ＝ 全家共 7 件免費托運（Priority 橘標掛 594PWM）；Wayne 長榮銀卡計件制無加件",
+    "baggage": "B/Y 艙每人基本 2 件（3 人共 6 件）＋ Tammy 新航金卡 (SQ*G / 594PWM) +1 件 ＋ Wayne 長榮銀卡 (3320520361) +1 件 ＋ Linus 長榮銀卡 (3330261712) +1 件 ＝ 全家共 9 件免費托運（大件／雪具超過 158cm 優先掛 594PWM 取得 Priority 橘標，報到時跨 PNR 合併辦理）",
     "tpeCounters": "桃園 T2 3F：Tammy 15 號星盟金卡櫃台（可協同 DL9GSQ + 594PWM 合併辦理）、Wayne 18 號銀卡櫃台；Zone 1 優先登機",
     "nrtCounters": "成田 T1 南翼 4F I 區：星盟金卡櫃台 ＋ Star Alliance Gold Track 快速安檢；Zone 1 優先登機",
     "tpeLounges": "桃園 T2 4F：Tammy SQ*G 依星盟規則可攜 1 名同航班同行者進 The STAR（04:30–23:30）；Wayne/Linus 長榮銀卡本人限進 The CLUB（05:30–10:00 / 16:00–21:30，不可攜伴）",

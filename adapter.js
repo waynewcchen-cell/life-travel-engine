@@ -85,49 +85,103 @@ export function parseAirportTransfer(ev) {
   const flightM = full.match(/\b((?:BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA)\s?\d{2,4})\b/i);
   const flightRef = flightM ? flightM[1].replace(/\s+/g, '').toUpperCase() : '';
 
-  const phoneM = full.match(/(?:\+?886[-\s]?|0)(?:9\d{2}[-\s]?\d{3}[-\s]?\d{3}|[2-8][-\s]?\d{3,4}[-\s]?\d{4})/);
-  const phoneRaw = phoneM ? phoneM[0].trim() : '';
+  // 1. 優先從「司機」後方精準抓取真實司機姓名與司機電話（絕不誤抓乘客電話如陳先生 0975537357）
+  const driverWithPhoneM = full.match(/司機[：:\s]*([\u4e00-\u9fa5A-Za-z]{2,8})\s*((?:\+?886[-\s]?|0)(?:9\d{2}[-\s]?\d{3}[-\s]?\d{3}|[2-8][-\s]?\d{3,4}[-\s]?\d{4}))/);
+  let driverName = '';
+  let phoneRaw = '';
+  if (driverWithPhoneM) {
+    driverName = driverWithPhoneM[1].trim();
+    phoneRaw = driverWithPhoneM[2].trim();
+  } else {
+    const driverM = full.match(/司機[：:\s]*([\u4e00-\u9fa5A-Za-z]{2,8})/);
+    driverName = driverM ? driverM[1].trim() : '';
+    const afterDriver = driverM ? full.slice(driverM.index) : '';
+    const drvPhoneM = afterDriver.match(/(?:\+?886[-\s]?|0)(?:9\d{2}[-\s]?\d{3}[-\s]?\d{3}|[2-8][-\s]?\d{3,4}[-\s]?\d{4})/);
+    if (drvPhoneM) {
+      phoneRaw = drvPhoneM[0].trim();
+    } else {
+      // 僅在無司機電話時退回一般電話，並排除乘客／聯絡人電話
+      const strippedPax = full.replace(/(?:陳先生|林小姐|乘客|聯絡人|訂車人)[：:\s]*(?:\+?886[-\s]?|0)\d[\d-\s]{7,12}/g, '');
+      const fbPhoneM = strippedPax.match(/(?:\+?886[-\s]?|0)(?:9\d{2}[-\s]?\d{3}[-\s]?\d{3}|[2-8][-\s]?\d{3,4}[-\s]?\d{4})/);
+      phoneRaw = fbPhoneM ? fbPhoneM[0].trim() : '';
+    }
+  }
   const phoneTel = phoneRaw.replace(/[^\d+]/g, '');
-
-  const driverM = full.match(/司機[：:\s]*([\u4e00-\u9fa5A-Za-z]{2,8})/);
-  const driverName = driverM ? driverM[1].trim() : '';
 
   const plateM = full.match(/\b([A-Z]{2,3}-\d{4})\b/);
   const plate = plateM ? plateM[1] : '';
 
-  const vehicleM = full.match(/(?:車號|車型|車輛)[：:\s]*[^·|，,；;]+/);
+  const stripPolite = (s) => String(s || '')
+    .replace(/[\s,，。!！]*(?:謝謝|感謝|辛苦了|麻煩您|麻煩了|請準時)+[\s,，。!！]*$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const vehicleM = full.match(/(?:車號|車型|車輛)[：:\s]*[^·|，,；;\n]+/);
   let vehicle = '';
   if (vehicleM) {
-    vehicle = vehicleM[0].replace(/^(?:車號|車型|車輛)[：:\s]*/, '').replace(plate, '').replace(/[()（）]/g, ' ').replace(/\s+/g, ' ').trim();
+    vehicle = stripPolite(
+      vehicleM[0]
+        .replace(/^(?:車號|車型|車輛)[：:\s]*/, '')
+        .replace(plate, '')
+        .replace(/[()（）]/g, ' ')
+    );
   }
   if (!vehicle) {
     const brandM = full.match(/(黑(?:色)?賓士\s*VITO|賓士\s*V-?Class|Alphard|VITO|Benz|Toyota\s*Sienna|休旅車|九人座)/i);
-    if (brandM) vehicle = brandM[1].trim();
+    if (brandM) vehicle = stripPolite(brandM[1]);
   }
 
   const paxM = full.match(/(?:乘車人數|人數)[：:\s]*(\d+\s*(?:位|人)(?:大人|成人)?)/) || full.match(/(\d+\s*(?:位|人)(?:大人|成人)?)/);
   const pax = paxM ? paxM[1].trim() : '';
 
+  // 2. 完整上下車路線：優先取「出發地／目的地」，其次取箭頭拆分
   let pickup = '';
   let dropoff = '';
-  const routeSrc = loc.includes('→') ? loc : (title.includes('→') ? title : '');
-  if (routeSrc) {
-    const parts = routeSrc.split('→').map((p) => sanitizeLocation(p));
-    pickup = parts[0] || '';
-    dropoff = parts[1] || '';
+  const origM = cleanNote.match(/出發地[：:\s]*([^\n·|]+?)(?=\s*(?:目的地|班機|出發時間|抵達|司機|車號|$))/);
+  const destM = cleanNote.match(/目的地[：:\s]*([^\n·|]+?)(?=\s*(?:出發地|班機|出發時間|抵達|司機|車號|\d{1,2}月\d{1,2}日|$))/);
+  if (origM) pickup = sanitizeLocation(origM[1]);
+  if (destM) dropoff = sanitizeLocation(destM[1]);
+  if (!pickup || !dropoff) {
+    const routeSrc = loc.includes('→') ? loc : (title.includes('→') ? title : '');
+    if (routeSrc) {
+      const parts = routeSrc.split('→').map((p) => sanitizeLocation(p));
+      if (!pickup) pickup = parts[0] || '';
+      if (!dropoff) dropoff = parts[1] || '';
+    }
   }
+  if (!pickup && loc) pickup = loc;
 
-  // Deduplicate segments already represented by driver/phone/plate/pickup/dropoff
-  const seenTokens = [pickup, dropoff, phoneRaw, driverName, plate, vehicle].filter(Boolean).map((s) => s.toLowerCase());
-  const remainingParts = cleanNote
+  // 3. 真正精簡備註：徹底剔除已提取出的時間、起訖點、班機、司機、電話、車號、人數與禮貌贅字；若無剩餘則回傳空字串隱藏該列
+  let residual = cleanNote;
+  residual = residual
+    .replace(/班機[：:\s]*[A-Z]{2}\s?\d{2,4}(?:\s*[（(][^）)]+[）)])?/gi, '')
+    .replace(/出發時間[：:\s]*\d{1,2}:\d{2}(?:\s*[AP]M)?/gi, '')
+    .replace(/出發地[：:\s]*[^\n·|]+?(?=\s*(?:目的地|班機|出發時間|司機|$))/g, '')
+    .replace(/目的地[：:\s]*[^\n·|]+?(?=\s*(?:出發地|班機|出發時間|司機|\d{1,2}月\d{1,2}日|$))/g, '')
+    .replace(/\d{1,2}月\d{1,2}日\s*[（(]?[A-Z]{2}\d{2,4}[）)]?\s*(?:T\d)?\s*\d{1,2}:\d{2}/gi, '')
+    .replace(/(?:陳先生|林小姐|乘客|聯絡人|訂車人)\s*(?:\+?886[-\s]?|0)\d[\d-\s]{7,12}\s*(?:\d+\s*(?:位|人))?/g, '')
+    .replace(/司機[：:\s]*[\u4e00-\u9fa5A-Za-z]{2,8}\s*(?:\+?886[-\s]?|0)?[\d-\s]{8,14}/g, '')
+    .replace(/(?:車號|車型|車輛)[：:\s]*[A-Z0-9-]+\s*[（(]?[^）)\n·|]{0,20}[）)]?/gi, '')
+    .replace(/[\s,，。!！]*(?:謝謝|感謝|辛苦了|麻煩您|麻煩了)+[\s,，。!！]*/g, ' ');
+
+  const normAddr = (s) => String(s || '').replace(/[\s［\[\]］()（）/、,，·|]/g, '').toLowerCase();
+  const pickNorm = normAddr(pickup);
+  const dropNorm = normAddr(dropoff);
+
+  const remainingParts = residual
     .split(/[·|｜;\n]+/)
     .map((s) => s.trim())
     .filter((s) => {
       if (!s) return false;
-      const low = s.toLowerCase();
-      if (/^(司機|車號|車型|電話|聯絡電話|乘車人數|人數)[：:]/.test(s)) return false;
-      if (seenTokens.some((tok) => tok.length >= 4 && low === tok)) return false;
-      if (pickup && low.includes(pickup.toLowerCase()) && dropoff && low.includes(dropoff.toLowerCase())) return false;
+      const cleanedSeg = s.replace(/\s*(?:送機|接機)\s*$/g, '').trim();
+      if (!cleanedSeg) return false;
+      const segNorm = normAddr(cleanedSeg);
+      if (pickNorm && segNorm.length >= 6 && (pickNorm.includes(segNorm) || segNorm.includes(pickNorm))) return false;
+      if (dropNorm && segNorm.length >= 4 && (dropNorm.includes(segNorm) || segNorm.includes(dropNorm))) return false;
+      if (plate && cleanedSeg.includes(plate)) return false;
+      if (phoneRaw && cleanedSeg.includes(phoneRaw)) return false;
+      if (driverName && cleanedSeg.includes(driverName)) return false;
+      if (pax && cleanedSeg === pax) return false;
       return true;
     });
 

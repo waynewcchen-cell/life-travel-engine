@@ -75,6 +75,12 @@
   - 清理 `app.js` 殘留舊版死碼（`v28.11`、`initMultiFx`、`renderTripTab`、`renderSystemTab`、`#fxAmountIn`），累計瘦身逾 600 行。
 - **可重複套用實戰範本**：新增 `docs/COUPONS_AND_STYLE_PLAYBOOK.md`，完整記錄折價券三軌蒐集／三層視覺降級規範、21:9 橫幅生圖防走鐘鐵律、App Icon、四天色對比 CSS 與開新旅程快速啟動指令。
 
+## v33.1 (2026-12-29) — 深色模式 `<strong>` 對比修復、全航班 9 件行李對齊與接送機解析精準化
+- **深色模式 `<strong>` / `<b>` 黑底黑字全局根治（`styles.css`）**：針對 `html[data-sky="night"]` 下 `#tabMountPoint .card`、`.desk-inspector-card`、`.flight-benefit-grid`、`.transfer-driver-card`、`.detail-card`、`.kv-row`、`.dispatch-box`、`.tip-box` 與 `#settingsDrawer` 強制覆寫為高對比 `#f8fafc`（標籤為 `#93c5fd`），本機無頭 Chrome 實測 22 個 `<strong>` 全數為 `rgb(248, 250, 252)`，零黑底黑字。
+- **全航班行李額度對齊 9 件（`app.js`、`packs/L3-202701-madarao-ski.json`、`data/trip-snapshot.json`）**：全面修正為 B/Y 基本 6 件＋Tammy `SQ*G` (`594PWM`) +1＋Wayne 長榮銀卡 (`3320520361`) +1＋Linus 長榮銀卡 (`3330261712`) +1 ＝ **全家共 9 件免費托運**（大件／雪具超過 158cm 優先掛 `594PWM` 取得 Priority 橘標，報到時跨 PNR 合併辦理）；全專案 0 筆「7 件」或「無加件」殘留。
+- **接送機解析器精準化（`adapter.js` `parseAirportTransfer`）**：優先提取「司機」後方姓名與電話（實測 `劉騰驤` / `0953-100134`，不再誤抓乘客 `陳先生 0975537357`）、自動去除車型尾端「謝謝」等贅字、完整顯示 `出發地 → 目的地`、剔除已提取與重複資訊後若無剩餘自動隱藏「精簡備註」列。
+- **快取與版本**：`sw.js` 升版至 `life-engine-v33.1`，`index.html`、`app.js`、`GEMINI.md` 同步升至 `v33.1`。
+
 ## v33.0 (2026-12-29) — 生產級 Google Calendar 雙向同步架構（省流量＋低記憶體）
 - **行動流量最佳化**：
   - 新增 [nas-server/gcal-bidirectional-sync.gs](./nas-server/gcal-bidirectional-sync.gs)（v4，Advanced Calendar Service）與 [docs/GCAL_BIDIRECTIONAL_DEPLOY.md](./docs/GCAL_BIDIRECTIONAL_DEPLOY.md)：支援 `syncToken` 增量拉取、`410 Gone` 自動降級重置、`fields` 欄位遮罩縮減傳輸量，以及無痕 `extendedProperties.private`（`lte_uid` / `lte_category` / `lte_timezone`）。

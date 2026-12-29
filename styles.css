@@ -4003,6 +4003,45 @@ html[data-sky="night"] .v33-diff-tbl td {
   color: #f1f5f9;
 }
 
+/* v33.1: Global Dark-Mode High-Contrast Override for <strong> / <b> & Detail Containers */
+html[data-sky="night"] #tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) strong,
+html[data-sky="night"] #tabMountPoint .card:not(.weather-widget):not(.pinned-reminder-banner) b,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card strong,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card b,
+html[data-sky="night"] .flight-benefit-grid strong,
+html[data-sky="night"] .flight-benefit-grid b,
+html[data-sky="night"] .transfer-driver-card strong,
+html[data-sky="night"] .transfer-driver-card b,
+html[data-sky="night"] .detail-card strong,
+html[data-sky="night"] .detail-card b,
+html[data-sky="night"] .kv-row strong,
+html[data-sky="night"] .kv-row b,
+html[data-sky="night"] .dispatch-box strong,
+html[data-sky="night"] .dispatch-box b,
+html[data-sky="night"] .tip-box strong,
+html[data-sky="night"] .tip-box b,
+html[data-sky="night"] .puzzle-card strong,
+html[data-sky="night"] .puzzle-card b,
+html[data-sky="night"] #settingsDrawer strong,
+html[data-sky="night"] #settingsDrawer b {
+  color: #f8fafc !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-title-row,
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-sec-label {
+  color: #f8fafc !important;
+}
+html[data-sky="night"] #tabMountPoint .desk-inspector-card .insp-loc-row {
+  color: #cbd5e1 !important;
+}
+html[data-sky="night"] .fb-val strong,
+html[data-sky="night"] .transfer-driver-card .td-val {
+  color: #f8fafc !important;
+}
+html[data-sky="night"] .fb-val .tnum,
+html[data-sky="night"] .flight-benefit-grid .fb-lbl {
+  color: #93c5fd !important;
+}
+
 footer.app-ver,
 footer.app-ver #appVerText {
   color: #334155 !important;
