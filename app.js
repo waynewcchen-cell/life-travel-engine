@@ -2211,7 +2211,7 @@ document.addEventListener('click', async (e) => {
     const itemUrl = card.dataset.url || '';
     const itemTel = card.dataset.tel || '';
     const readOnly = isReadOnlyMode();
-    const bannerPayload = { id: evId, title, location: loc, type: catType, calendarName: card.dataset.calName || '', calendarScope: card.dataset.calendarScope || '', _explicitType: explicitType, _typeEdited: Boolean(explicitType || card.dataset.isCustom === '1') };
+    const bannerPayload = { id: evId, title, date: dateStr, time: timeStr, location: loc, type: catType, calendarName: card.dataset.calName || '', calendarScope: card.dataset.calendarScope || '', _explicitType: explicitType, _typeEdited: Boolean(explicitType || card.dataset.isCustom === '1') };
     const heroImg = card.dataset.hydratedImg || card.dataset.mediaFile || ((typeof window.resolveEventBanner === 'function')
       ? window.resolveEventBanner(bannerPayload, card.classList.contains('cal-type-personal') ? 'personal' : 'family')
       : './img/library/external-shared-default.webp');
@@ -2437,7 +2437,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v33.1 · 2026/12/29${syncStr}`;
+    const nextVer = `v33.3 · 2026/12/29${syncStr}`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }

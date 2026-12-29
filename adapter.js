@@ -1,3 +1,5 @@
+import { classifyAndResolve } from './core/classification-rules.js';
+
 const ZERO_AI_GRADIENTS = [
   'linear-gradient(135deg, #1e4e79 0%, #0e7490 100%)',
   'linear-gradient(135deg, #965600 0%, #d99400 100%)',
@@ -65,15 +67,11 @@ export function splitNoteAndMeta(raw) {
 }
 
 export function isCourierOrLogisticsEvent(ev) {
-  const text = `${ev?.title || ''} ${ev?.location || ''} ${ev?.note || ''}`;
-  return /黑貓|ヤマト|宅急便|宅配|寄送|寄件|物流|貨運|kuroneko|yamato|takkyubin|courier/i.test(text);
+  return classifyAndResolve(ev).decisionTrace.matchedRuleId === 'R02_COURIER_LOGISTICS';
 }
 
 export function isAirportTransferEvent(ev) {
-  const titleLoc = `${ev?.title || ''} ${ev?.location || ''}`;
-  if (isCourierOrLogisticsEvent(ev)) return false;
-  return /(送機|接機|機場接送|專車接送|airport\s*(?:transfer|pickup|drop-?off))/i.test(titleLoc)
-    || (/(送機|接機|接送)/i.test(titleLoc) && /\b(?:BR|CI|JX|SQ|UA|NH|JL|CX)\s?\d{2,4}\b|機場|T[1-5]/i.test(`${titleLoc} ${ev?.note || ''}`));
+  return classifyAndResolve(ev).decisionTrace.matchedRuleId === 'R01_AIRPORT_TRANSFER';
 }
 
 export function parseAirportTransfer(ev) {

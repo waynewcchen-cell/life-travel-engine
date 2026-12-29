@@ -75,6 +75,16 @@
   - 清理 `app.js` 殘留舊版死碼（`v28.11`、`initMultiFx`、`renderTripTab`、`renderSystemTab`、`#fxAmountIn`），累計瘦身逾 600 行。
 - **可重複套用實戰範本**：新增 `docs/COUPONS_AND_STYLE_PLAYBOOK.md`，完整記錄折價券三軌蒐集／三層視覺降級規範、21:9 橫幅生圖防走鐘鐵律、App Icon、四天色對比 CSS 與開新旅程快速啟動指令。
 
+## v33.3 (2026-12-29) — 分類與配圖 SSOT 規則引擎、全區間稽核腳本與 CI 阻斷門檻
+- **規則 SSOT 與 `decisionTrace`（[core/classification-rules.js](./core/classification-rules.js)）**：
+  - 收斂 `adapter.js` 與 `core/media-resolver.js` 的分散判斷至單一優先級規則表（`R01_AIRPORT_TRANSFER` → `R02_COURIER_LOGISTICS` → `R03_FLIGHT` → `R04_CAR_DETAILING` → `R05_MEDICAL_DENTAL` → `R06_HOME_TUTORING` → `R07_SAS_CCA_CAMPUS` → `R08_GROUND_TRANSIT` → `R09–R15` → `R99_FALLBACK`），每次解析輸出 `decisionTrace`（`matchedRuleId`、`priority`、`excludedBy`、`mediaKey`、`fallbackUsed`）。
+  - 校園 CCA（Linus 平日 `15:00–17:30` 放學後 `Creative Mentors` / `Strings Exchange` / `Astronomy` / `Swimming Squad B` / `SAS` / `- S2`）統一命中 `R07_SAS_CCA_CAMPUS` 並採用 **SAS 校名建築圖**（`school-sas-campus.webp`）；明確排除 `@home` 與晚間 `>= 18:00`（如 `18:30 Linus Chinese class@home` 命中 `R06_HOME_TUTORING` → `school-tutoring-lesson.webp`）。
+  - `ui-modules.js` 僅消費解析結果並寫入 `data-decision-rule`；`app.js` 側欄檢視器補入 `date`/`time` 確保側欄縮圖與主卡片 100% 一致。
+- **全區間稽核與 CI 強制流程**：
+  - 新增 [scripts/audit-classification.mjs](./scripts/audit-classification.mjs) 與 GitHub Actions [audit-and-deploy.yml](./.github/workflows/audit-and-deploy.yml)（違規即 `exit 1` 阻斷部署），建立強制流程：**規則變更 → 重跑稽核 → 附帶稽核摘要**。
+  - **全區間稽核結果（`2026-12-19` ～ `2027-06-30` 展開週期事件＋快照＋L3 卡包，共 `195` 筆）**：**`PASS`（違規數 `0`）**；`R07_SAS_CCA_CAMPUS` 42 筆、`R06_HOME_TUTORING` 21 筆、`R03_FLIGHT` 24 筆、`R01_AIRPORT_TRANSFER` 4 筆、`R02_COURIER_LOGISTICS` 1 筆、`R05_MEDICAL_DENTAL` 7 筆；Fallback 54 筆（`27.69%`，全為休假／家庭聚會等通用事件）；SW 預快取缺檔 `0`、`setInterval = 0`。詳見 [docs/AUDIT_REPORT.md](./docs/AUDIT_REPORT.md) 與 [docs/audit-report.json](./docs/audit-report.json)。
+- **快取與版本**：`sw.js` 升至 `life-engine-v33.3`（納入 `./core/classification-rules.js`），`index.html`、`app.js`、`GEMINI.md` 同步升至 `v33.3`。
+
 ## v33.1 (2026-12-29) — 深色模式 `<strong>` 對比修復、全航班 9 件行李對齊與接送機解析精準化
 - **深色模式 `<strong>` / `<b>` 黑底黑字全局根治（`styles.css`）**：針對 `html[data-sky="night"]` 下 `#tabMountPoint .card`、`.desk-inspector-card`、`.flight-benefit-grid`、`.transfer-driver-card`、`.detail-card`、`.kv-row`、`.dispatch-box`、`.tip-box` 與 `#settingsDrawer` 強制覆寫為高對比 `#f8fafc`（標籤為 `#93c5fd`），本機無頭 Chrome 實測 22 個 `<strong>` 全數為 `rgb(248, 250, 252)`，零黑底黑字。
 - **全航班行李額度對齊 9 件（`app.js`、`packs/L3-202701-madarao-ski.json`、`data/trip-snapshot.json`）**：全面修正為 B/Y 基本 6 件＋Tammy `SQ*G` (`594PWM`) +1＋Wayne 長榮銀卡 (`3320520361`) +1＋Linus 長榮銀卡 (`3330261712`) +1 ＝ **全家共 9 件免費托運**（大件／雪具超過 158cm 優先掛 `594PWM` 取得 Priority 橘標，報到時跨 PNR 合併辦理）；全專案 0 筆「7 件」或「無加件」殘留。

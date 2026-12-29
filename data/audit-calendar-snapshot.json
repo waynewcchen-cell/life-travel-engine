@@ -1,0 +1,1406 @@
+{
+  "range": "2026-12-19..2027-06-30",
+  "count": 175,
+  "events": [
+    {
+      "id": "5f0ph1de41dg6pin6ucn8m0mh5",
+      "date": "2026-12-19",
+      "time": "全天",
+      "title": "Winter Break (12/19-1/10)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "na0qg5ec1iiuakr7uv297g52k4",
+      "date": "2026-12-19",
+      "time": "13:15",
+      "title": "長榮 BR226 新加坡→台北",
+      "location": "新加坡樟宜機場 T3",
+      "scope": "shared"
+    },
+    {
+      "id": "9nft4g5heh62fd6dnribrh5a04",
+      "date": "2026-12-19",
+      "time": "17:50",
+      "title": "接機 - BR226",
+      "location": "桃園機場第2航站",
+      "scope": "shared"
+    },
+    {
+      "id": "_6cr3cdi484rjcba68orjcb9k752k6ba28gr4cb9m8p130ghi68p3ic1n6s",
+      "date": "2026-12-20",
+      "time": "全天",
+      "title": "Baiko off",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "k02i41f7602mrae3qn7cp55nuo",
+      "date": "2026-12-21",
+      "time": "全天",
+      "title": "高雄旅遊",
+      "location": "城市商旅 高雄真愛館, 803台灣高雄市鹽埕區育仁里大義街1號",
+      "scope": "shared"
+    },
+    {
+      "id": "rm0g2o7lijo9lnrsr06ik2ldbg",
+      "date": "2026-12-21",
+      "time": "12:00",
+      "title": "嘉義民雄鵝肉亭",
+      "location": "621台灣嘉義縣民雄鄉和平路33號",
+      "scope": "shared"
+    },
+    {
+      "id": "acp04vtqttv5rmskeh9vgojahs",
+      "date": "2026-12-21",
+      "time": "17:00",
+      "title": "岡山德昌羊肉",
+      "location": "820台灣高雄市岡山區柳橋西路70號",
+      "scope": "shared"
+    },
+    {
+      "id": "0g3h9oeausbfl8d4sp4tf30glg",
+      "date": "2026-12-22",
+      "time": "10:00",
+      "title": "鼓山戶政事務所申請戶籍謄本",
+      "location": "804台灣高雄市鼓山區鼓山二路166號1樓",
+      "scope": "shared"
+    },
+    {
+      "id": "6o2a6q7e0nkgrh9s2tonet9uco",
+      "date": "2026-12-22",
+      "time": "15:15",
+      "title": "Wayne: 高雄意定監護公證",
+      "location": "臺灣高雄地方法院所屬民間公證人張競文事務所, 高雄市鼓山區美術東四路31號",
+      "scope": "shared"
+    },
+    {
+      "id": "pl653i3r4if6uevfi01kv3a0fk",
+      "date": "2026-12-22",
+      "time": "16:00",
+      "title": "打羽毛球",
+      "location": "Yuni羽毛球館",
+      "scope": "shared"
+    },
+    {
+      "id": "tgj5pejabum86d1l0k6p4o043c",
+      "date": "2026-12-22",
+      "time": "18:00",
+      "title": "牛老大火鍋晚餐",
+      "location": "自強三路281號, 801台灣高雄市前金區榮復里自強三路281號",
+      "scope": "shared"
+    },
+    {
+      "id": "nckdk0t6ko2bs99qs3cqdntrgk",
+      "date": "2026-12-23",
+      "time": "10:00",
+      "title": "Tammy 搭高鐵回竹北",
+      "location": "高鐵左營站 → 高鐵新竹站",
+      "scope": "shared"
+    },
+    {
+      "id": "41dr03tqgigog7epel3ej1su4c",
+      "date": "2026-12-23",
+      "time": "12:00",
+      "title": "漢神巨蛋翠園聚餐",
+      "location": "813台灣高雄市左營區博愛二路767號9樓",
+      "scope": "shared"
+    },
+    {
+      "id": "47n6228p40ltr8ntr9p3s82j51",
+      "date": "2026-12-24",
+      "time": "全天",
+      "title": "Tammy Christmas Holiday (12/24 pm - 1/10)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "2rmk18j2jhbmvjj2lvo80mdp38",
+      "date": "2026-12-24",
+      "time": "08:30",
+      "title": "日本駕照、機車報廢",
+      "location": "新竹區監理所",
+      "scope": "shared"
+    },
+    {
+      "id": "gr71lji2lejqm47nnt3ud1f6u8",
+      "date": "2026-12-24",
+      "time": "10:00",
+      "title": "好市多購物",
+      "location": "新竹好市多",
+      "scope": "shared"
+    },
+    {
+      "id": "1ejkgvoedl50clgt231u5tr5k5",
+      "date": "2026-12-24",
+      "time": "14:30",
+      "title": "Wayne 看牙醫",
+      "location": "河堤小樹牙醫診所, 新竹縣竹北市嘉豐六路二段172號1、2樓",
+      "scope": "shared"
+    },
+    {
+      "id": "_68o34dhh68p3abb3d1p6isrkdlgn6bb4c5sk0trnesn6qrrd5pjmutheedjg",
+      "date": "2026-12-25",
+      "time": "全天",
+      "title": "Christmas Day",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_8p0kcd9m6513ib9o6cr34b9k6ssjgb9o64rj4b9j6cr3ie9h6p244dq68c",
+      "date": "2026-12-25",
+      "time": "10:45",
+      "title": "慧娣阿姨來訪新竹",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_8l2jac9l8l242b9k8gsjgb9k64p3ib9o8p2j6b9l8d144g9j8ksk6gpg70",
+      "date": "2026-12-26",
+      "time": "11:30",
+      "title": "Lunch w/彭叔叔@茶花園",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "m9f34hvtjvq6kvp5ca0bb5t45k",
+      "date": "2026-12-26",
+      "time": "14:30",
+      "title": "新竹老爺下午茶w/小阿姨",
+      "location": "新竹老爺飯店",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r30c1i8p148ba58513ib9k88s3ab9p6cskcb9k8gskcc268534cc9l8g",
+      "date": "2026-12-27",
+      "time": "全天",
+      "title": "大溫馨家族聚會",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_851k4c2264qj2ba58h13ab9k692k6ba168sj8ba268pjad9l88pk2h9k74",
+      "date": "2026-12-27",
+      "time": "全天",
+      "title": "Baiko off",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "21e1rc8r9n0bs586lc5pi41343",
+      "date": "2026-12-28",
+      "time": "10:00",
+      "title": "Wayne: 找董董  Walter",
+      "location": "兆豐銀行（10424台灣臺北市中山區中原里吉林路100號）",
+      "scope": "shared"
+    },
+    {
+      "id": "fqph15vs4b1jkpp2mt22ho3p2c",
+      "date": "2026-12-28",
+      "time": "15:00",
+      "title": "Wayne: 拜訪祖康",
+      "location": "農委會",
+      "scope": "shared"
+    },
+    {
+      "id": "lkj7j4s1gv9pnkpvsv55aomeec",
+      "date": "2026-12-28",
+      "time": "15:00",
+      "title": "竹北大遠百小美容",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0d8shg3ohdppehk1radopbr26c",
+      "date": "2026-12-28",
+      "time": "15:30",
+      "title": "Tammy: 海洋拉娜護膚",
+      "location": "竹北遠百1樓",
+      "scope": "shared"
+    },
+    {
+      "id": "_88sj0h1n64qjgb9n64oj6b9k6gqk2b9p64qk6ba18kp3cha574o46ha66c",
+      "date": "2026-12-29",
+      "time": "15:00",
+      "title": "寶吉成長科門診",
+      "location": "陪你長大小兒科診所 No. 341 Guangming 6th Rd E Sec 2, Zhubei City, Hsinchu County 302, Taiwan",
+      "scope": "shared"
+    },
+    {
+      "id": "827r6e9ln0cvo4jj69q8332cb0",
+      "date": "2026-12-29",
+      "time": "17:00",
+      "title": "國泰世華鄭小姐開戶",
+      "location": "捷寶新ㄉ",
+      "scope": "shared"
+    },
+    {
+      "id": "5sgtv8r3r7uou0t85qr1l90be4",
+      "date": "2026-12-30",
+      "time": "全天",
+      "title": "Tokyo stay: 12/30-1/3",
+      "location": "MIMARU TOKYO IKEBUKURO, 2-chōme-61-1 Ikebukuro, Toshima City, Tokyo 171-0014, Japan",
+      "scope": "shared"
+    },
+    {
+      "id": "lnedl1ntn1hgaasvf7colmg9nk",
+      "date": "2026-12-30",
+      "time": "06:30",
+      "title": "送機 - BR198",
+      "location": "新竹縣竹北市光明六路東二段460號［高鐵旁，捷寶新世紀］",
+      "scope": "shared"
+    },
+    {
+      "id": "q9ua4b2mr7f874sec04ba07jb8",
+      "date": "2026-12-30",
+      "time": "08:50",
+      "title": "長榮 BR198 台北→東京成田",
+      "location": "桃園機場 T2",
+      "scope": "shared"
+    },
+    {
+      "id": "n28q4g05sl3ctpml2ehm006q84",
+      "date": "2026-12-30",
+      "time": "12:50",
+      "title": "黑貓滑雪宅急便寄送（成田 T1 → 斑尾高原）",
+      "location": "成田機場第 1 航廈 1F 入境大廳（黑貓寄件櫃檯，安檢前）",
+      "scope": "shared"
+    },
+    {
+      "id": "96vfi0s2khg63d7juofs99spns",
+      "date": "2026-12-30",
+      "time": "14:40",
+      "title": "Narita Shuttle WK8207: Narita T1 → Ikebukuro (WILLER)",
+      "location": "Narita Airport Terminal 1, Bus Stop 3, Narita, Chiba, Japan",
+      "scope": "shared"
+    },
+    {
+      "id": "nottuij8d1j61cpk5u9t620stk",
+      "date": "2026-12-31",
+      "time": "10:00",
+      "title": "神田雪具街買寶吉雪衣褲",
+      "location": "Victoria 御茶之水本店（Victoria Ochanomizu Main Store）：",
+      "scope": "shared"
+    },
+    {
+      "id": "7ecakq6qah9lohjtpco6mapm99",
+      "date": "2026-12-31",
+      "time": "17:30",
+      "title": "Dinner with John's",
+      "location": "Ginza Shabu-tsu, 日本〒104-0061 Tokyo, Chuo City, Ginza, 6-chōme−9−１５ 鳥繁ビル B1",
+      "scope": "shared"
+    },
+    {
+      "id": "fsj68omn81gejsktgk6vr8ht1s",
+      "date": "2027-01-01",
+      "time": "13:30",
+      "title": "The Making of Harry Potter - Warner Bros. Studio Tour Tokyo（華納兄弟哈利波特影城）",
+      "location": "The Making of Harry Potter - Warner Bros. Studio Tour Tokyo",
+      "scope": "shared"
+    },
+    {
+      "id": "_6kp30cq588s3gb9o8co3cb9k8cpj8b9p75130b9n6cr36cph84rk2ghh8c",
+      "date": "2027-01-03",
+      "time": "全天",
+      "title": "Ski trip w/John’s & Masa’s (1/3-8)",
+      "location": "Japan Snowsports, 1101-59 Tarumoto, Myoko, Niigata 949-2223日本",
+      "scope": "shared"
+    },
+    {
+      "id": "8gvb9n2teob2i1a01uhg2c7t4c",
+      "date": "2027-01-03",
+      "time": "09:33",
+      "title": "Hakutaka 559 東京→飯山",
+      "location": "東京站",
+      "scope": "shared"
+    },
+    {
+      "id": "86j7qfrpvgah3ssr91t3q498u8",
+      "date": "2027-01-05",
+      "time": "17:00",
+      "title": "民宿晚餐",
+      "location": "Japan Snow Sports",
+      "scope": "shared"
+    },
+    {
+      "id": "o097hhl93h0c1lkgejeqjo3lqs",
+      "date": "2027-01-08",
+      "time": "11:13",
+      "title": "Hakutaka 560 飯山→東京",
+      "location": "飯山站",
+      "scope": "shared"
+    },
+    {
+      "id": "lrl2oqj6o1n664joi64sjsqd04",
+      "date": "2027-01-08",
+      "time": "19:20",
+      "title": "長榮 BR195 東京成田→台北",
+      "location": "成田機場 T1",
+      "scope": "shared"
+    },
+    {
+      "id": "afnrifpmmpr4n84ls8fhpff8gc",
+      "date": "2027-01-08",
+      "time": "23:25",
+      "title": "接機 - BR195",
+      "location": "桃園機場第2航站",
+      "scope": "shared"
+    },
+    {
+      "id": "8vv0ast1m8ru3qelroimrnkmro",
+      "date": "2027-01-09",
+      "time": "全天",
+      "title": "寶吉成長科門診",
+      "location": "陪你長大小兒科診所 No. 341 Guangming 6th Rd E Sec 2, Zhubei City, Hsinchu County 302, Taiwan",
+      "scope": "shared"
+    },
+    {
+      "id": "gn1q8171ts70tjmuu7g5t6ob18",
+      "date": "2027-01-09",
+      "time": "15:45",
+      "title": "看牙醫",
+      "location": "河堤小樹",
+      "scope": "shared"
+    },
+    {
+      "id": "qtv0f5u6700o8lanetunp4sfvg",
+      "date": "2027-01-10",
+      "time": "07:00",
+      "title": "送機 - BR215",
+      "location": "新竹縣竹北市光明六路東二段460號［高鐵旁，捷寶新世紀］",
+      "scope": "shared"
+    },
+    {
+      "id": "llkvirdbh0mteo1619vr6hemak",
+      "date": "2027-01-10",
+      "time": "09:35",
+      "title": "長榮 BR215 台北→新加坡",
+      "location": "桃園機場 T2",
+      "scope": "shared"
+    },
+    {
+      "id": "_6d330c1l64ok8b9i74s3ib9k60qj8b9o88q42b9g6kr36e1j74rjehhi84",
+      "date": "2027-01-11",
+      "time": "00:40",
+      "title": "Tammy: SQ22 SIN-Newark 0040-0530",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270111T083000Z",
+      "date": "2027-01-11",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_851j2c23612j2b9j8gs30b9k6d0k4b9p8h344b9h71138c9j6or4chi56k",
+      "date": "2027-01-11",
+      "time": "21:30",
+      "title": "Tammy: UA2785 Newark-Miami 0831-1154",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_74rjic9j60s3gba36gqj2b9k6cojib9o68o3gb9h6cr3ad1j6l13eha28g_20270112T071500Z",
+      "date": "2027-01-12",
+      "time": "15:15",
+      "title": "Linus: Creative Mentors - S2 (~2/16)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270112T083000Z",
+      "date": "2027-01-12",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_8d338cho84sj0b9i8gs3cb9k6933ab9o74p3cb9h6113ge9m8d0j6d2170_20270113T071500Z",
+      "date": "2027-01-13",
+      "time": "15:15",
+      "title": "Linus: Strings Exchange - S2 (~2/17)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270113T083000Z",
+      "date": "2027-01-13",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r4ad1n70rjgb9i8l2jeb9k8913cb9o6srjiba260rj0ha26srj8e9p84_20270114T071500Z",
+      "date": "2027-01-14",
+      "time": "15:15",
+      "title": "Linus: Astronomy - S2 (~2/18)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270114T103000Z",
+      "date": "2027-01-14",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0e12iiqampn82tgtv6f1n25nhq",
+      "date": "2027-01-15",
+      "time": "04:35",
+      "title": "Tammy: DL1514 Miami - New York JFK 1535-1847",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0d54srut6gd1e6e6qmm6u8frf7_20270115T071500Z",
+      "date": "2027-01-15",
+      "time": "15:15",
+      "title": "Linus: MS of Rock - S2 (~2/19)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270115T083000Z",
+      "date": "2027-01-15",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270117T060000Z",
+      "date": "2027-01-17",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "69uj7gvn75vfk8g9jlfvednfl5",
+      "date": "2027-01-17",
+      "time": "22:35",
+      "title": "Tammy: SQ21 New York (Newark) - SG (0935-1745+1)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270118T083000Z",
+      "date": "2027-01-18",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_74rjic9j60s3gba36gqj2b9k6cojib9o68o3gb9h6cr3ad1j6l13eha28g_20270119T071500Z",
+      "date": "2027-01-19",
+      "time": "15:15",
+      "title": "Linus: Creative Mentors - S2 (~2/16)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270119T083000Z",
+      "date": "2027-01-19",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_8d338cho84sj0b9i8gs3cb9k6933ab9o74p3cb9h6113ge9m8d0j6d2170_20270120T071500Z",
+      "date": "2027-01-20",
+      "time": "15:15",
+      "title": "Linus: Strings Exchange - S2 (~2/17)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270120T083000Z",
+      "date": "2027-01-20",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r4ad1n70rjgb9i8l2jeb9k8913cb9o6srjiba260rj0ha26srj8e9p84_20270121T071500Z",
+      "date": "2027-01-21",
+      "time": "15:15",
+      "title": "Linus: Astronomy - S2 (~2/18)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270121T103000Z",
+      "date": "2027-01-21",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_8osk4ghg8cs4ab9i6op48b9k8h0jeba28crk6b9h8kqk4d1i6oqjadhh8c",
+      "date": "2027-01-22",
+      "time": "16:00",
+      "title": "Tammy: International Fair 佈置",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270122T083000Z",
+      "date": "2027-01-22",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_6soj0e9g651jiba488p46b9k8gp3gba16kq4ab9o6so34d9o8opkch1i74",
+      "date": "2027-01-23",
+      "time": "全天",
+      "title": "SAS International Fair",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270124T060000Z",
+      "date": "2027-01-24",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "_8l332ga56t332b9g6cp3ib9k88o46ba28p0j2b9j8d0k8di484sj4e2274",
+      "date": "2027-01-24",
+      "time": "15:00",
+      "title": "Tammy: dental appt",
+      "location": "Q & M Bugis Junction, 200 Victoria St, Singapore 188021",
+      "scope": "shared"
+    },
+    {
+      "id": "5ultr7n8lb657f3vnd2cct6pqv",
+      "date": "2027-01-25",
+      "time": "全天",
+      "title": "SAS Inservice Day",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "286kpdv4pamfl64l6gi8umvnc7",
+      "date": "2027-01-26",
+      "time": "15:10",
+      "title": "Linus: AMC8 Math Competition",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_74rjic9j60s3gba36gqj2b9k6cojib9o68o3gb9h6cr3ad1j6l13eha28g_20270126T071500Z",
+      "date": "2027-01-26",
+      "time": "15:15",
+      "title": "Linus: Creative Mentors - S2 (~2/16)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270126T083000Z",
+      "date": "2027-01-26",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_8d338cho84sj0b9i8gs3cb9k6933ab9o74p3cb9h6113ge9m8d0j6d2170_20270127T071500Z",
+      "date": "2027-01-27",
+      "time": "15:15",
+      "title": "Linus: Strings Exchange - S2 (~2/17)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270127T083000Z",
+      "date": "2027-01-27",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r4ad1n70rjgb9i8l2jeb9k8913cb9o6srjiba260rj0ha26srj8e9p84_20270128T071500Z",
+      "date": "2027-01-28",
+      "time": "15:15",
+      "title": "Linus: Astronomy - S2 (~2/18)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270128T103000Z",
+      "date": "2027-01-28",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0d54srut6gd1e6e6qmm6u8frf7_20270129T071500Z",
+      "date": "2027-01-29",
+      "time": "15:15",
+      "title": "Linus: MS of Rock - S2 (~2/19)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_6l13ah1i6ko3aba26534cb9k691k4b9o6ko3iba16kqk8chg6h14ad9g88",
+      "date": "2027-01-30",
+      "time": "16:30",
+      "title": "Horrible Histories: Awful Egyptians",
+      "location": "National Library Singapore 100 Victoria St, Singapore 188064",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270131T060000Z",
+      "date": "2027-01-31",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270201T083000Z",
+      "date": "2027-02-01",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_74rjic9j60s3gba36gqj2b9k6cojib9o68o3gb9h6cr3ad1j6l13eha28g_20270202T071500Z",
+      "date": "2027-02-02",
+      "time": "15:15",
+      "title": "Linus: Creative Mentors - S2 (~2/16)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270202T083000Z",
+      "date": "2027-02-02",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "6j3e7hk0jf167eoqdtv3qq0495",
+      "date": "2027-02-03",
+      "time": "全天",
+      "title": "SAS: Advanced Math Final Formative (day 1)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_8d338cho84sj0b9i8gs3cb9k6933ab9o74p3cb9h6113ge9m8d0j6d2170_20270203T071500Z",
+      "date": "2027-02-03",
+      "time": "15:15",
+      "title": "Linus: Strings Exchange - S2 (~2/17)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270203T083000Z",
+      "date": "2027-02-03",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "0bvp3lb2q613ugmqu3jo29t4r4",
+      "date": "2027-02-04",
+      "time": "全天",
+      "title": "SAS: Advanced Math Final Formative (day 2)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r4ad1n70rjgb9i8l2jeb9k8913cb9o6srjiba260rj0ha26srj8e9p84_20270204T071500Z",
+      "date": "2027-02-04",
+      "time": "15:15",
+      "title": "Linus: Astronomy - S2 (~2/18)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270204T103000Z",
+      "date": "2027-02-04",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5a49bnlkj4i2i7njvk69e025pe",
+      "date": "2027-02-05",
+      "time": "全天",
+      "title": "SAS: CNY (2/5-8)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "frakgmp2o2dtrph5tlu99mbk5g",
+      "date": "2027-02-05",
+      "time": "15:45",
+      "title": "長榮航空 BR216 (新加坡 - 台北) 航班",
+      "location": "新加坡樟宜機場 (SIN) 第 3 航廈 -> 台北桃園國際機場 (TPE) 第 2 航廈",
+      "scope": "shared"
+    },
+    {
+      "id": "_74rjic9j60s3gba36gqj2b9k6cojib9o68o3gb9h6cr3ad1j6l13eha28g_20270209T071500Z",
+      "date": "2027-02-09",
+      "time": "15:15",
+      "title": "Linus: Creative Mentors - S2 (~2/16)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270209T083000Z",
+      "date": "2027-02-09",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_6ksjah1l8op3ab9i8csjib9k6p130ba18ko32ba48ork6ci18or3cc9h88",
+      "date": "2027-02-10",
+      "time": "12:00",
+      "title": "彭叔叔聚餐+喝酒",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_8d338cho84sj0b9i8gs3cb9k6933ab9o74p3cb9h6113ge9m8d0j6d2170_20270210T071500Z",
+      "date": "2027-02-10",
+      "time": "15:15",
+      "title": "Linus: Strings Exchange - S2 (~2/17)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270210T083000Z",
+      "date": "2027-02-10",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_69244d9n8513ab9m6gsj0b9k8l13iba28grjgba3890jcgi66ssj8hhj74_20270211",
+      "date": "2027-02-11",
+      "time": "全天",
+      "title": "Baba bday",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r4ad1n70rjgb9i8l2jeb9k8913cb9o6srjiba260rj0ha26srj8e9p84_20270211T071500Z",
+      "date": "2027-02-11",
+      "time": "15:15",
+      "title": "Linus: Astronomy - S2 (~2/18)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270211T103000Z",
+      "date": "2027-02-11",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0d54srut6gd1e6e6qmm6u8frf7_20270212T071500Z",
+      "date": "2027-02-12",
+      "time": "15:15",
+      "title": "Linus: MS of Rock - S2 (~2/19)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "65jv3bnonver3ce4fpfvn2gm7c",
+      "date": "2027-02-12",
+      "time": "16:00",
+      "title": "寶吉成長科門診",
+      "location": "陪你長大小兒科診所 No. 341 Guangming 6th Rd E Sec 2, Zhubei City, Hsinchu County 302, Taiwan",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270212T083000Z",
+      "date": "2027-02-12",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "q61319k224hfnuaphfr95a0d14",
+      "date": "2027-02-14",
+      "time": "09:35",
+      "title": "長榮航空 BR215 (台北 - 新加坡) 航班",
+      "location": "台北桃園國際機場 (TPE) 第 2 航廈 -> 新加坡樟宜機場 (SIN) 第 3 航廈",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270215T083000Z",
+      "date": "2027-02-15",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_74rjic9j60s3gba36gqj2b9k6cojib9o68o3gb9h6cr3ad1j6l13eha28g_20270216T071500Z",
+      "date": "2027-02-16",
+      "time": "15:15",
+      "title": "Linus: Creative Mentors - S2 (~2/16)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_8d338cho84sj0b9i8gs3cb9k6933ab9o74p3cb9h6113ge9m8d0j6d2170_20270217T071500Z",
+      "date": "2027-02-17",
+      "time": "15:15",
+      "title": "Linus: Strings Exchange - S2 (~2/17)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270217T083000Z",
+      "date": "2027-02-17",
+      "time": "16:30",
+      "title": "Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "_6h0k2e1i64r4cba170okcb9k8gq38b9p652j8b9i84o36hi58l2k8c9m70",
+      "date": "2027-02-18",
+      "time": "全天",
+      "title": "Linus: Strings Music Exchange (2/18-21)",
+      "location": "International School of Kuala Lumpur No. 2, Lorong Kelab Polo Di Raja, Ampang Hilir, 55000 Kuala Lumpur, Malaysia",
+      "scope": "shared"
+    },
+    {
+      "id": "276krc75g4b7n7ul0iinm4l57o",
+      "date": "2027-02-18",
+      "time": "15:00",
+      "title": "Wayne: KL Trip",
+      "location": "SWNK Houze Lalaport Bukit Bintang, Lalaport, Bukit Bintang City Center, Jalan Hang Tuah, Bukit Bintang, 55100, Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia",
+      "scope": "shared"
+    },
+    {
+      "id": "_74r4ad1n70rjgb9i8l2jeb9k8913cb9o6srjiba260rj0ha26srj8e9p84_20270218T071500Z",
+      "date": "2027-02-18",
+      "time": "15:15",
+      "title": "Linus: Astronomy - S2 (~2/18)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270218T103000Z",
+      "date": "2027-02-18",
+      "time": "18:30",
+      "title": "(請假)Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0d54srut6gd1e6e6qmm6u8frf7_20270219T071500Z",
+      "date": "2027-02-19",
+      "time": "15:15",
+      "title": "Linus: MS of Rock - S2 (~2/19)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "kle61bpssslcfhmf6ga23e05mv_20270219T083000Z",
+      "date": "2027-02-19",
+      "time": "16:30",
+      "title": "(請假)Linus: Swimming Squad B (M, Tu, W, F)(~2/19)",
+      "location": "SAS HS 50m/25m Pool",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270225T103000Z",
+      "date": "2027-02-25",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270228T060000Z",
+      "date": "2027-02-28",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "_8cqkcdq164sj4ba38cr3gb9k84rj6b9o61344ba375136chn6csjgd9p8c",
+      "date": "2027-02-28",
+      "time": "14:00",
+      "title": "Tammy: Moulin Rouge musical ",
+      "location": "Marina Bay Sands 10 Bayfront Ave, Singapore 018956",
+      "scope": "shared"
+    },
+    {
+      "id": "2dlqtgg7i2ba33msnmf8fhub85",
+      "date": "2027-03-01",
+      "time": "10:00",
+      "title": "SAS: late start (inservice morning)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270304T103000Z",
+      "date": "2027-03-04",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270307T060000Z",
+      "date": "2027-03-07",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "769me84369mfibvqaqnjb6d8u4",
+      "date": "2027-03-10",
+      "time": "全天",
+      "title": "SAS: no school (Hari Raya Puasa)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270311T103000Z",
+      "date": "2027-03-11",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270314T060000Z",
+      "date": "2027-03-14",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "_6crj6e9h74r36b9i691j4b9k891kaba188ojcb9h88qjehi66osk8gpn8k",
+      "date": "2027-03-17",
+      "time": "全天",
+      "title": "SAS Taiwan: Booster Bake Sale",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270318T103000Z",
+      "date": "2027-03-18",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "75k4foi32k73mhi8j2p5co7v9c",
+      "date": "2027-03-20",
+      "time": "全天",
+      "title": "Spring Break (3/20-26)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270321T060000Z",
+      "date": "2027-03-21",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270325T103000Z",
+      "date": "2027-03-25",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "_6gr3cea58gr32ba18p33eb9k6d0k6b9o6t2jgb9g8l2k4ha264s46dpj60",
+      "date": "2027-03-27",
+      "time": "09:30",
+      "title": "寶吉成長科門診",
+      "location": "陪你長大小兒科診所 No. 341 Guangming 6th Rd E Sec 2, Zhubei City, Hsinchu County 302, Taiwan",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270328T060000Z",
+      "date": "2027-03-28",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270401T103000Z",
+      "date": "2027-04-01",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270404T060000Z",
+      "date": "2027-04-04",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270408T103000Z",
+      "date": "2027-04-08",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270411T060000Z",
+      "date": "2027-04-11",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "022est67gfnchud1sbs7k1kn4s",
+      "date": "2027-04-12",
+      "time": "全天",
+      "title": "SAS: no school (inservice day)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270415T103000Z",
+      "date": "2027-04-15",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270418T060000Z",
+      "date": "2027-04-18",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270422T103000Z",
+      "date": "2027-04-22",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5qnfnvc2o3amv4bv9lu1n4umtp",
+      "date": "2027-04-23",
+      "time": "全天",
+      "title": "SAS: Middle School conference",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270425T060000Z",
+      "date": "2027-04-25",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270429T103000Z",
+      "date": "2027-04-29",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270502T060000Z",
+      "date": "2027-05-02",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0oud8fv7hv59hoe8tpd0qck5ma",
+      "date": "2027-05-03",
+      "time": "全天",
+      "title": "SAS: no school (labor day)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270506T103000Z",
+      "date": "2027-05-06",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270509T060000Z",
+      "date": "2027-05-09",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270513T103000Z",
+      "date": "2027-05-13",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270516T060000Z",
+      "date": "2027-05-16",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "1o95rlrnteanma2kv5dqlub7lm",
+      "date": "2027-05-17",
+      "time": "全天",
+      "title": "SAS: no school (Hari Raya Haji)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "73jngv8p6jq1ih9nstr1ni7j11",
+      "date": "2027-05-20",
+      "time": "全天",
+      "title": "SAS: no school (Vesak Day)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270520T103000Z",
+      "date": "2027-05-20",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270523T060000Z",
+      "date": "2027-05-23",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270527T103000Z",
+      "date": "2027-05-27",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "5esspsnddjlokdhst016hiespc_20270530T060000Z",
+      "date": "2027-05-30",
+      "time": "14:00",
+      "title": "Linus: viola class ",
+      "location": "21 Jalan Raja Udang #04-05 The Arte 329215",
+      "scope": "shared"
+    },
+    {
+      "id": "0gc98ocedlk37lied433h8sqs2_20270603T103000Z",
+      "date": "2027-06-03",
+      "time": "18:30",
+      "title": "Linus Chinese class@home",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "3urrns262sepvn9htepne54q5p",
+      "date": "2027-06-04",
+      "time": "全天",
+      "title": "SAS: last day of school (12pm dismissal)",
+      "location": "",
+      "scope": "shared"
+    },
+    {
+      "id": "69vjiao4fub8fdovlfql9k3t5g",
+      "date": "2026-12-19",
+      "time": "18:30",
+      "title": "GWEN NRT-KHH",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "7gslgq5p8v7o9igpr86bh1cko1",
+      "date": "2026-12-24",
+      "time": "全天",
+      "title": "日本駕照、機車報廢",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "5uu6vht2573sak2q6j8930frje",
+      "date": "2026-12-29",
+      "time": "14:10",
+      "title": "GWEN KHH-NRT",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "itpu9mgskpug2lcoh73hlfv7ok",
+      "date": "2026-12-30",
+      "time": "08:50",
+      "title": "Flight to 東京 (BR 198)",
+      "location": "台北 TPE",
+      "scope": "private"
+    },
+    {
+      "id": "7nun9vt7doetbug6qucqfemfvs",
+      "date": "2026-12-30",
+      "time": "14:40",
+      "title": "Bus to 池袋站西口",
+      "location": "成田機場, 成田機場第1候機樓 3號巴士站",
+      "scope": "private"
+    },
+    {
+      "id": "qm2fotqp12v71cprj92b42gr9s",
+      "date": "2027-01-04",
+      "time": "全天",
+      "title": "車輛保養由車廠取車",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "tov5v8kp4atg191besopdfi92k",
+      "date": "2027-01-10",
+      "time": "09:35",
+      "title": "Flight to SINGAPORE (BR 215)",
+      "location": "TAIPEI TPE",
+      "scope": "private"
+    },
+    {
+      "id": "j31mmjrdeo5467is53tbbe6mj0_20270120T000000Z",
+      "date": "2027-01-20",
+      "time": "08:00",
+      "title": "Kim生日",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "uijekn8blshud3e6capg1lqo8s_20270131",
+      "date": "2027-01-31",
+      "time": "全天",
+      "title": "Archie birthday",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "c3l8cnskl2fljhutrk1ej4jutk",
+      "date": "2027-02-05",
+      "time": "15:45",
+      "title": "Flight to TAIPEI (BR 216)",
+      "location": "SINGAPORE SIN",
+      "scope": "private"
+    },
+    {
+      "id": "npf1g71cnfccgdl0tf262eva30",
+      "date": "2027-02-05",
+      "time": "15:45",
+      "title": "Flight to TAIPEI (BR 216)",
+      "location": "SINGAPORE CHANGI Terminal: 3",
+      "scope": "private"
+    },
+    {
+      "id": "3mbf4nm52s56mqqilv68h6tu2c",
+      "date": "2027-02-09",
+      "time": "全天",
+      "title": "KL Trip 付款日期",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "dgp0q2mdgtkp5hhvb67kf0fnqk_20270211",
+      "date": "2027-02-11",
+      "time": "全天",
+      "title": "生日快樂！",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "k9hb8b58bio3nvvgv30nk6ks7g",
+      "date": "2027-02-14",
+      "time": "09:35",
+      "title": "Flight to SINGAPORE (BR 215)",
+      "location": "TAIPEI TPE",
+      "scope": "private"
+    },
+    {
+      "id": "cjb1jle4k8j9ec68c7aftjos94",
+      "date": "2027-02-17",
+      "time": "15:00",
+      "title": "KL Trip 免費取消期限",
+      "location": "",
+      "scope": "private"
+    },
+    {
+      "id": "ellnleg9grpkjprebfpnrtfpl0",
+      "date": "2027-02-18",
+      "time": "全天",
+      "title": "Stay at 一房（KLCC/Merdeka 118/KL Tower/TRX）在 SWNK 中查看",
+      "location": "SWNK Houze Lalaport Bukit Bintang, Lalaport, Bukit Bintang City Center, Jalan Hang Tuah, Bukit Bintang, 55100, Kuala Lumpur, Federal Territory of Kuala Lumpur, Malaysia, Kuala Lumpur, Federal Territory of Kuala Lumpur, 55100, MY",
+      "scope": "private"
+    },
+    {
+      "id": "9ql776a2kp6c94er9dndt8tpmg_20270311",
+      "date": "2027-03-11",
+      "time": "全天",
+      "title": "姊姊生日",
+      "location": "",
+      "scope": "private"
+    }
+  ]
+}

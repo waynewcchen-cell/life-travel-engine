@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v33.1';
+const CACHE_VERSION = 'life-engine-v33.3';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -6,12 +6,13 @@ const DYNAMIC_MEDIA_LIMIT = 25;
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=33.1',
+  './styles.css?v=33.3',
   './app.js',
   './module-registry.js',
   './adapter.js',
   './ui-modules.js',
   './core/auto-media.js',
+  './core/classification-rules.js',
   './core/media-resolver.js',
   './core/ui-interactions.js',
   './core/leaflet-map.js',

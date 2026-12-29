@@ -1,5 +1,7 @@
+import { classifyAndResolve } from './classification-rules.js';
+
 export const MEDIA_LEARN_KEY = 'life_media_learning_v1';
-export const MEDIA_MANIFEST_URL = './data/media-manifest.json?v=32.33';
+export const MEDIA_MANIFEST_URL = './data/media-manifest.json?v=33.3';
 export const MANAGED_CAL_IDS_KEY = 'life_managed_cal_ids_v1';
 
 export function loadManagedCalendarIds() {
@@ -529,6 +531,7 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
   // Determine canonical category first (used even when manualLock is active)
   let resolvedCat = '';
   let match = null;
+  let decisionTrace = null;
 
   if (explicitNorm && CATEGORY_META[explicitNorm]) {
     // Handle attraction -> sightseeing, prioritizing themepark_ski if Disney/USJ/teamLab/樂園
@@ -539,48 +542,50 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
       resolvedCat = explicitNorm;
       match = matchByManifest(text, manifest, explicitNorm);
     }
+    decisionTrace = {
+      matchedRuleId: `EXPLICIT_${resolvedCat.toUpperCase()}`,
+      priority: 0,
+      excludedBy: [],
+      mediaKey: match?.image || '',
+      fallbackUsed: !match
+    };
   } else {
-    // Pre-manifest & architectural priority guardrails:
-    // 1) Flights (IATA/ICAO code, route dash/arrow, airport codes) override generic/social
-    const isGroundOrMeeting = /送機|接機|接送|包車|shuttle|bus|willer|高鐵|新幹線|thsr|shinkansen|hakutaka|黑貓|ヤマト|宅急便|宅配|寄送|寄件|物流|貨運|kuroneko|yamato|takkyubin|courier|會議|簡報|董事會|資安|公會|協會/i.test(text);
-    const hasFlightCode = /\b(?:DL|BR|CI|JX|SQ|UA|NH|JL|CX|TR|TG|KE|OZ|QF|BA|AA|AF|KL|LH|EK|QR|ET|VN|PR|MU|CZ|CA|FM|HO|HX|MM|GK|IT|VZ|SL|FD|AK|D7|OD)\s?\d{2,4}\b/i.test(text);
-    const hasAirportPair = /\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\b\s*[-→–—]\s*\b(?:TPE|TSA|KHH|NRT|HND|KIX|FUK|CTS|OKA|SIN|KUL|HKG|ICN|GMP|BKK|SGN|JFK|LAX|SFO|SEA|ORD|DFW|ATL|LHR|CDG|FRA|AMS|SYD|MEL|AKL)\b/i.test(text);
-    const isCarDetailing = /小美容|大美容|洗車|鍍膜|打蠟|內裝清潔/i.test(text) && !/護膚|spa|做臉|按摩|海洋拉娜|la\s*mer|頂高機|檢修|修車|保養廠|換胎|驗車/i.test(text);
-    const isMedicalDental = /兒科|成長科|小兒|耳鼻喉|皮膚科|眼科|復健科|診所|醫院|看診|門診|疫苗|體檢|牙醫|牙科|洗牙|矯正|植牙|齒顎|dentist|dental|clinic|hospital|pediatric/i.test(text);
-    const isTutoring = /chinese\s*class|中文課|家教|課後輔導|補習|tutor|tutoring|mandarin\s*class/i.test(text);
-    const isLinusWeekdayAfterSchool = (() => {
-      if (!/\blinus\b/i.test(text)) return false;
-      const dStr = String(item.date || '').slice(0, 10);
-      const tStr = String(item.time || '').slice(0, 5);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr) || !/^\d{2}:\d{2}$/.test(tStr)) return false;
-      const dt = new Date(`${dStr}T00:00:00`);
-      const dow = dt.getDay();
-      if (dow < 1 || dow > 5) return false;
-      const [hh, mm] = tStr.split(':').map(Number);
-      const mins = hh * 60 + mm;
-      return mins >= 15 * 60 && mins < 18 * 60;
-    })();
-
-    if (!isGroundOrMeeting && (hasFlightCode || hasAirportPair)) {
-      resolvedCat = 'flight';
-      match = manifest ? matchByManifest(text, manifest, 'flight') : null;
-    } else if (isCarDetailing) {
-      resolvedCat = 'vehicle_care';
-      match = { category: 'vehicle_care', image: 'vehicle-car-detailing.webp', noPhoto: false, focal: 'center', tier: 'subRules', source: 'subRule:vehicle_care/25', matchedRule: { image: 'vehicle-car-detailing.webp', pendingAsset: false, noPhoto: false } };
-    } else if (isMedicalDental) {
-      resolvedCat = 'medical_prep';
-      match = manifest ? matchByManifest(text, manifest, 'medical_prep') : { category: 'medical_prep', image: /dental|牙醫|牙科/i.test(text) ? 'med-dentist-generic.webp' : 'med-clinic-generic.webp', focal: 'center', tier: 'subRules', source: 'subRule:medical_prep', matchedRule: { pendingAsset: false } };
-    } else if (isTutoring) {
-      resolvedCat = 'school_youth';
-      match = manifest ? matchByManifest(text, manifest, 'school_youth') : { category: 'school_youth', image: 'school-tutoring-lesson.webp', focal: 'center', tier: 'subRules', source: 'subRule:school_youth/64.5', matchedRule: { pendingAsset: false } };
-    } else if (isLinusWeekdayAfterSchool) {
-      resolvedCat = 'school_youth';
-      match = manifest ? matchByManifest(text, manifest, 'school_youth') : { category: 'school_youth', image: 'school-sas-campus.webp', focal: 'center', tier: 'subRules', source: 'rule:linus-weekday-afterschool-sas', matchedRule: null };
+    // SSOT Pipeline: delegate classification & priority guardrails to core/classification-rules.js
+    const ssot = classifyAndResolve(item, { calType, basePath: manifest?.basePath || './img/library/' });
+    decisionTrace = ssot.decisionTrace;
+    if (!ssot.isFallback && ssot.decisionTrace.priority <= 80) {
+      // High-priority mutually exclusive rules (Airport Transfer, Courier, Flight, Car, Medical, Home Tutoring, SAS CCA, Transit)
+      resolvedCat = ssot.category;
+      match = {
+        category: ssot.category,
+        image: ssot.mediaKey,
+        noPhoto: false,
+        focal: 'center',
+        tier: 'ssotRules',
+        source: `ssot:${ssot.decisionTrace.matchedRuleId}`,
+        matchedRule: { image: ssot.mediaKey, pendingAsset: false, noPhoto: false }
+      };
     } else {
-      // Auto-detect by manifest priority (entities -> subRules)
+      // Allow manifest entity/subRule enrichment for lower-priority domains, falling back to SSOT decision
       match = matchByManifest(text, manifest, '');
       if (match) {
         resolvedCat = match.category;
+        decisionTrace = {
+          ...decisionTrace,
+          matchedRuleId: match.source || decisionTrace.matchedRuleId,
+          mediaKey: match.image || decisionTrace.mediaKey,
+          fallbackUsed: false
+        };
+      } else if (!ssot.isFallback) {
+        resolvedCat = ssot.category;
+        match = {
+          category: ssot.category,
+          image: ssot.mediaKey,
+          focal: 'center',
+          tier: 'ssotRules',
+          source: `ssot:${ssot.decisionTrace.matchedRuleId}`,
+          matchedRule: { pendingAsset: false }
+        };
       } else if (item.type) {
         const typeNorm = normalizeCanonicalType(item.type);
         if (CATEGORY_META[typeNorm]) {
@@ -684,6 +689,13 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
     focal: match?.focal || (finalImage.includes('sight-harrypotter.webp') ? 'top' : 'center'),
     tier: finalTier,
     source: finalSource,
+    decisionTrace: decisionTrace || {
+      matchedRuleId: finalSource,
+      priority: 999,
+      excludedBy: [],
+      mediaKey: match?.image || finalImage,
+      fallbackUsed: !useLibrary && !isPendingSubRule
+    },
     matchedRule: match?.matchedRule || null,
     manualLock: false,
     isFallback: !useLibrary && !isPendingSubRule
