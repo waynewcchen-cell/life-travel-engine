@@ -35,6 +35,9 @@ const LAST_SYNC_TS_KEY = 'lte_v33_last_sync_ts_v1';
 const MANUAL_ONLY_KEY = 'lte_v33_manual_only_v1';
 const GAS_TOKEN_KEY = 'lte_v33_gas_bearer_token';
 const FAMILY_CAL_ID_KEY = 'lte_v33_family_cal_id';
+const SYNC_MODE_KEY = 'lte_v33_sync_mode'; // 'gas' | 'nas'
+const NAS_BRIDGE_URL_KEY = 'lte_v33_nas_bridge_url';
+const NAS_ETAG_KEY = 'lte_v33_nas_sync_etag';
 const VISIBILITY_THROTTLE_MS = 180000; // 180 秒
 const OUTBOX_DEBOUNCE_MS = 2000; // 2 秒合併視窗
 
@@ -44,19 +47,23 @@ export function getSyncConfig() {
       gasUrl: (localStorage.getItem('life_gcal_gas_url') || '').trim(),
       bearerToken: (localStorage.getItem(GAS_TOKEN_KEY) || '').trim(),
       familyCalId: (localStorage.getItem(FAMILY_CAL_ID_KEY) || DEFAULT_FAMILY_CALENDAR_ID).trim(),
-      manualOnly: localStorage.getItem(MANUAL_ONLY_KEY) === '1'
+      manualOnly: localStorage.getItem(MANUAL_ONLY_KEY) === '1',
+      syncMode: localStorage.getItem(SYNC_MODE_KEY) === 'nas' ? 'nas' : 'gas',
+      nasBridgeUrl: (localStorage.getItem(NAS_BRIDGE_URL_KEY) || '').trim()
     };
   } catch {
-    return { gasUrl: '', bearerToken: '', familyCalId: DEFAULT_FAMILY_CALENDAR_ID, manualOnly: false };
+    return { gasUrl: '', bearerToken: '', familyCalId: DEFAULT_FAMILY_CALENDAR_ID, manualOnly: false, syncMode: 'gas', nasBridgeUrl: '' };
   }
 }
 
-export function saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly }) {
+export function saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly, syncMode, nasBridgeUrl }) {
   try {
     if (gasUrl !== undefined) localStorage.setItem('life_gcal_gas_url', String(gasUrl).trim());
     if (bearerToken !== undefined) localStorage.setItem(GAS_TOKEN_KEY, String(bearerToken).trim());
     if (familyCalId !== undefined) localStorage.setItem(FAMILY_CAL_ID_KEY, String(familyCalId).trim() || DEFAULT_FAMILY_CALENDAR_ID);
     if (manualOnly !== undefined) localStorage.setItem(MANUAL_ONLY_KEY, manualOnly ? '1' : '0');
+    if (syncMode !== undefined) localStorage.setItem(SYNC_MODE_KEY, syncMode === 'nas' ? 'nas' : 'gas');
+    if (nasBridgeUrl !== undefined) localStorage.setItem(NAS_BRIDGE_URL_KEY, String(nasBridgeUrl).trim().replace(/\/+$/, ''));
   } catch {}
 }
 
@@ -206,24 +213,107 @@ export class GasCalendarProvider extends CalendarSyncProvider {
 }
 
 /**
- * 預留插槽：Synology DS923+ 雙向 JSON 同步 Provider（2027/01/11 後接軌）
+ * Synology DS923+ NAS 雙向對接 Provider（2027/01/11 Phase 2 Ready）
+ * 標準契約端點：
+ *   - GET  /api/lte/sync          增量同步（Authorization: Bearer + If-None-Match ETag）
+ *   - POST /api/lte/upsert        異動寫入（含 409 CONFLICT）
+ *   - POST /api/lte/rules/sync    learned_rules 雙向合併
+ *   - GET  /api/lte/audit/pending 待確認（needsReview）清單讀取
  */
 export class NasBidirectionalProvider extends CalendarSyncProvider {
   constructor(getNasConfigFn) {
     super();
     this.getNasConfig = getNasConfigFn;
   }
-  async pullDelta() {
-    return { ok: false, reason: 'NAS_BIDIRECTIONAL_RESERVED_POST_20270111', events: [], nextSyncTokens: {} };
+
+  _headers(extra = {}) {
+    const cfg = this.getNasConfig() || {};
+    const h = { Accept: 'application/json', ...extra };
+    if (cfg.bearerToken) h.Authorization = `Bearer ${cfg.bearerToken}`;
+    return h;
   }
-  async pushUpsert() {
-    return { ok: false, status: 501, error: 'NAS_BIDIRECTIONAL_RESERVED_POST_20270111' };
+
+  async pullDelta({ forceFull = false, timeoutMs = 8000 } = {}) {
+    const cfg = this.getNasConfig() || {};
+    const base = String(cfg.nasBridgeUrl || cfg.nasUrl || '').replace(/\/+$/, '');
+    if (!base) return { ok: false, reason: 'NO_NAS_BRIDGE_URL', events: [], nextSyncTokens: {} };
+    const prevEtag = !forceFull ? (localStorage.getItem(NAS_ETAG_KEY) || '') : '';
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${base}/api/lte/sync`, {
+        method: 'GET',
+        headers: this._headers(prevEtag ? { 'If-None-Match': prevEtag } : {}),
+        signal: ac.signal,
+        cache: 'no-cache'
+      });
+      if (res.status === 304) return { ok: true, notModified: true, events: [], nextSyncTokens: {} };
+      if (!res.ok) return { ok: false, reason: `HTTP_${res.status}`, events: [], nextSyncTokens: {} };
+      const nextEtag = res.headers.get('ETag') || '';
+      if (nextEtag) localStorage.setItem(NAS_ETAG_KEY, nextEtag);
+      const data = await res.json();
+      return {
+        ok: true,
+        version: Number(data?.version || 4),
+        generatedAt: data?.generatedAt || new Date().toISOString(),
+        fullSyncReset: Boolean(data?.fullSyncReset),
+        nextSyncTokens: data?.nextSyncTokens || {},
+        events: Array.isArray(data?.events) ? data.events : []
+      };
+    } catch (err) {
+      return { ok: false, reason: err?.name === 'AbortError' ? 'TIMEOUT' : 'NAS_OFFLINE', events: [], nextSyncTokens: {} };
+    } finally {
+      clearTimeout(timer);
+    }
   }
-  async pushMove() {
-    return { ok: false, status: 501, error: 'NAS_BIDIRECTIONAL_RESERVED_POST_20270111' };
+
+  async pushUpsert(event, { targetCalendarKey = '', forceOverwrite = false } = {}) {
+    const cfg = this.getNasConfig() || {};
+    const base = String(cfg.nasBridgeUrl || cfg.nasUrl || '').replace(/\/+$/, '');
+    if (!base) return { ok: false, status: 0, error: 'NO_NAS_BRIDGE_URL' };
+    try {
+      const res = await fetch(`${base}/api/lte/upsert`, {
+        method: 'POST',
+        headers: this._headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(stripBinaryPayload({ event, targetCalendarKey, forceOverwrite }))
+      });
+      return await res.json();
+    } catch {
+      return { ok: false, status: 0, error: 'NAS_OFFLINE' };
+    }
   }
-  async pushDelete() {
-    return { ok: false, status: 501, error: 'NAS_BIDIRECTIONAL_RESERVED_POST_20270111' };
+
+  async syncLearnedRules(localRules = []) {
+    const cfg = this.getNasConfig() || {};
+    const base = String(cfg.nasBridgeUrl || cfg.nasUrl || '').replace(/\/+$/, '');
+    if (!base) return { ok: false, reason: 'NO_NAS_BRIDGE_URL', rules: localRules };
+    try {
+      const res = await fetch(`${base}/api/lte/rules/sync`, {
+        method: 'POST',
+        headers: this._headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ rules: stripBinaryPayload(localRules) })
+      });
+      if (!res.ok) return { ok: false, reason: `HTTP_${res.status}`, rules: localRules };
+      return await res.json();
+    } catch {
+      return { ok: false, reason: 'NAS_OFFLINE', rules: localRules };
+    }
+  }
+
+  async fetchPendingAudit() {
+    const cfg = this.getNasConfig() || {};
+    const base = String(cfg.nasBridgeUrl || cfg.nasUrl || '').replace(/\/+$/, '');
+    if (!base) return { ok: false, items: [] };
+    try {
+      const res = await fetch(`${base}/api/lte/audit/pending`, {
+        method: 'GET',
+        headers: this._headers()
+      });
+      if (!res.ok) return { ok: false, items: [] };
+      return await res.json();
+    } catch {
+      return { ok: false, items: [] };
+    }
   }
 }
 

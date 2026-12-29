@@ -75,6 +75,22 @@
   - 清理 `app.js` 殘留舊版死碼（`v28.11`、`initMultiFx`、`renderTripTab`、`renderSystemTab`、`#fxAmountIn`），累計瘦身逾 600 行。
 - **可重複套用實戰範本**：新增 `docs/COUPONS_AND_STYLE_PLAYBOOK.md`，完整記錄折價券三軌蒐集／三層視覺降級規範、21:9 橫幅生圖防走鐘鐵律、App Icon、四天色對比 CSS 與開新旅程快速啟動指令。
 
+## v33.4 (2026-12-29) — 四層語意理解、P0 學習閉環、`needsReview` 佇列與 DS923+ NAS 雙向對接契約
+*(註：為確保 PWA `sw.js` 版本單調遞增不回退，承接 `v33.3` 推進至 `v33.4`，涵蓋全部語意理解＋學習閉環＋NAS 對接契約升級。)*
+- **四層語意判讀位階（[core/classification-rules.js](./core/classification-rules.js)、[db.js](./db.js) `DB_VERSION = 4`）**：
+  - **P0 人工鎖定與學習規則（`learned_rules`）**：支援 `extendedProperties.private` 人工定案、`recurringEventId` 系列繼承與語意情境指紋（`computeSemanticFingerprint`：參與人｜時間脈絡｜場域｜核心活動）；使用者於 APP 修改類別時自動沉澱規則並將舊版標記 `supersededBy`。
+  - **P1 語意情境理解與 GAS 語意掛鉤（[nas-server/gcal-bidirectional-sync.gs](./nas-server/gcal-bidirectional-sync.gs)）**：新增 `analyzeEventSemantics_()`（預留 `GEMINI_API_KEY`，未設定時降級為多維度語意情境評分器）將 `lte_category` / `lte_confidence` / `lte_needs_review` 寫回 `extendedProperties.private`，並新增可設每日觸發器的 `runDailySemanticAudit()`。
+  - **P2 結構解析與 P3 低信心攔截（`needsReview`）**：信心度 `< 0.75` 或訊號衝突時標記 `needsReview: true`，於設定抽屜提供「🤔 待確認（有錯詢問）」面板，確認後即時寫入 `learned_rules`。
+- **Synology DS923+ NAS 雙向對接窗口（[core/sync-engine.js](./core/sync-engine.js)、[docs/NAS_BRIDGE_CONTRACT.md](./docs/NAS_BRIDGE_CONTRACT.md)）**：
+  - `NasBidirectionalProvider` 完整實作 4 大標準端點（`GET /api/lte/sync` 含 ETag、`POST /api/lte/upsert`、`POST /api/lte/rules/sync`、`GET /api/lte/audit/pending`），統一 `Authorization: Bearer <TOKEN>`。
+  - 設定抽屜新增「同步模式切換（GAS 直連 / NAS 雙向樞紐，預設 GAS）」與「Synology NAS 同步端點（Tailscale URL，選填）」。
+- **2027/01/11 後 Phase 2 Synology DS923+ NAS 導入必辦清單（正式列入）**：
+  1. `life-travel-engine` 雙向日曆同步樞紐（Docker 部署 + Tailscale HTTPS）
+  2. `learned_rules` 跨裝置規則庫雙向合併
+  3. NAS 端排程語意分析與每日全區間稽核
+  4. 收據憑證自動掛載（機票 PDF、訂房確認單、Square 收據、黑貓 QR）
+- **版本與快取**：`sw.js` 升至 `life-engine-v33.4`，`index.html`、`app.js`、`GEMINI.md` 同步升至 `v33.4`。
+
 ## v33.3 (2026-12-29) — 分類與配圖 SSOT 規則引擎、全區間稽核腳本與 CI 阻斷門檻
 - **規則 SSOT 與 `decisionTrace`（[core/classification-rules.js](./core/classification-rules.js)）**：
   - 收斂 `adapter.js` 與 `core/media-resolver.js` 的分散判斷至單一優先級規則表（`R01_AIRPORT_TRANSFER` → `R02_COURIER_LOGISTICS` → `R03_FLIGHT` → `R04_CAR_DETAILING` → `R05_MEDICAL_DENTAL` → `R06_HOME_TUTORING` → `R07_SAS_CCA_CAMPUS` → `R08_GROUND_TRANSIT` → `R09–R15` → `R99_FALLBACK`），每次解析輸出 `decisionTrace`（`matchedRuleId`、`priority`、`excludedBy`、`mediaKey`、`fallbackUsed`）。

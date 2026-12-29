@@ -6,8 +6,12 @@ import {
   enqueuePendingOp,
   getDeletedArchive,
   getSyncLogs,
-  removeOutboxItem
+  removeOutboxItem,
+  getLearnedRules,
+  upsertLearnedRule
 } from './db.js';
+import { classifyAndResolve, computeSemanticFingerprint } from './core/classification-rules.js';
+import { setLearnedRulesCache } from './core/media-resolver.js';
 import {
   GasCalendarProvider,
   NasBidirectionalProvider,
@@ -494,7 +498,10 @@ function openConflictModal({ outboxItem, localEvent, remoteEvent }) {
 }
 
 const gasSyncProvider = new GasCalendarProvider(getSyncConfig);
-const nasBiSyncProvider = new NasBidirectionalProvider(() => ({ nasUrl: currentSettings?.nasUrl || '' }));
+const nasBiSyncProvider = new NasBidirectionalProvider(() => ({
+  ...getSyncConfig(),
+  nasUrl: currentSettings?.nasUrl || ''
+}));
 window.__nasBiSyncProvider = nasBiSyncProvider;
 
 const biSyncEngine = createBidirectionalSyncEngine({
@@ -629,6 +636,17 @@ function openSettingsDrawer() {
             <label for="drawer-family-cal">家庭共用日曆 ID（family）</label>
             <input id="drawer-family-cal" type="text" value="${(getSyncConfig().familyCalId || DEFAULT_FAMILY_CALENDAR_ID).replace(/"/g, '&quot;')}" />
           </div>
+          <div class="setting-row">
+            <label for="drawer-sync-mode">同步模式切換（預設 GAS 直連；Phase 2 可切換 NAS 樞紐）</label>
+            <select id="drawer-sync-mode">
+              <option value="gas"${getSyncConfig().syncMode !== 'nas' ? ' selected' : ''}>☁️ GAS 直連（目前運作模式）</option>
+              <option value="nas"${getSyncConfig().syncMode === 'nas' ? ' selected' : ''}>🖥️ Synology DS923+ NAS 雙向樞紐（Phase 2 預留）</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="drawer-nas-bridge-url">Synology NAS 同步端點（Tailscale URL，選填）</label>
+            <input id="drawer-nas-bridge-url" type="url" placeholder="https://ds923.tailxxxx.ts.net:8765" value="${(getSyncConfig().nasBridgeUrl || '').replace(/"/g, '&quot;')}" />
+          </div>
           <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
             <input type="checkbox" id="drawer-manual-only" ${getSyncConfig().manualOnly ? 'checked' : ''} />
             <span>📶 僅手動同步（省流量模式：不自動觸發前景同步與背景推送）</span>
@@ -636,6 +654,7 @@ function openSettingsDrawer() {
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
             <button type="button" id="drawerSyncGasBtn" class="sr-btn active">🔄 立即增量同步</button>
             <button type="button" id="drawerFullResetSyncBtn" class="sr-btn">♻️ 強制全量重置</button>
+            <button type="button" id="drawerReviewQueueBtn" class="sr-btn">🤔 待確認（有錯詢問）</button>
             <button type="button" id="drawerOpenArchiveBtn" class="sr-btn">🗑️ 垃圾桶還原</button>
             <button type="button" id="drawerViewSyncLogsBtn" class="sr-btn">📋 同步紀錄</button>
             <button type="button" id="drawerClearGasBtn" class="sr-btn">↩ 切回範本</button>
@@ -787,11 +806,52 @@ function openSettingsDrawer() {
     const bearerToken = (document.getElementById('drawer-gas-token')?.value || '').trim();
     const familyCalId = (document.getElementById('drawer-family-cal')?.value || '').trim();
     const manualOnly = Boolean(document.getElementById('drawer-manual-only')?.checked);
-    saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly });
-    return { gasUrl, bearerToken, familyCalId, manualOnly };
+    const syncMode = document.getElementById('drawer-sync-mode')?.value === 'nas' ? 'nas' : 'gas';
+    const nasBridgeUrl = (document.getElementById('drawer-nas-bridge-url')?.value || '').trim();
+    saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly, syncMode, nasBridgeUrl });
+    return { gasUrl, bearerToken, familyCalId, manualOnly, syncMode, nasBridgeUrl };
   };
 
   document.getElementById('drawer-manual-only')?.addEventListener('change', saveDrawerGasInputs, dSig);
+  document.getElementById('drawer-sync-mode')?.addEventListener('change', saveDrawerGasInputs, dSig);
+  document.getElementById('drawer-nas-bridge-url')?.addEventListener('change', saveDrawerGasInputs, dSig);
+
+  document.getElementById('drawerReviewQueueBtn')?.addEventListener('click', async () => {
+    const box = document.getElementById('drawerArchiveBox');
+    if (!box) return;
+    const rules = await getLearnedRules();
+    setLearnedRulesCache(rules);
+    const pool = [...(currentCache?.gcalEvents || []), ...(currentCache?.rollingTrips || [])];
+    const pending = pool
+      .map((ev) => ({ ev, res: classifyAndResolve(ev, { calType: ev.scope === 'private' ? 'personal' : 'family', learnedRules: rules }) }))
+      .filter((x) => x.res.needsReview);
+    box.classList.remove('hidden');
+    if (!pending.length) {
+      box.innerHTML = `<div class="muted">✅ 目前無低信心待確認事件（已沉澱 ${rules.length} 條學習規則）。</div>`;
+      return;
+    }
+    box.innerHTML = `<div style="font-weight:800;margin-bottom:6px">🤔 待確認（低信心 / 訊號衝突：${pending.length} 筆）</div>` + pending.slice(0, 15).map((x, idx) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px dashed rgba(100,116,139,0.2)">
+        <span><strong>${String(x.ev.date || '')}</strong> ${String(x.ev.title || '').replace(/</g, '&lt;')} <span class="muted">(${Math.round(x.res.confidence * 100)}% · ${x.res.reviewReason})</span></span>
+        <button type="button" class="sr-btn active v33-confirm-review-btn" data-idx="${idx}">✅ 確認並學習</button>
+      </div>`).join('');
+    box.querySelectorAll('.v33-confirm-review-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const item = pending[Number(btn.dataset.idx)];
+        if (!item) return;
+        await upsertLearnedRule({
+          fingerprint: item.res.fingerprint,
+          recurringEventId: item.ev.recurringEventId || '',
+          category: item.res.category,
+          mediaKey: item.res.mediaKey,
+          sourceEventId: item.ev.id || ''
+        });
+        setLearnedRulesCache(await getLearnedRules());
+        btn.closest('div')?.remove();
+        renderActiveTab();
+      }, dSig);
+    });
+  }, dSig);
 
   document.getElementById('drawerSyncGasBtn')?.addEventListener('click', async () => {
     const statusEl = document.getElementById('drawerGasStatus');
@@ -1392,7 +1452,8 @@ async function init() {
     [currentSettings, currentCache] = await Promise.all([
       loadSettings(),
       loadDashboardCache(),
-      ensureMediaManifestLoaded()
+      ensureMediaManifestLoaded(),
+      getLearnedRules().then((r) => setLearnedRulesCache(r)).catch(() => {})
     ]);
     currentSettings.modules = normalizeModulesConfig(currentSettings.modules);
     applySkyMode();
@@ -1860,6 +1921,22 @@ document.addEventListener('click', async (e) => {
         biSyncEngine.enqueueUpsert(updatedGcal, {
           targetCalendarKey: targetCalendarKey !== origCalKey ? targetCalendarKey : ''
         }).catch(() => {});
+      }
+
+      if (typeChanged) {
+        const fp = computeSemanticFingerprint({
+          title: document.getElementById('v25EvTitle').value.trim() || modalState.origTitle,
+          date: document.getElementById('v25EvDate').value || '',
+          time: allDay ? '全天' : document.getElementById('v25EvTime').value,
+          location: newLoc
+        });
+        await upsertLearnedRule({
+          fingerprint: fp,
+          recurringEventId: gcalHit?.recurringEventId || '',
+          category: chosenType,
+          sourceEventId: evId
+        });
+        setLearnedRulesCache(await getLearnedRules());
       }
 
       if (modalState.isCustom) {
@@ -2437,7 +2514,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v33.3 · 2026/12/29${syncStr}`;
+    const nextVer = `v33.4 · 2026/12/29${syncStr}`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }

@@ -1,5 +1,5 @@
 const DB_NAME = 'life-travel-engine-db';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const DELETED_ARCHIVE_MAX = 30;
 const DELETED_ARCHIVE_TTL_MS = 30 * 86400000;
 const SYNC_LOGS_MAX = 50;
@@ -146,6 +146,9 @@ function openDB() {
         }
         if (!db.objectStoreNames.contains('sync_logs')) {
           db.createObjectStore('sync_logs', { keyPath: 'logId', autoIncrement: true });
+        }
+        if (!db.objectStoreNames.contains('learned_rules')) {
+          db.createObjectStore('learned_rules', { keyPath: 'ruleId' });
         }
       };
       req.onblocked = () => {
@@ -454,4 +457,46 @@ export async function appendSyncLog(entry) {
 export async function getSyncLogs() {
   const rows = await getAllStore('sync_logs');
   return rows.sort((a, b) => (b.logId || 0) - (a.logId || 0));
+}
+
+/* ==================== v33.4 Learned Rules Store (P0 Learning Loop) ==================== */
+
+export async function getLearnedRules({ includeSuperseded = false } = {}) {
+  const rows = await getAllStore('learned_rules');
+  const filtered = includeSuperseded ? rows : rows.filter((r) => !r.supersededBy);
+  return filtered.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+}
+
+export async function upsertLearnedRule({ fingerprint, recurringEventId = '', category = '', mediaKey = '', label = '', sourceEventId = '' }) {
+  if (!fingerprint && !recurringEventId) return null;
+  const now = new Date().toISOString();
+  const existing = await getLearnedRules({ includeSuperseded: false });
+  const prev = existing.find((r) =>
+    (recurringEventId && r.recurringEventId && r.recurringEventId === recurringEventId)
+    || (fingerprint && r.fingerprint === fingerprint)
+  );
+  const nextRev = prev ? (Number(prev.revision || 1) + 1) : 1;
+  const ruleId = `lr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const nextRule = stripBinaryPayload({
+    ruleId,
+    fingerprint: String(fingerprint || ''),
+    recurringEventId: String(recurringEventId || ''),
+    category: String(category || ''),
+    mediaKey: String(mediaKey || ''),
+    label: String(label || ''),
+    sourceEventId: String(sourceEventId || ''),
+    revision: nextRev,
+    updatedAt: now,
+    supersededBy: ''
+  });
+  try {
+    if (prev) {
+      await putRecord('learned_rules', stripBinaryPayload({ ...prev, supersededBy: ruleId, updatedAt: now }));
+    }
+    await putRecord('learned_rules', nextRule);
+    return nextRule;
+  } catch (err) {
+    console.warn('[db] upsertLearnedRule fallback:', err?.message || err);
+    return nextRule;
+  }
 }

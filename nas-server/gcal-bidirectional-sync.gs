@@ -282,8 +282,57 @@ function doGet(e) {
   });
 }
 
+function analyzeEventSemantics_(payload) {
+  var title = String(payload.title || payload.summary || '').trim();
+  var loc = String(payload.location || '').trim();
+  var desc = String(payload.note || payload.description || '').trim();
+  var text = title + ' ' + loc + ' ' + desc;
+
+  // 若已設定 GEMINI_API_KEY 指令碼屬性，可啟用 Gemini 語意理解；未設定時自動降級為多維度語意情境評分器
+  var apiKey = getProp_('GEMINI_API_KEY', '');
+  if (apiKey && text.length > 2) {
+    try {
+      var endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent?key=' + encodeURIComponent(apiKey);
+      var prompt = 'Classify this calendar event into one category from [ground_transfer, flight, medical_prep, school_youth, lodging, themepark_ski, dining, shopping, sightseeing, personal_civic, work_meeting, social_gathering] and return strict JSON {"category":"...","confidence":0.0-1.0}: ' + text.slice(0, 260);
+      var res = UrlFetchApp.fetch(endpoint, {
+        method: 'post',
+        contentType: 'application/json',
+        muteHttpExceptions: true,
+        payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      if (res.getResponseCode() === 200) {
+        var j = JSON.parse(res.getContentText());
+        var rawTxt = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts[0].text || '';
+        var m = rawTxt.match(/\{[\s\S]*\}/);
+        if (m) {
+          var parsed = JSON.parse(m[0]);
+          if (parsed && parsed.category) {
+            var conf = Math.max(0, Math.min(1, Number(parsed.confidence || 0.85)));
+            return { category: String(parsed.category), confidence: conf, needsReview: conf < 0.75, source: 'gemini' };
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 多維度語意情境評分器（低流量離線保底，與前端 SSOT 對齊）
+  var cat = 'social_gathering';
+  var confidence = 0.58;
+  if (/(送機|接機|機場接送|黑貓|宅急便|宅配|kuroneko|yamato)/i.test(text)) { cat = 'ground_transfer'; confidence = 0.96; }
+  else if (/\b(?:BR|CI|JX|SQ|UA|NH|JL|CX)\s?\d{2,4}\b/i.test(text)) { cat = 'flight'; confidence = 0.96; }
+  else if (/(診所|醫院|牙醫|門診|成長科|clinic|dental)/i.test(text)) { cat = 'medical_prep'; confidence = 0.95; }
+  else if (/(chinese\s*class|中文課|家教|@home)/i.test(text)) { cat = 'school_youth'; confidence = 0.94; }
+  else if (/(creative\s*mentors|strings?\s*exchange|astronomy|swimming\s*squad|\bsas\b)/i.test(text)) { cat = 'school_youth'; confidence = 0.95; }
+  else if (/(willer|新幹線|hakutaka|高鐵|bus)/i.test(text)) { cat = 'ground_transfer'; confidence = 0.92; }
+  else if (/(mimaru|hotel|飯店|民宿|商旅|入住)/i.test(text)) { cat = 'lodging'; confidence = 0.90; }
+  else if (/(madarao|斑尾|snowsports|滑雪)/i.test(text)) { cat = 'themepark_ski'; confidence = 0.90; }
+  else if (/(dinner|lunch|聚餐|晚餐|燒肉|火鍋|涮涮鍋|壽喜燒)/i.test(text)) { cat = 'dining'; confidence = 0.88; }
+  return { category: cat, confidence: confidence, needsReview: confidence < 0.75, source: 'heuristic' };
+}
+
 function buildResourceFromPayload_(payload) {
   var tz = payload.timeZone || 'Asia/Taipei';
+  var sem = payload.category ? { category: String(payload.category), confidence: Number(payload.confidence || 0.99), needsReview: false } : analyzeEventSemantics_(payload);
   var resource = {
     summary: String(payload.title || '未命名行程').trim(),
     location: String(payload.location || '').trim(),
@@ -291,8 +340,10 @@ function buildResourceFromPayload_(payload) {
     extendedProperties: {
       private: {
         lte_uid: String(payload.lteUid || payload.id || ''),
-        lte_category: String(payload.category || ''),
-        lte_timezone: tz
+        lte_category: String(sem.category || ''),
+        lte_timezone: tz,
+        lte_confidence: String(sem.confidence),
+        lte_needs_review: sem.needsReview ? '1' : '0'
       }
     }
   };
@@ -404,4 +455,44 @@ function doPost(e) {
   } catch (err) {
     return jsonOut_({ ok: false, status: 500, error: String(err && (err.message || err)) });
   }
+}
+
+/**
+ * 可設定每日時間驅動觸發器（Time-driven Trigger）之定期全區間語意稽核函式
+ * 掃描過去 7 天至未來 180 天（含展開後之週期活動），記錄無語意標記與低信心待確認事件數。
+ */
+function runDailySemanticAudit() {
+  var familyId = resolveCalendarId_('family');
+  var targets = [
+    { key: 'family', id: familyId, name: 'family' },
+    { key: 'primary', id: 'primary', name: '個人' }
+  ];
+  var untagged = 0;
+  var lowConfidence = 0;
+  var total = 0;
+  for (var i = 0; i < targets.length; i++) {
+    var t = targets[i];
+    try {
+      var res = listCalendarDelta_(t.id, t.key, t.name, '#039be5', '', 7, 180, false);
+      for (var j = 0; j < res.events.length; j++) {
+        var ev = res.events[j];
+        if (ev.status === 'cancelled') continue;
+        total += 1;
+        if (!ev.lteCategory) {
+          untagged += 1;
+          var sem = analyzeEventSemantics_(ev);
+          if (sem.needsReview) lowConfidence += 1;
+        }
+      }
+    } catch (_) {}
+  }
+  var summary = {
+    auditedAt: new Date().toISOString(),
+    total: total,
+    untagged: untagged,
+    lowConfidence: lowConfidence
+  };
+  PropertiesService.getScriptProperties().setProperty('LTE_LAST_DAILY_AUDIT', JSON.stringify(summary));
+  Logger.log('[runDailySemanticAudit] ' + JSON.stringify(summary));
+  return summary;
 }

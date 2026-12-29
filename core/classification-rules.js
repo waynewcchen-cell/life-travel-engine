@@ -203,13 +203,56 @@ export const CLASSIFICATION_RULES = [
   }
 ];
 
+export const CONFIDENCE_REVIEW_THRESHOLD = 0.75;
+
 /**
- * 單一入口：依 SSOT 規則評估事件分類、配圖鍵與完整 decisionTrace
+ * 語意特徵與情境指紋萃取器（參與人｜時間脈絡｜場域｜活動核心性質）
+ * 供 P0 `learned_rules` 學習閉環與跨裝置規則合併使用。
  */
-export function classifyAndResolve(item = {}, { calType = 'family', basePath = './img/library/' } = {}) {
+export function computeSemanticFingerprint(item = {}) {
+  const title = String(item.title || item.summary || '').trim();
+  const loc = String(item.location || '').trim();
+  const text = `${title} ${loc}`.toLowerCase();
+  const tw = parseTimeWindow(item);
+
+  const actor = /\blinus\b|寶吉/.test(text) ? 'linus'
+    : /\btammy\b/.test(text) ? 'tammy'
+      : /\bwayne\b/.test(text) ? 'wayne'
+        : 'family';
+
+  const slot = !tw.valid ? 'allday'
+    : tw.mins < 12 * 60 ? 'morning'
+      : tw.mins < 15 * 60 ? 'early_afternoon'
+        : tw.mins <= 17 * 60 + 30 ? 'after_school'
+          : 'evening';
+
+  const venue = HOME_VENUE_RE.test(text) ? 'home'
+    : /\bsas\b|school|campus|pool/.test(text) ? 'campus'
+      : /機場|t[1-5]|airport|車站|站牌/.test(text) ? 'transit_hub'
+        : /診所|醫院|牙醫|clinic|hospital/.test(text) ? 'medical'
+          : 'general';
+
+  const coreTitle = title
+    .replace(/\([^)]*\)|（[^）]*）/g, '')
+    .replace(/\b\d{1,2}[:/]\d{2}\b|\b\d{4}-\d{2}-\d{2}\b/g, '')
+    .replace(/^(?:linus|tammy|wayne)\s*[:：-]\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+    .slice(0, 36);
+
+  return `${actor}|${slot}|${venue}|${coreTitle}`;
+}
+
+/**
+ * 單一入口：四層語意判讀位階（P0 人工鎖定與學習規則 → P1 語意情境理解 → P2 結構提取 → P3 低信心攔截 needsReview）
+ */
+export function classifyAndResolve(item = {}, { calType = 'family', basePath = './img/library/', learnedRules = [] } = {}) {
   const title = String(item.title || item.summary || '').trim();
   const loc = String(item.location || '').trim();
   const note = String(item.note || item.description || '').trim();
+  const fingerprint = computeSemanticFingerprint(item);
+  const recurringId = String(item.recurringEventId || '').trim();
   const ctx = {
     item,
     title,
@@ -219,7 +262,63 @@ export function classifyAndResolve(item = {}, { calType = 'family', basePath = '
     tw: parseTimeWindow(item)
   };
 
+  // === P0: 人工定案（extendedProperties.private）與 learned_rules（含 recurringEventId 系列繼承） ===
+  if (item.lteCategory && item.lteConfidence && Number(item.lteConfidence) >= 0.99) {
+    const mk = item.lteMediaKey || 'milestone-reminder.webp';
+    return {
+      category: item.lteCategory,
+      mediaKey: mk,
+      image: `${basePath}${mk}`,
+      confidence: 1.0,
+      needsReview: false,
+      reviewReason: '',
+      fingerprint,
+      isFallback: false,
+      decisionTrace: {
+        layer: 'P0',
+        matchedRuleId: 'P0_EXTENDED_PROP_LOCK',
+        priority: 0,
+        excludedBy: [],
+        mediaKey: mk,
+        confidence: 1.0,
+        fallbackUsed: false
+      }
+    };
+  }
+
+  if (Array.isArray(learnedRules) && learnedRules.length > 0) {
+    const activeRules = learnedRules.filter((r) => r && !r.supersededBy);
+    const hitRule = activeRules.find((r) =>
+      (recurringId && r.recurringEventId && r.recurringEventId === recurringId)
+      || (r.fingerprint && r.fingerprint === fingerprint)
+    );
+    if (hitRule) {
+      const mk = hitRule.mediaKey || 'milestone-reminder.webp';
+      return {
+        category: hitRule.category || 'social_gathering',
+        mediaKey: mk,
+        image: mk.startsWith('./') || mk.startsWith('http') ? mk : `${basePath}${mk}`,
+        confidence: 0.99,
+        needsReview: false,
+        reviewReason: '',
+        fingerprint,
+        isFallback: false,
+        decisionTrace: {
+          layer: 'P0',
+          matchedRuleId: `P0_LEARNED:${hitRule.ruleId}@r${hitRule.revision || 1}`,
+          priority: 1,
+          excludedBy: [],
+          mediaKey: mk,
+          confidence: 0.99,
+          fallbackUsed: false
+        }
+      };
+    }
+  }
+
+  // === P1: 語意情境與多維度活動內涵評分（嚴格互斥優先級） ===
   const excludedBy = [];
+  const matchedCandidates = [];
   for (const rule of CLASSIFICATION_RULES) {
     const excludeReason = rule.exclude ? rule.exclude(ctx) : '';
     if (excludeReason) {
@@ -227,36 +326,62 @@ export function classifyAndResolve(item = {}, { calType = 'family', basePath = '
       continue;
     }
     if (rule.match(ctx)) {
-      const mediaKey = rule.resolveMedia(ctx);
-      return {
-        category: rule.category,
-        mediaKey,
-        image: `${basePath}${mediaKey}`,
-        isFallback: false,
-        decisionTrace: {
-          matchedRuleId: rule.id,
-          priority: rule.priority,
-          excludedBy,
-          mediaKey,
-          fallbackChain: rule.fallbackChain,
-          fallbackUsed: false
-        }
-      };
+      matchedCandidates.push(rule);
     }
   }
 
+  if (matchedCandidates.length > 0) {
+    const winner = matchedCandidates[0];
+    const mediaKey = winner.resolveMedia(ctx);
+    // 若同時命中多個互斥領域（非同類），酌降信心分數；若低於門檻則標記 needsReview
+    const distinctCats = [...new Set(matchedCandidates.map((r) => r.category))];
+    const hasConflict = distinctCats.length > 1 && winner.priority >= 90;
+    const confidence = hasConflict ? 0.68 : (winner.priority <= 80 ? 0.96 : 0.88);
+    const needsReview = confidence < CONFIDENCE_REVIEW_THRESHOLD;
+    return {
+      category: winner.category,
+      mediaKey,
+      image: `${basePath}${mediaKey}`,
+      confidence,
+      needsReview,
+      reviewReason: needsReview ? `訊號衝突（同時命中 ${distinctCats.join(' / ')}）` : '',
+      fingerprint,
+      isFallback: false,
+      decisionTrace: {
+        layer: needsReview ? 'P3' : 'P1',
+        matchedRuleId: winner.id,
+        priority: winner.priority,
+        excludedBy,
+        mediaKey,
+        confidence,
+        fallbackChain: winner.fallbackChain,
+        fallbackUsed: false
+      }
+    };
+  }
+
+  // === P3: 兜底與低信心主動攔截（needsReview） ===
   const fbCat = calType === 'personal' ? 'personal_civic' : 'social_gathering';
   const fbMedia = calType === 'personal' ? 'milestone-reminder.webp' : 'social-group-dinner.webp';
+  const isKnownBenignAllDay = /break|holiday|christmas|off\b|休假|聚會|來訪/i.test(ctx.text);
+  const confidence = isKnownBenignAllDay ? 0.78 : 0.55;
+  const needsReview = confidence < CONFIDENCE_REVIEW_THRESHOLD;
   return {
     category: fbCat,
     mediaKey: fbMedia,
     image: `${basePath}${fbMedia}`,
+    confidence,
+    needsReview,
+    reviewReason: needsReview ? '未命中明確語意規則（低信心待確認）' : '',
+    fingerprint,
     isFallback: true,
     decisionTrace: {
+      layer: needsReview ? 'P3' : 'P1',
       matchedRuleId: 'R99_FALLBACK',
       priority: 999,
       excludedBy,
       mediaKey: fbMedia,
+      confidence,
       fallbackChain: [fbMedia],
       fallbackUsed: true
     }

@@ -1,7 +1,15 @@
 import { classifyAndResolve } from './classification-rules.js';
 
+let _learnedRulesCache = [];
+export function setLearnedRulesCache(rules = []) {
+  _learnedRulesCache = Array.isArray(rules) ? rules : [];
+}
+export function getLearnedRulesCache() {
+  return _learnedRulesCache;
+}
+
 export const MEDIA_LEARN_KEY = 'life_media_learning_v1';
-export const MEDIA_MANIFEST_URL = './data/media-manifest.json?v=33.3';
+export const MEDIA_MANIFEST_URL = './data/media-manifest.json?v=33.4';
 export const MANAGED_CAL_IDS_KEY = 'life_managed_cal_ids_v1';
 
 export function loadManagedCalendarIds() {
@@ -550,8 +558,8 @@ export function resolveMediaMatch(item = {}, calType = 'family') {
       fallbackUsed: !match
     };
   } else {
-    // SSOT Pipeline: delegate classification & priority guardrails to core/classification-rules.js
-    const ssot = classifyAndResolve(item, { calType, basePath: manifest?.basePath || './img/library/' });
+    // SSOT Pipeline: delegate 4-layer semantic classification (P0 learned_rules -> P1 semantic -> P3 needsReview)
+    const ssot = classifyAndResolve(item, { calType, basePath: manifest?.basePath || './img/library/', learnedRules: _learnedRulesCache });
     decisionTrace = ssot.decisionTrace;
     if (!ssot.isFallback && ssot.decisionTrace.priority <= 80) {
       // High-priority mutually exclusive rules (Airport Transfer, Courier, Flight, Car, Medical, Home Tutoring, SAS CCA, Transit)

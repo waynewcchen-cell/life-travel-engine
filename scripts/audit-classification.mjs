@@ -122,6 +122,8 @@ function runAudit() {
   const categoryCounts = {};
   const violations = [];
   let fallbackCount = 0;
+  let needsReviewCount = 0;
+  let untaggedCount = 0;
 
   for (const ev of events) {
     const res = classifyAndResolve(ev, { calType: ev.scope === 'private' ? 'personal' : 'family' });
@@ -129,6 +131,8 @@ function runAudit() {
     ruleCounts[ruleId] = (ruleCounts[ruleId] || 0) + 1;
     categoryCounts[res.category] = (categoryCounts[res.category] || 0) + 1;
     if (res.isFallback) fallbackCount += 1;
+    if (res.needsReview) needsReviewCount += 1;
+    if (!ev.lteCategory && !ev.category) untaggedCount += 1;
 
     const text = `${ev.title || ev.summary || ''} ${ev.location || ''} ${ev.note || ev.description || ''}`;
     const titleLoc = `${ev.title || ev.summary || ''} ${ev.location || ''}`;
@@ -172,6 +176,8 @@ function runAudit() {
     totalEventsAudited: total,
     fallbackCount,
     fallbackRatePct: fallbackRate,
+    needsReviewCount,
+    untaggedCount,
     violationCount: allViolations.length,
     status: allViolations.length === 0 ? 'PASS' : 'FAIL',
     ruleCounts,
