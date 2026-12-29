@@ -1,5 +1,34 @@
 const DB_NAME = 'life-travel-engine-db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
+const DELETED_ARCHIVE_MAX = 30;
+const DELETED_ARCHIVE_TTL_MS = 30 * 86400000;
+const SYNC_LOGS_MAX = 50;
+
+/**
+ * 嚴禁將 Base64 圖片或二進位 Blob 存入輕量狀態樹（State Footprint < 1MB）
+ */
+export function stripBinaryPayload(value) {
+  if (value === null || value === undefined) return value;
+  if (typeof Blob !== 'undefined' && value instanceof Blob) return '';
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return '';
+  if (typeof value === 'string') {
+    if (/^data:(?:image\/[^;]+|audio\/[^;]+|video\/[^;]+|application\/octet-stream);base64,/i.test(value)) {
+      return '';
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(stripBinaryPayload);
+  }
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = stripBinaryPayload(v);
+    }
+    return out;
+  }
+  return value;
+}
 
 export const DEFAULT_MODULE_CONFIG = {
   daily: {
@@ -105,6 +134,18 @@ function openDB() {
         }
         if (!db.objectStoreNames.contains('pendingOps')) {
           db.createObjectStore('pendingOps', { keyPath: 'opId', autoIncrement: true });
+        }
+        if (!db.objectStoreNames.contains('events_base')) {
+          db.createObjectStore('events_base', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('sync_outbox')) {
+          db.createObjectStore('sync_outbox', { keyPath: 'eventId' });
+        }
+        if (!db.objectStoreNames.contains('deleted_archive')) {
+          db.createObjectStore('deleted_archive', { keyPath: 'archiveId' });
+        }
+        if (!db.objectStoreNames.contains('sync_logs')) {
+          db.createObjectStore('sync_logs', { keyPath: 'logId', autoIncrement: true });
         }
       };
       req.onblocked = () => {
@@ -240,4 +281,177 @@ export async function listPendingOps() {
     req.onsuccess = () => resolve(req.result || []);
     req.onerror = () => reject(req.error);
   });
+}
+
+/* ==================== v33.0 Bidirectional Sync Lightweight Stores ==================== */
+
+async function getAllStore(storeName) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[db] getAll fallback:', storeName, err?.message || err);
+    return [];
+  }
+}
+
+async function deleteStoreKey(storeName, key) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const req = tx.objectStore(storeName).delete(key);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (err) {
+    console.warn('[db] delete fallback:', storeName, key, err?.message || err);
+    return false;
+  }
+}
+
+async function clearStore(storeName) {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const req = tx.objectStore(storeName).clear();
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function getAllBaseEvents() {
+  return getAllStore('events_base');
+}
+
+export async function putBaseEvent(ev) {
+  if (!ev || !ev.id) return false;
+  try {
+    await putRecord('events_base', stripBinaryPayload(ev));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteBaseEvent(id) {
+  return deleteStoreKey('events_base', id);
+}
+
+export async function replaceAllBaseEvents(events = []) {
+  await clearStore('events_base');
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('events_base', 'readwrite');
+      const store = tx.objectStore('events_base');
+      for (const ev of events) {
+        if (ev && ev.id) store.put(stripBinaryPayload(ev));
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (err) {
+    console.warn('[db] replaceAllBaseEvents fallback:', err?.message || err);
+  }
+}
+
+export async function getOutboxItems() {
+  return getAllStore('sync_outbox');
+}
+
+export async function putOutboxItem(item) {
+  if (!item || !item.eventId) return false;
+  try {
+    await putRecord('sync_outbox', stripBinaryPayload({
+      ...item,
+      updatedAt: new Date().toISOString()
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function removeOutboxItem(eventId) {
+  return deleteStoreKey('sync_outbox', eventId);
+}
+
+export async function getDeletedArchive() {
+  const rows = await getAllStore('deleted_archive');
+  return rows.sort((a, b) => (b.deletedAtMs || 0) - (a.deletedAtMs || 0));
+}
+
+export async function addDeletedArchive(entry) {
+  const now = Date.now();
+  const record = stripBinaryPayload({
+    archiveId: entry.archiveId || `del-${now}-${Math.random().toString(36).slice(2, 6)}`,
+    deletedAt: new Date(now).toISOString(),
+    deletedAtMs: now,
+    ...entry
+  });
+  try {
+    await putRecord('deleted_archive', record);
+    await pruneDeletedArchive();
+  } catch (err) {
+    console.warn('[db] addDeletedArchive fallback:', err?.message || err);
+  }
+  return record;
+}
+
+export async function removeDeletedArchive(archiveId) {
+  return deleteStoreKey('deleted_archive', archiveId);
+}
+
+export async function pruneDeletedArchive() {
+  const rows = await getDeletedArchive();
+  const cutoff = Date.now() - DELETED_ARCHIVE_TTL_MS;
+  const toDelete = [];
+  rows.forEach((row, idx) => {
+    if (idx >= DELETED_ARCHIVE_MAX || (row.deletedAtMs && row.deletedAtMs < cutoff)) {
+      toDelete.push(row.archiveId);
+    }
+  });
+  for (const id of toDelete) {
+    await deleteStoreKey('deleted_archive', id);
+  }
+}
+
+export async function appendSyncLog(entry) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('sync_logs', 'readwrite');
+      tx.objectStore('sync_logs').add(stripBinaryPayload({
+        ts: new Date().toISOString(),
+        ...entry
+      }));
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+    const logs = await getAllStore('sync_logs');
+    if (logs.length > SYNC_LOGS_MAX) {
+      logs.sort((a, b) => (a.logId || 0) - (b.logId || 0));
+      const excess = logs.slice(0, logs.length - SYNC_LOGS_MAX);
+      for (const old of excess) {
+        await deleteStoreKey('sync_logs', old.logId);
+      }
+    }
+  } catch (err) {
+    console.warn('[db] appendSyncLog fallback:', err?.message || err);
+  }
+}
+
+export async function getSyncLogs() {
+  const rows = await getAllStore('sync_logs');
+  return rows.sort((a, b) => (b.logId || 0) - (a.logId || 0));
 }

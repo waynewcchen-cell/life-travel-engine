@@ -3,8 +3,22 @@ import {
   saveSettings,
   loadDashboardCache,
   saveDashboardCache,
-  enqueuePendingOp
+  enqueuePendingOp,
+  getDeletedArchive,
+  getSyncLogs,
+  removeOutboxItem
 } from './db.js';
+import {
+  GasCalendarProvider,
+  NasBidirectionalProvider,
+  createBidirectionalSyncEngine,
+  getSyncConfig,
+  saveSyncConfig,
+  resetSyncTokens,
+  computeEventDiff,
+  DEFAULT_FAMILY_CALENDAR_ID,
+  SUPPORTED_TIMEZONES
+} from './core/sync-engine.js';
 import {
   parseAirportTransfer,
   isAirportTransferEvent,
@@ -333,12 +347,172 @@ function renderActiveTab() {
   applyLayoutPrefs();
 }
 
+let drawerAc = null;
+let conflictAc = null;
+let undoToastTimer = null;
+
+function revokeBlobImagesIn(rootEl) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll('img[src^="blob:"]').forEach((img) => {
+    try { URL.revokeObjectURL(img.src); } catch {}
+    img.removeAttribute('src');
+  });
+}
+
 function closeSettingsDrawer() {
+  if (drawerAc) {
+    drawerAc.abort();
+    drawerAc = null;
+  }
+  revokeBlobImagesIn(el.settingsDrawer);
   el.settingsDrawer.classList.add('hidden');
+  el.settingsDrawer.innerHTML = '';
   document.getElementById('settingsBackdrop')?.classList.add('hidden');
   document.body.classList.remove('drawer-open');
   document.querySelectorAll('.info-tip-pop').forEach((n) => n.remove());
 }
+
+function showUndoDeleteToast(archive, onRestored) {
+  let toast = document.getElementById('v33UndoToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'v33UndoToast';
+    toast.className = 'v33-undo-toast hidden';
+    document.body.appendChild(toast);
+  }
+  if (undoToastTimer) clearTimeout(undoToastTimer);
+  const title = archive?.snapshot?.title || '行程事件';
+  toast.innerHTML = `<span>🗑️ 已刪除「${String(title).replace(/</g, '&lt;')}」（已存垃圾桶）</span><button type="button" id="v33UndoToastBtn" class="sr-btn active">↩ 復原</button>`;
+  toast.classList.remove('hidden');
+  const btn = document.getElementById('v33UndoToastBtn');
+  if (btn) {
+    btn.onclick = async () => {
+      if (undoToastTimer) clearTimeout(undoToastTimer);
+      toast.classList.add('hidden');
+      toast.innerHTML = '';
+      const res = await biSyncEngine.restoreFromArchive(archive.archiveId);
+      if (res.ok && res.event) {
+        onRestored?.(res.event);
+      }
+    };
+  }
+  undoToastTimer = setTimeout(() => {
+    toast.classList.add('hidden');
+    toast.innerHTML = '';
+  }, 10000);
+}
+
+function closeConflictModal() {
+  if (conflictAc) {
+    conflictAc.abort();
+    conflictAc = null;
+  }
+  const wrap = document.getElementById('v33ConflictModalBackdrop');
+  if (wrap) {
+    wrap.classList.add('hidden');
+    const body = wrap.querySelector('.v33-conflict-body');
+    if (body) body.innerHTML = '';
+  }
+}
+
+function openConflictModal({ outboxItem, localEvent, remoteEvent }) {
+  let wrap = document.getElementById('v33ConflictModalBackdrop');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'v33ConflictModalBackdrop';
+    wrap.className = 'v25-modal-backdrop hidden';
+    wrap.innerHTML = `
+      <div class="v25-modal v33-conflict-modal" role="dialog" aria-label="3-Way Merge 同步衝突比對">
+        <div class="v25-modal-head">
+          <strong>⚠️ 偵測到 Google 日曆同步衝突（409）</strong>
+          <button type="button" id="v33CloseConflict" class="icon-btn" aria-label="關閉">✕</button>
+        </div>
+        <div class="v33-conflict-body"></div>
+      </div>`;
+    document.body.appendChild(wrap);
+  }
+  if (conflictAc) conflictAc.abort();
+  conflictAc = new AbortController();
+  const { signal } = conflictAc;
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const diffs = computeEventDiff({}, localEvent, remoteEvent);
+  const rowsHtml = diffs.length
+    ? diffs.map((d) => `<tr><td><strong>${esc(d.label)}</strong></td><td>${esc(d.local)}</td><td>${esc(d.remote)}</td></tr>`).join('')
+    : '<tr><td colspan="3">內容一致，僅 etag 版本已更新。</td></tr>';
+
+  const body = wrap.querySelector('.v33-conflict-body');
+  body.innerHTML = `
+    <p class="muted" style="font-size:12px;margin:0 0 8px">遠端 Google 日曆在此期間已被其他裝置修改，請選擇合併方式：</p>
+    <table class="v33-diff-tbl">
+      <thead><tr><th>欄位</th><th>📱 本機版本</th><th>☁️ Google 日曆</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+      <button type="button" id="v33KeepLocalBtn" class="sr-btn active">📱 保留本機（覆寫雲端）</button>
+      <button type="button" id="v33TakeRemoteBtn" class="sr-btn">☁️ 採用日曆</button>
+      <button type="button" id="v33KeepBothBtn" class="sr-btn">📑 保留兩者</button>
+    </div>`;
+
+  wrap.classList.remove('hidden');
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) closeConflictModal(); }, { signal });
+  document.getElementById('v33CloseConflict')?.addEventListener('click', closeConflictModal, { signal });
+
+  document.getElementById('v33KeepLocalBtn')?.addEventListener('click', async () => {
+    closeConflictModal();
+    await biSyncEngine.enqueueUpsert({ ...localEvent, etag: remoteEvent.etag }, {
+      targetCalendarKey: outboxItem?.targetCalendarKey || '',
+      forceOverwrite: true
+    });
+    await biSyncEngine.flushOutbox();
+  }, { signal });
+
+  document.getElementById('v33TakeRemoteBtn')?.addEventListener('click', async () => {
+    closeConflictModal();
+    if (outboxItem?.eventId) await removeOutboxItem(outboxItem.eventId);
+    const list = Array.isArray(currentCache.gcalEvents) ? [...currentCache.gcalEvents] : [];
+    const idx = list.findIndex((e) => e.id === remoteEvent.id || e.gcalId === remoteEvent.id);
+    if (idx >= 0) list[idx] = remoteEvent;
+    else list.push(remoteEvent);
+    currentCache.gcalEvents = list;
+    await saveDashboardCache(currentCache);
+    renderActiveTab();
+  }, { signal });
+
+  document.getElementById('v33KeepBothBtn')?.addEventListener('click', async () => {
+    closeConflictModal();
+    if (outboxItem?.eventId) await removeOutboxItem(outboxItem.eventId);
+    const copy = {
+      ...localEvent,
+      id: `lte-copy-${Date.now()}`,
+      gcalId: '',
+      etag: '',
+      title: `${localEvent.title || '未命名'}（本機副本）`
+    };
+    await biSyncEngine.enqueueUpsert(copy);
+    await biSyncEngine.flushOutbox();
+  }, { signal });
+}
+
+const gasSyncProvider = new GasCalendarProvider(getSyncConfig);
+const nasBiSyncProvider = new NasBidirectionalProvider(() => ({ nasUrl: currentSettings?.nasUrl || '' }));
+window.__nasBiSyncProvider = nasBiSyncProvider;
+
+const biSyncEngine = createBidirectionalSyncEngine({
+  provider: gasSyncProvider,
+  onEventsMerged: async (mergedEvents, pullRes) => {
+    if (!currentCache) return;
+    currentCache.gcalEvents = mergedEvents;
+    currentCache.gcalUpdatedAt = pullRes?.generatedAt || new Date().toISOString();
+    if (pullRes?.calendars) currentCache.gcalCalendars = pullRes.calendars;
+    if (pullRes?.version) currentCache.gcalScriptVersion = pullRes.version;
+    await saveDashboardCache(currentCache);
+    setStatusBadge('fresh', `雙向同步 · ${mergedEvents.length} 筆`);
+    renderActiveTab();
+  },
+  onConflict: (conflictInfo) => openConflictModal(conflictInfo),
+  onStatusChange: (state, msg) => setStatusBadge(state, msg)
+});
+window.__biSyncEngine = biSyncEngine;
 
 function showFloatingTooltip(anchorEl, text) {
   document.querySelectorAll('.info-tip-pop').forEach((n) => n.remove());
@@ -440,25 +614,38 @@ function openSettingsDrawer() {
 
       ${treeHtml}
 
-      <details class="settings-group" style="padding:10px 12px;background:rgba(2,132,199,0.06);border-radius:16px;border:1px solid rgba(2,132,199,0.22)">
-        <summary style="cursor:pointer;font-size:12.5px;font-weight:800">📅 Google 行事曆單向同步（Apps Script 測試）</summary>
+      <details class="settings-group" open style="padding:10px 12px;background:rgba(2,132,199,0.06);border-radius:16px;border:1px solid rgba(2,132,199,0.22)">
+        <summary style="cursor:pointer;font-size:12.5px;font-weight:800">📅 Google 行事曆雙向同步（v33.0 省流量架構）</summary>
         <div style="display:grid;gap:8px;margin-top:10px">
           <div class="setting-row">
-            <label for="drawer-gas-url">Apps Script 單向讀取網址（唯讀不改原日曆）</label>
-            <input id="drawer-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${(localStorage.getItem('life_gcal_gas_url') || DEFAULT_GCAL_GAS_URL).replace(/"/g, '&quot;')}" />
+            <label for="drawer-gas-url">Apps Script /exec 網址（支援 v4 雙向 syncToken）</label>
+            <input id="drawer-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${(getSyncConfig().gasUrl || DEFAULT_GCAL_GAS_URL).replace(/"/g, '&quot;')}" />
           </div>
+          <div class="setting-row">
+            <label for="drawer-gas-token">Bearer Token（對應 GAS 指令碼屬性 LTE_SYNC_TOKEN）</label>
+            <input id="drawer-gas-token" type="password" placeholder="留空則僅相容無 Token 舊版 GAS" value="${getSyncConfig().bearerToken.replace(/"/g, '&quot;')}" />
+          </div>
+          <div class="setting-row">
+            <label for="drawer-family-cal">家庭共用日曆 ID（family）</label>
+            <input id="drawer-family-cal" type="text" value="${(getSyncConfig().familyCalId || DEFAULT_FAMILY_CALENDAR_ID).replace(/"/g, '&quot;')}" />
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
+            <input type="checkbox" id="drawer-manual-only" ${getSyncConfig().manualOnly ? 'checked' : ''} />
+            <span>📶 僅手動同步（省流量模式：不自動觸發前景同步與背景推送）</span>
+          </label>
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-            <button type="button" id="drawerSyncGasBtn" class="sr-btn active">🔄 立即單向同步</button>
-            <button type="button" id="drawerClearGasBtn" class="sr-btn">↩ 切回範本行程</button>
+            <button type="button" id="drawerSyncGasBtn" class="sr-btn active">🔄 立即增量同步</button>
+            <button type="button" id="drawerFullResetSyncBtn" class="sr-btn">♻️ 強制全量重置</button>
+            <button type="button" id="drawerOpenArchiveBtn" class="sr-btn">🗑️ 垃圾桶還原</button>
+            <button type="button" id="drawerViewSyncLogsBtn" class="sr-btn">📋 同步紀錄</button>
+            <button type="button" id="drawerClearGasBtn" class="sr-btn">↩ 切回範本</button>
           </div>
+          <div id="drawerArchiveBox" class="hidden" style="font-size:11.5px;padding:8px;border-radius:10px;background:rgba(15,23,42,0.06)"></div>
           <div id="drawerGasStatus" class="mono muted" style="font-size:11px;line-height:1.5">
             ${Array.isArray(currentCache.gcalEvents) && currentCache.gcalEvents.length
-              ? `🟢 已匯入 ${currentCache.gcalEvents.length} 筆真實行事曆 · ${currentCache.gcalUpdatedAt ? new Date(currentCache.gcalUpdatedAt).toLocaleTimeString('zh-TW') : ''}`
+              ? `🟢 已同步 ${currentCache.gcalEvents.length} 筆行事曆（v${currentCache.gcalScriptVersion || 1}）· ${currentCache.gcalUpdatedAt ? new Date(currentCache.gcalUpdatedAt).toLocaleTimeString('zh-TW') : ''}`
                 + (Array.isArray(currentCache.gcalCalendars) && currentCache.gcalCalendars.length
-                  ? `<br>📚 已同步日曆：${currentCache.gcalCalendars.map((c) => `${c.name}(${c.count})`).join('、')}`
-                  : '')
-                + (currentCache.gcalScriptVersion && currentCache.gcalScriptVersion < 2
-                  ? '<br><span style="color:#d97706">⚠️ 偵測到線上 Apps Script 仍為舊版（僅同步主日曆），請將新版 nas-server/gcal-readonly-sync.gs 貼入 Apps Script 並重新部署以同步全部日曆。</span>'
+                  ? `<br>📚 日曆：${currentCache.gcalCalendars.map((c) => `${c.name}(${c.count ?? 0}${c.incremental ? '·增量' : ''})`).join('、')}`
                   : '')
               : '⚪ 尚未同步（目前顯示測試範本行程）'}
           </div>
@@ -517,11 +704,15 @@ function openSettingsDrawer() {
       <button id="save-drawer-btn" class="btn-primary" type="button" style="margin-top:8px">✅ 確認並關閉設定</button>
     </div>
   `;
+  if (drawerAc) drawerAc.abort();
+  drawerAc = new AbortController();
+  const dSig = { signal: drawerAc.signal };
+
   el.settingsDrawer.classList.remove('hidden');
   document.getElementById('settingsBackdrop')?.classList.remove('hidden');
   document.body.classList.add('drawer-open');
 
-  document.getElementById('close-drawer-btn').onclick = closeSettingsDrawer;
+  document.getElementById('close-drawer-btn')?.addEventListener('click', closeSettingsDrawer, dSig);
   const backdrop = document.getElementById('settingsBackdrop');
   if (backdrop) backdrop.onclick = closeSettingsDrawer;
 
@@ -534,7 +725,7 @@ function openSettingsDrawer() {
       else cur.delete(name);
       saveManagedCalendarIds(Array.from(cur));
       renderActiveTab();
-    });
+    }, dSig);
   });
 
   el.settingsDrawer.querySelectorAll('.info-tip-btn').forEach((btn) => {
@@ -591,30 +782,87 @@ function openSettingsDrawer() {
     openSettingsDrawer();
     renderActiveTab();
   });
+  const saveDrawerGasInputs = () => {
+    const gasUrl = (document.getElementById('drawer-gas-url')?.value || '').trim();
+    const bearerToken = (document.getElementById('drawer-gas-token')?.value || '').trim();
+    const familyCalId = (document.getElementById('drawer-family-cal')?.value || '').trim();
+    const manualOnly = Boolean(document.getElementById('drawer-manual-only')?.checked);
+    saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly });
+    return { gasUrl, bearerToken, familyCalId, manualOnly };
+  };
+
+  document.getElementById('drawer-manual-only')?.addEventListener('change', saveDrawerGasInputs, dSig);
+
   document.getElementById('drawerSyncGasBtn')?.addEventListener('click', async () => {
-    const urlInput = document.getElementById('drawer-gas-url');
     const statusEl = document.getElementById('drawerGasStatus');
-    const gasUrl = (urlInput?.value || '').trim();
+    const { gasUrl } = saveDrawerGasInputs();
     if (!gasUrl) {
       if (statusEl) statusEl.textContent = '⚠️ 請先貼上 Apps Script /exec 網址';
       return;
     }
-    localStorage.setItem('life_gcal_gas_url', gasUrl);
     localStorage.removeItem('life_gcal_use_demo');
-    if (statusEl) statusEl.textContent = '⏳ 正在單向讀取全部 Google 行事曆（過去 7 天～未來 180 天）…';
+    if (statusEl) statusEl.textContent = '⏳ 正在執行雙向增量同步（syncToken）…';
     const res = await syncGoogleCalendar({ force: true, gasUrlOverride: gasUrl });
     if (res.ok) {
       const calHint = Array.isArray(res.calendars) && res.calendars.length
-        ? `<br>📚 已同步日曆：${res.calendars.map((c) => `${c.name}(${c.count})`).join('、')}`
+        ? `<br>📚 已同步日曆：${res.calendars.map((c) => `${c.name}(${c.count ?? 0}${c.incremental ? '·增量' : ''})`).join('、')}`
         : '';
-      const vHint = res.scriptVersion < 2
-        ? '<br><span style="color:#d97706">⚠️ 線上 Apps Script 仍為舊版（僅同步主日曆），請更新部署 nas-server/gcal-readonly-sync.gs (v3) 以讀取全部日曆。</span>'
-        : '';
-      if (statusEl) statusEl.innerHTML = `🟢 同步成功！共匯入 ${res.events.length} 筆行程（未更動原日曆）${calHint}${vHint}`;
+      if (statusEl) statusEl.innerHTML = `🟢 同步成功！目前共 ${(res.mergedEvents || res.events || []).length} 筆行程${calHint}`;
     } else {
-      if (statusEl) statusEl.textContent = `❌ 讀取失敗（${res.reason}），請確認部署權限設為「所有人」`;
+      if (statusEl) statusEl.textContent = `❌ 同步失敗（${res.reason}），請確認 GAS 部署權限與 Bearer Token`;
     }
-  });
+  }, dSig);
+
+  document.getElementById('drawerFullResetSyncBtn')?.addEventListener('click', async () => {
+    const statusEl = document.getElementById('drawerGasStatus');
+    saveDrawerGasInputs();
+    resetSyncTokens();
+    if (statusEl) statusEl.textContent = '♻️ 已重置 syncToken，正在重新全量同步…';
+    const res = await syncGoogleCalendar({ force: true, forceFull: true });
+    if (statusEl) statusEl.textContent = res.ok ? `🟢 全量同步完成（${(res.mergedEvents || res.events || []).length} 筆）` : `❌ 全量同步失敗（${res.reason}）`;
+  }, dSig);
+
+  document.getElementById('drawerOpenArchiveBtn')?.addEventListener('click', async () => {
+    const box = document.getElementById('drawerArchiveBox');
+    if (!box) return;
+    const rows = await getDeletedArchive();
+    box.classList.remove('hidden');
+    if (!rows.length) {
+      box.innerHTML = '<div class="muted">🗑️ 垃圾桶目前為空（最多保留 30 筆／30 天）。</div>';
+      return;
+    }
+    box.innerHTML = `<div style="font-weight:800;margin-bottom:6px">🗑️ 近期刪除紀錄（${rows.length}/30）</div>` + rows.map((r) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px dashed rgba(100,116,139,0.2)">
+        <span>${String(r.snapshot?.date || '')} ${String(r.snapshot?.title || '未命名').replace(/</g, '&lt;')}</span>
+        <button type="button" class="sr-btn active v33-restore-arch-btn" data-arch-id="${r.archiveId}">↩ 還原</button>
+      </div>`).join('');
+    box.querySelectorAll('.v33-restore-arch-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const res = await biSyncEngine.restoreFromArchive(btn.dataset.archId);
+        if (res.ok && res.event) {
+          currentCache.gcalEvents = [...(currentCache.gcalEvents || []), res.event];
+          await saveDashboardCache(currentCache);
+          renderActiveTab();
+          btn.closest('div')?.remove();
+        }
+      }, dSig);
+    });
+  }, dSig);
+
+  document.getElementById('drawerViewSyncLogsBtn')?.addEventListener('click', async () => {
+    const box = document.getElementById('drawerArchiveBox');
+    if (!box) return;
+    const logs = await getSyncLogs();
+    box.classList.remove('hidden');
+    if (!logs.length) {
+      box.innerHTML = '<div class="muted">📋 尚無同步紀錄（最多保留 50 筆）。</div>';
+      return;
+    }
+    box.innerHTML = `<div style="font-weight:800;margin-bottom:6px">📋 同步紀錄（最新 ${Math.min(12, logs.length)} / ${logs.length} 筆）</div>` + logs.slice(0, 12).map((l) => `
+      <div class="mono" style="font-size:10.5px;padding:2px 0;border-bottom:1px dashed rgba(100,116,139,0.16)">
+        ${String(l.ts || '').slice(11, 19)} [${l.dir || ''}/${l.op || (l.incremental ? 'delta' : 'full')}] ${l.ok === false ? '❌ ' + (l.error || '') : '✅ ' + (l.title || `${l.deltaCount ?? 0}筆`)}
+      </div>`).join('');
+  }, dSig);
   document.getElementById('drawerClearGasBtn')?.addEventListener('click', async () => {
     localStorage.setItem('life_gcal_use_demo', '1');
     currentCache.gcalEvents = [];
@@ -726,7 +974,7 @@ function updateSnapshotBadgeLabel() {
   }
 }
 
-async function syncGoogleCalendar({ force = false, gasUrlOverride = '' } = {}) {
+async function syncGoogleCalendar({ force = false, forceFull = false, gasUrlOverride = '' } = {}) {
   if (localStorage.getItem('life_gcal_use_demo') === '1' && !gasUrlOverride) {
     return { ok: false, reason: 'DEMO_MODE', events: [] };
   }
@@ -735,8 +983,22 @@ async function syncGoogleCalendar({ force = false, gasUrlOverride = '' } = {}) {
     setStatusBadge('offline', window.__tripSnapshotAt ? `離線快照 · ${new Date(window.__tripSnapshotAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}` : '離線快取');
     return { ok: false, reason: 'OFFLINE', events: [], snapshotFallback: true };
   }
-  const gasUrl = (gasUrlOverride || localStorage.getItem('life_gcal_gas_url') || DEFAULT_GCAL_GAS_URL).trim();
+  if (gasUrlOverride) saveSyncConfig({ gasUrl: gasUrlOverride });
+  const cfg = getSyncConfig();
+  const gasUrl = (cfg.gasUrl || DEFAULT_GCAL_GAS_URL).trim();
   if (!gasUrl) return { ok: false, reason: 'NO_GAS_URL', events: [] };
+  if (!force && cfg.manualOnly) {
+    return { ok: false, skipped: true, reason: 'MANUAL_ONLY', events: currentCache?.gcalEvents || [] };
+  }
+
+  // 優先使用 v33.0 雙向增量同步引擎（syncToken）；若遠端為舊版 v3 唯讀 GAS 則自動相容回退
+  if (cfg.gasUrl) {
+    const biRes = await biSyncEngine.syncNow({ readonly: isReadOnlyMode(), force, forceFull });
+    if (biRes && biRes.ok && !biRes.throttled) {
+      return biRes;
+    }
+  }
+
   const lastTs = currentCache?.gcalUpdatedAt ? Date.parse(currentCache.gcalUpdatedAt) : 0;
   const hasCached = Array.isArray(currentCache?.gcalEvents) && currentCache.gcalEvents.length > 0;
   if (!force && hasCached && (Date.now() - lastTs < 180000)) {
@@ -1011,16 +1273,40 @@ function bindGlobalEvents() {
 
     const trashBtn = e.target.closest('.action-trash-btn');
     if (trashBtn) {
-      const auth = await requirePin('移除行程卡片');
+      e.stopPropagation();
+      const auth = await requirePin('從 Google 日曆刪除並同步移除');
       if (!auth.ok) return;
       const id = trashBtn.dataset.id;
+      const card = trashBtn.closest('.puzzle-card');
+      const gcalList = Array.isArray(currentCache.gcalEvents) ? currentCache.gcalEvents : [];
+      const gIdx = gcalList.findIndex((t) => t.id === id);
+      if (gIdx >= 0) {
+        const [removed] = gcalList.splice(gIdx, 1);
+        currentCache.gcalEvents = gcalList;
+        await saveDashboardCache(currentCache);
+        const archive = await biSyncEngine.enqueueDelete(removed);
+        renderActiveTab();
+        showUndoDeleteToast(archive, async (restored) => {
+          currentCache.gcalEvents = [...(currentCache.gcalEvents || []), restored];
+          await saveDashboardCache(currentCache);
+          renderActiveTab();
+        });
+        return;
+      }
       try {
         const customList = JSON.parse(localStorage.getItem('life_custom_events_v25') || '[]');
         const cIdx = Array.isArray(customList) ? customList.findIndex((t) => t.id === id) : -1;
         if (cIdx >= 0) {
-          customList.splice(cIdx, 1);
+          const [removed] = customList.splice(cIdx, 1);
           localStorage.setItem('life_custom_events_v25', JSON.stringify(customList));
+          const archive = await biSyncEngine.enqueueDelete(removed);
           renderActiveTab();
+          showUndoDeleteToast(archive, (restored) => {
+            const cur = JSON.parse(localStorage.getItem('life_custom_events_v25') || '[]');
+            cur.unshift(restored);
+            localStorage.setItem('life_custom_events_v25', JSON.stringify(cur));
+            renderActiveTab();
+          });
           return;
         }
       } catch {}
@@ -1029,7 +1315,22 @@ function bindGlobalEvents() {
         const [removed] = currentCache.rollingTrips.splice(idx, 1);
         currentCache.trash = [...(currentCache.trash || []), removed];
         await saveDashboardCache(currentCache);
+        const archive = await biSyncEngine.enqueueDelete(removed);
         renderActiveTab();
+        showUndoDeleteToast(archive, async (restored) => {
+          currentCache.rollingTrips = [...(currentCache.rollingTrips || []), restored];
+          await saveDashboardCache(currentCache);
+          renderActiveTab();
+        });
+      } else if (card) {
+        const archive = await biSyncEngine.enqueueDelete({
+          id,
+          title: card.querySelector('.trip-title')?.textContent?.trim() || '行程',
+          date: card.dataset.date || '',
+          time: card.dataset.time || '',
+          location: card.dataset.loc || ''
+        });
+        showUndoDeleteToast(archive, () => renderActiveTab());
       }
       return;
     }
@@ -1101,8 +1402,11 @@ async function init() {
     bindGlobalEvents();
     renderActiveTab();
     runBackgroundSync();
-    // 若未切回測試範本且處於連線狀態，自動單向拉取最新 Google 行事曆（過去 7 天～未來 180 天，唯讀不異動原日曆）
-    syncGoogleCalendar({ force: false }).catch(() => {});
+    // 啟用 v33.0 事件驅動雙向同步生命週期（僅於切回前景 >180s 或手動觸發，嚴禁 setInterval）
+    biSyncEngine.startLifecycleHooks({ getReadOnly: isReadOnlyMode });
+    if (!getSyncConfig().manualOnly) {
+      syncGoogleCalendar({ force: false }).catch(() => {});
+    }
   } catch (err) {
     if (el.tabMountPoint) {
       el.tabMountPoint.innerHTML = `<div class="card" style="color:#dc2626"><strong>啟動失敗</strong><pre style="white-space:pre-wrap;font-size:12px;margin-top:8px">${err?.stack || err?.message || err}</pre></div>`;
@@ -1398,6 +1702,24 @@ document.addEventListener('click', async (e) => {
             <input id="v25EvTime" type="time" value="09:00" />
           </div>
         </div>
+        <div class="v25-row2" style="align-items:center">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer">
+            <input id="v25EvAllDay" type="checkbox" /> 全天事件
+          </label>
+          <div>
+            <label for="v25EvTz" class="v25-lbl">時區</label>
+            <select id="v25EvTz">
+              ${SUPPORTED_TIMEZONES.map((z) => `<option value="${z.id}">${z.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="v25EvCal" class="v25-lbl">📅 目標日曆（修改時切換可跨日曆搬移）</label>
+          <select id="v25EvCal">
+            <option value="family">🏠 family（家庭共用）</option>
+            <option value="primary">👤 primary（個人主日曆）</option>
+          </select>
+        </div>
         <div id="v25WheelWrap" class="wheel-picker-wrap" aria-label="3D 雙滾輪時間選擇器">
           <div id="v28WheelHour" class="wheel-col"></div>
           <div id="v28WheelMin" class="wheel-col"></div>
@@ -1472,18 +1794,31 @@ document.addEventListener('click', async (e) => {
       if (modalState.mode === 'add') {
         const title = document.getElementById('v25EvTitle').value.trim();
         if (!title) { alert('請輸入事件名稱'); return; }
+        const allDay = Boolean(document.getElementById('v25EvAllDay')?.checked);
+        const timeZone = document.getElementById('v25EvTz')?.value || 'Asia/Taipei';
+        const calendarKey = document.getElementById('v25EvCal')?.value || 'family';
         const list = loadJson(CUSTOM_EV_KEY, []);
         const newId = `custom-${Date.now()}`;
-        list.unshift({
+        const newEv = {
           id: newId,
+          lteUid: newId,
           title,
           date: document.getElementById('v25EvDate').value || new Date().toISOString().slice(0, 10),
-          time: document.getElementById('v25EvTime').value,
+          time: allDay ? '全天' : document.getElementById('v25EvTime').value,
+          allDay,
+          timeZone,
+          calendarKey,
+          calendarName: calendarKey === 'primary' ? '個人' : 'family',
+          calendarColor: calendarKey === 'primary' ? '#8e24aa' : '#f6bf26',
+          scope: calendarKey === 'primary' ? 'private' : 'shared',
           type: chosenType,
+          category: chosenType,
           location: document.getElementById('v25EvLoc').value.trim(),
           note: document.getElementById('v25EvNote').value.trim()
-        });
+        };
+        list.unshift(newEv);
         saveJson(CUSTOM_EV_KEY, list);
+        biSyncEngine.enqueueUpsert(newEv).catch(() => {});
         wrap.classList.add('hidden');
         window.dispatchEvent(new CustomEvent('lte-rerender-tab'));
         setTimeout(() => {
@@ -1497,13 +1832,35 @@ document.addEventListener('click', async (e) => {
         return;
       }
 
-      // Edit mode (all cards: custom + calendar/preset)
-      const auth = await requirePin('修訂行程類別與地點');
+      // Edit mode (all cards: custom + calendar/preset + bidirectional upsert/move)
+      const auth = await requirePin('修訂行程類別、地點或同步至 Google 日曆');
       if (!auth.ok) return;
       const evId = modalState.evId;
       const newLoc = document.getElementById('v25EvLoc').value.trim();
+      const allDay = Boolean(document.getElementById('v25EvAllDay')?.checked);
+      const timeZone = document.getElementById('v25EvTz')?.value || 'Asia/Taipei';
+      const targetCalendarKey = document.getElementById('v25EvCal')?.value || 'family';
       const typeChanged = chosenType !== normType(modalState.origType);
       const locChanged = newLoc !== String(modalState.origLoc || '').trim();
+
+      const gcalHit = (currentCache?.gcalEvents || []).find((x) => x.id === evId);
+      if (gcalHit) {
+        const updatedGcal = {
+          ...gcalHit,
+          title: document.getElementById('v25EvTitle').value.trim() || gcalHit.title,
+          date: document.getElementById('v25EvDate').value || gcalHit.date,
+          time: allDay ? '全天' : (document.getElementById('v25EvTime').value || gcalHit.time),
+          allDay,
+          timeZone,
+          category: chosenType,
+          location: newLoc,
+          note: document.getElementById('v25EvNote').value.trim()
+        };
+        const origCalKey = gcalHit.calendarKey || (gcalHit.scope === 'private' ? 'primary' : 'family');
+        biSyncEngine.enqueueUpsert(updatedGcal, {
+          targetCalendarKey: targetCalendarKey !== origCalKey ? targetCalendarKey : ''
+        }).catch(() => {});
+      }
 
       if (modalState.isCustom) {
         const newTitle = document.getElementById('v25EvTitle').value.trim() || modalState.origTitle;
@@ -1514,12 +1871,17 @@ document.addEventListener('click', async (e) => {
             ...list[idx],
             title: newTitle,
             date: document.getElementById('v25EvDate').value || list[idx].date,
-            time: document.getElementById('v25EvTime').value,
+            time: allDay ? '全天' : document.getElementById('v25EvTime').value,
+            allDay,
+            timeZone,
+            calendarKey: targetCalendarKey,
             type: chosenType,
+            category: chosenType,
             location: newLoc,
             note: document.getElementById('v25EvNote').value.trim()
           };
           saveJson(CUSTOM_EV_KEY, list);
+          biSyncEngine.enqueueUpsert(list[idx], { targetCalendarKey }).catch(() => {});
         }
       }
 
@@ -2075,7 +2437,7 @@ document.addEventListener('click', async (e) => {
         }
       }
     } catch {}
-    const nextVer = `v32.38 · 2026/12/29${syncStr}`;
+    const nextVer = `v33.0 · 2026/12/29${syncStr}`;
     if (verEl.textContent !== nextVer) {
       verEl.textContent = nextVer;
     }

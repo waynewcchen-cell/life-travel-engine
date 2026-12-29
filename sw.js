@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'life-engine-v32.38';
+const CACHE_VERSION = 'life-engine-v33.0';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_MEDIA_CACHE = 'dynamic-media-cache-v28';
 const DYNAMIC_MEDIA_LIMIT = 25;
@@ -6,7 +6,7 @@ const DYNAMIC_MEDIA_LIMIT = 25;
 const STATIC_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=32.38',
+  './styles.css?v=33.0',
   './app.js',
   './module-registry.js',
   './adapter.js',
@@ -18,6 +18,7 @@ const STATIC_ASSETS = [
   './core/pin-guard.js',
   './core/data-store.js',
   './core/calendar-provider.js',
+  './core/sync-engine.js',
   './core/feature-tabs.js',
   './core/weather-widget.js',
   './core/fx-widget.js',

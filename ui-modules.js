@@ -94,6 +94,7 @@ function pickCardVisual(item) {
 function openFullscreenPreview({ title, code, imgUrl }) {
   let modal = document.getElementById('fullscreenPassModal');
   if (modal) modal.remove();
+  const ac = new AbortController();
   modal = document.createElement('div');
   modal.id = 'fullscreenPassModal';
   modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;';
@@ -104,15 +105,17 @@ function openFullscreenPreview({ title, code, imgUrl }) {
     ${imgUrl ? `<img id="fullscreenPassImg" src="${esc(imgUrl)}" alt="${esc(title)}" style="max-width:100%;max-height:60vh;border-radius:12px;border:1px solid #cbd5e1;object-fit:contain;" />` : ''}
   `;
   document.body.appendChild(modal);
-  document.getElementById('closeFullscreenPassBtn').addEventListener('click', () => {
+  document.getElementById('closeFullscreenPassBtn')?.addEventListener('click', () => {
+    ac.abort();
     const img = document.getElementById('fullscreenPassImg');
     if (img) {
       if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
       img.removeAttribute('src');
       img.src = '';
     }
+    modal.innerHTML = '';
     modal.remove();
-  });
+  }, { signal: ac.signal });
 }
 
 if (typeof document !== 'undefined' && !window.__lteV22Bound) {
@@ -316,6 +319,9 @@ function renderCard(item, showMap, showQr, readOnly = false) {
     if (shortLoc && !String(item.title || '').toLowerCase().includes(shortLoc.toLowerCase())) {
       bannerPills.push(`<span class="mpill mpill-loc">📍 ${esc(shortLoc)}</span>`);
     }
+  }
+  if (item.syncState === 'pending') {
+    bannerPills.push('<span class="mpill amber">⏳ 待同步</span>');
   }
   const pillsHtml = bannerPills.slice(0, 3).join('');
 

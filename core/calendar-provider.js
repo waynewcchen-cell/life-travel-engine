@@ -167,12 +167,12 @@ export async function pushSharedStateToNas(baseUrl, patch, { pinHash = '' } = {}
 }
 
 /**
- * 建立省電、省流量的自動同步控制器
- * - 僅在「線上 + 頁面可見 + 使用者啟用自動同步」時，以最小間隔觸發 ETag 輕量檢查
+ * 建立事件驅動、零背景輪詢（嚴禁 setInterval）的省流量同步控制器
+ * - 僅於「頁面切回前景且距離上次同步 > 180 秒」、「重新連線」或「手動觸發」時執行
  */
 export function createAutoSyncController({ getConfig, onSync }) {
-  let timerId = null;
   let lastRunAt = 0;
+  let ac = null;
 
   async function maybeRun(force = false) {
     const cfg = getConfig();
@@ -180,7 +180,7 @@ export function createAutoSyncController({ getConfig, onSync }) {
     if (!force) {
       if (document.visibilityState === 'hidden') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      const minGapMs = Math.max(60000, cfg.intervalMs || 300000); // 預設 5 分鐘
+      const minGapMs = Math.max(180000, cfg.intervalMs || 180000); // 至少 180 秒節流
       if (Date.now() - lastRunAt < minGapMs) return;
     }
     lastRunAt = Date.now();
@@ -189,26 +189,21 @@ export function createAutoSyncController({ getConfig, onSync }) {
 
   function start() {
     stop();
-    timerId = setInterval(() => maybeRun(false), 60000);
-    document.addEventListener('visibilitychange', handleVis);
-    window.addEventListener('online', handleOnline);
+    ac = new AbortController();
+    const { signal } = ac;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') maybeRun(false);
+    }, { signal });
+    window.addEventListener('online', () => {
+      maybeRun(false);
+    }, { signal });
   }
 
   function stop() {
-    if (timerId) {
-      clearInterval(timerId);
-      timerId = null;
+    if (ac) {
+      ac.abort();
+      ac = null;
     }
-    document.removeEventListener('visibilitychange', handleVis);
-    window.removeEventListener('online', handleOnline);
-  }
-
-  function handleVis() {
-    if (document.visibilityState === 'visible') maybeRun(false);
-  }
-
-  function handleOnline() {
-    maybeRun(false);
   }
 
   return { start, stop, trigger: () => maybeRun(true) };

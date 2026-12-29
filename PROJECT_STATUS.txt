@@ -75,6 +75,18 @@
   - 清理 `app.js` 殘留舊版死碼（`v28.11`、`initMultiFx`、`renderTripTab`、`renderSystemTab`、`#fxAmountIn`），累計瘦身逾 600 行。
 - **可重複套用實戰範本**：新增 `docs/COUPONS_AND_STYLE_PLAYBOOK.md`，完整記錄折價券三軌蒐集／三層視覺降級規範、21:9 橫幅生圖防走鐘鐵律、App Icon、四天色對比 CSS 與開新旅程快速啟動指令。
 
+## v33.0 (2026-12-29) — 生產級 Google Calendar 雙向同步架構（省流量＋低記憶體）
+- **行動流量最佳化**：
+  - 新增 [nas-server/gcal-bidirectional-sync.gs](./nas-server/gcal-bidirectional-sync.gs)（v4，Advanced Calendar Service）與 [docs/GCAL_BIDIRECTIONAL_DEPLOY.md](./docs/GCAL_BIDIRECTIONAL_DEPLOY.md)：支援 `syncToken` 增量拉取、`410 Gone` 自動降級重置、`fields` 欄位遮罩縮減傳輸量，以及無痕 `extendedProperties.private`（`lte_uid` / `lte_category` / `lte_timezone`）。
+  - 全面移除 `setInterval` 背景輪詢（`core/calendar-provider.js` 改為 `AbortController` 事件驅動）；僅於編輯後 2 秒（Outbox 合併）、手動按鈕或 `visibilitychange` 距離上次同步 >180 秒時觸發，並提供「僅手動同步（省流量模式）」開關。
+- **低記憶體（RAM）與 iOS Safari 防閃退控管**：
+  - `db.js` 升版 `DB_VERSION = 3`（延續 singleton `_dbPromise`＋`onblocked`＋逾時防鎖死），新增 `events_base`、`sync_outbox`、`deleted_archive`（30 筆／30 天自動淘汰）與 `sync_logs`（50 筆自動淘汰）；`stripBinaryPayload()` 強制禁止 Base64／Blob 進入狀態樹。
+  - 設定抽屜、衝突比對 Modal 與全螢幕預覽窗關閉時以 `AbortController` 解除監聽、清空動態 `innerHTML` 並呼叫 `URL.revokeObjectURL()`（不影響既有點擊空白處收合卡片邏輯）。
+- **雙向同步與 UI**：
+  - 新增 [core/sync-engine.js](./core/sync-engine.js)：抽離 `CalendarSyncProvider` 介面，實作 `GasCalendarProvider`（Bearer Token 驗證），預留 `NasBidirectionalProvider` 插槽供 2027/01/11 後接軌 DS923+。
+  - 完整 CRUD＋跨日曆搬移（`primary` ↔ `family` `4736ems4v2llaa8mqqju826e7s@group.calendar.google.com`）＋全天／指定時段跨時區（`Asia/Taipei` / `Asia/Tokyo` / `Asia/Singapore`）轉換＋單例 3-Way Merge 409 衝突比對 Modal＋刪除 10 秒 Toast 復原與垃圾桶還原。
+- **驗證與部署**：本機無頭 Chrome 實測 `MOUNT=11910`、JS Heap `2.69 MB`、`setInterval = 0`、`console.error = 0`；`sw.js` 與 `index.html` 升版至 `v33.0`。
+
 ## v32.38 (2026-12-29) — 修復 IndexedDB 並發開啟鎖死導致 `<main>` 空白
 - 根因修復（`db.js`）：新增 singleton `_dbPromise`、`onblocked`、`onversionchange` 與 2.5 秒逾時降級回傳預設資料（`DEFAULT_SETTINGS` / `DEFAULT_CACHE_DATA`），徹底解決 iOS Safari / 跨分頁下 `Promise.all([loadSettings(), loadDashboardCache()])` 卡死在 `indexedDB.open()` 的問題。
 - 修正 `app.js` 頁尾硬編碼版號（移除舊字樣 `v32.35（本機預覽）`），對齊 `v32.38`。
