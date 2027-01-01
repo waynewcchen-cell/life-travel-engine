@@ -335,7 +335,7 @@ function renderCard(item, showMap, showQr, readOnly = false) {
         <span class="c-ico-clean" title="${esc(catLabel)}" data-cat-tip="${esc(catLabel)}">${typeof window.getCategoryIconSvg === 'function' ? window.getCategoryIconSvg(mediaItem) : ''}<span class="ico-tip-bubble">${esc(catLabel)}</span></span>
         <div class="c-main">
           <div class="c-top">
-            <span class="c-time tnum">${esc(timeLabel)}</span>
+            <span class="c-time tnum" title="${esc(item.displayTimeZone || '')}">${esc(timeLabel)}${item.displayTzDiffers && item.displayTzAbbr ? `<small style="font-size:9px;margin-left:3px;opacity:0.78;font-weight:700">${esc(item.displayTzAbbr)}</small>` : ''}</span>
             <h3 class="c-title trip-title">${esc(item.title)}</h3>
           </div>
           ${pillsHtml ? `<div class="c-pills">${pillsHtml}</div>` : ''}

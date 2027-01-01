@@ -200,25 +200,190 @@ export function parseAirportTransfer(ev) {
   };
 }
 
+const DISPLAY_TZ_MODE_KEY = 'lte_v33_display_tz_mode';
+
+const JAPAN_TZ_RE = /(?:東京|成田|羽田|飯山|斑尾|長野|新潟|妙高|輕井澤|越後湯澤|湯澤|大阪|京都|神戶|奈良|北海道|札幌|函館|福岡|沖繩|池袋|新宿|涉谷|渋谷|上野|銀座|秋葉原|六本木|品川|日本|Japan|Tokyo|Narita|Haneda|Madarao|Nagano|Niigata|Iiyama|Myoko|Karuizawa|Osaka|Kyoto|Hokkaido|Sapporo|Shinkansen|Hakutaka|Kagayaki|Victoria雪具|Snowsports|Snow\s*Sports|Harry\s*Potter|Studio\s*Tour\s*Tokyo|MIMARU|Willer|\bNRT\b|\bHND\b|\bKIX\b|\bCTS\b|\bFUK\b|\bJST\b|日本時間|UTC\+9|Asia\/Tokyo)/i;
+const TAIWAN_TZ_RE = /(?:台灣|臺灣|台北|臺北|新北|桃園|中壢|新竹|竹北|台中|臺中|台南|臺南|高雄|宜蘭|花蓮|台東|臺東|基隆|嘉義|苗栗|彰化|高鐵|河堤小樹|陪你長大|捷寶新世紀|Taiwan|Taipei|Taoyuan|Hsinchu|Zhubei|Taichung|Tainan|Kaohsiung|Yilan|\bTPE\b|\bTSA\b|\bKHH\b|台灣時間|台北時間|Asia\/Taipei)/i;
+const SINGAPORE_TZ_RE = /(?:新加坡|吉隆坡|樟宜|Singapore|Changi|Kuala\s*Lumpur|Malaysia|Woodlands|Orchard|Marina\s*Bay|\bSIN\b|\bKUL\b|\bSAS\b|Asia\/Singapore)/i;
+
+const TZ_ABBR_MAP = {
+  'Asia/Tokyo': 'JST',
+  'Asia/Taipei': 'TPE',
+  'Asia/Singapore': 'SGT',
+  'Asia/Kuala_Lumpur': 'MYT',
+  'America/Los_Angeles': 'PST',
+  'America/New_York': 'EST',
+  'Europe/London': 'GMT'
+};
+
+export function getDisplayTimeZoneMode() {
+  try {
+    return localStorage.getItem(DISPLAY_TZ_MODE_KEY) || 'smart';
+  } catch {
+    return 'smart';
+  }
+}
+
+export function setDisplayTimeZoneMode(mode) {
+  try {
+    localStorage.setItem(DISPLAY_TZ_MODE_KEY, String(mode || 'smart'));
+  } catch {}
+}
+
+function getDeviceTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei';
+  } catch {
+    return 'Asia/Taipei';
+  }
+}
+
+function detectRegionTimeZone(text) {
+  const s = String(text || '');
+  if (!s) return '';
+  if (JAPAN_TZ_RE.test(s)) return 'Asia/Tokyo';
+  if (TAIWAN_TZ_RE.test(s)) return 'Asia/Taipei';
+  if (SINGAPORE_TZ_RE.test(s)) return 'Asia/Singapore';
+  return '';
+}
+
+export function resolveEventDisplayTimeZone(item = {}, mode = getDisplayTimeZoneMode()) {
+  if (mode && mode !== 'smart' && mode !== 'device') return mode;
+  const deviceTz = getDeviceTimeZone();
+  if (mode === 'device') return deviceTz;
+
+  // 1. Explicit non-UTC timezone saved by LTE metadata
+  if (item.lteTimezone && item.lteTimezone !== 'UTC') {
+    return item.lteTimezone;
+  }
+
+  const title = String(item.title || '');
+  const loc = String(item.location || '');
+  const note = String(item.note || item.notes || '');
+
+  // 2. For flights/routes with arrow (origin → destination), match departure side first
+  const routeSrc = title.includes('→') ? title : (loc.includes('→') ? loc : '');
+  if (routeSrc) {
+    const originPart = routeSrc.split('→')[0];
+    const originTz = detectRegionTimeZone(originPart);
+    if (originTz) return originTz;
+  }
+
+  // 3. Explicit departure/pickup line in note (e.g., "出發：成田機場 T1 20:20 JST" or "出發地：桃園機場第2航站")
+  const depM = note.match(/(?:出發地?|起飛)[：:\s]*([^\n·|]+)/);
+  if (depM) {
+    const depTz = detectRegionTimeZone(depM[1]);
+    if (depTz) return depTz;
+  }
+
+  // 4. Location, then title, then explicit timezone note
+  const locTz = detectRegionTimeZone(loc);
+  if (locTz) return locTz;
+
+  const titleTz = detectRegionTimeZone(title);
+  if (titleTz) return titleTz;
+
+  const noteTzM = note.match(/(?:時區[：:\s]*[^\n]+|日本時間|台灣時間|台北時間|UTC\+9|\bJST\b)/i);
+  if (noteTzM) {
+    const noteTz = detectRegionTimeZone(noteTzM[0]);
+    if (noteTz) return noteTz;
+  }
+
+  // 5. Fallback to device local timezone
+  return deviceTz;
+}
+
+export function formatIsoInTimeZone(isoStr, timeZone) {
+  if (!isoStr || typeof isoStr !== 'string') return null;
+  // Require explicit timezone offset (Z or ±HH:MM) to safely convert instants
+  if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoStr.trim())) return null;
+  const dt = new Date(isoStr);
+  if (Number.isNaN(dt.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(dt);
+    const map = {};
+    for (const p of parts) map[p.type] = p.value;
+    const hh = map.hour === '24' ? '00' : (map.hour || '00');
+    return {
+      date: `${map.year}-${map.month}-${map.day}`,
+      time: `${hh}:${map.minute || '00'}`
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function adaptDailyEvents(cacheData) {
   const nasEvents = Array.isArray(cacheData.nasCalendarEvents) && cacheData.nasCalendarEvents.length > 0 ? cacheData.nasCalendarEvents : null;
   const gasEvents = Array.isArray(cacheData.gcalEvents) && cacheData.gcalEvents.length > 0 ? cacheData.gcalEvents : null;
   const profileTrips = cacheData.profile?.upcomingTrips || cacheData.profile?.trips || [];
   const base = nasEvents || gasEvents || (Array.isArray(profileTrips) && profileTrips.length > 0 ? profileTrips : cacheData.rollingTrips || []);
+  const tzMode = getDisplayTimeZoneMode();
+  const deviceTz = getDeviceTimeZone();
+
   return base.map((item, idx) => {
     const isPriv = item.scope === 'private' || item.visibility === 'private' || item.calendarType === 'personal';
     const calName = item.calendarName || item.calendar || (isPriv ? '私人' : '共用');
     const calColor = item.calendarColor || (isPriv ? '#8e24aa' : '#039be5');
+    const isAllDay = Boolean(item.allDay || (item.start && item.start.date && !item.start.dateTime) || item.time === '全天');
+
+    let dateStr = item.date || '待定';
+    let timeStr = item.time || '';
+    let endDateStr = item.endDate || '';
+    let endTimeStr = item.endTime || '';
+    let displayTimeZone = '';
+    let displayTzAbbr = '';
+    let displayTzDiffers = false;
+
+    if (!isAllDay && item.start && item.start.dateTime) {
+      displayTimeZone = resolveEventDisplayTimeZone(item, tzMode);
+      const startFmt = formatIsoInTimeZone(item.start.dateTime, displayTimeZone);
+      if (startFmt) {
+        dateStr = startFmt.date;
+        timeStr = startFmt.time;
+        displayTzAbbr = TZ_ABBR_MAP[displayTimeZone] || displayTimeZone.split('/').pop() || '';
+        displayTzDiffers = Boolean(displayTimeZone && deviceTz && displayTimeZone !== deviceTz);
+      }
+      if (item.end && item.end.dateTime) {
+        const endFmt = formatIsoInTimeZone(item.end.dateTime, displayTimeZone);
+        if (endFmt) {
+          endDateStr = endFmt.date !== dateStr ? endFmt.date : '';
+          endTimeStr = endFmt.time;
+        }
+      }
+    }
+
     return {
       id: item.id || `daily-${idx}`,
-      date: item.date || '待定',
-      time: item.time || '',
+      gcalId: item.gcalId || '',
+      etag: item.etag || '',
+      date: dateStr,
+      endDate: endDateStr,
+      time: timeStr,
+      endTime: endTimeStr,
+      allDay: isAllDay,
+      start: item.start || null,
+      end: item.end || null,
+      timeZone: item.timeZone || '',
+      lteTimezone: item.lteTimezone || '',
+      displayTimeZone,
+      displayTzAbbr,
+      displayTzDiffers,
       title: item.title || '未命名行程',
       location: sanitizeLocation(item.location || ''),
       category: item.category || item.type || '行程',
       calendarName: calName,
       calendarColor: calColor,
       calendarId: item.calendarId || item.calId || '',
+      calendarKey: item.calendarKey || '',
       calendarScope: item.calendarScope || '',
       scope: isPriv ? 'private' : 'shared',
       note: cleanCalendarNote(item.note || item.notes || ''),
@@ -226,7 +391,8 @@ export function adaptDailyEvents(cacheData) {
       qrUrl: item.qrUrl || item.ticketUrl || '',
       bgIndex: item.bgIndex ?? idx,
       coords: item.coords || null,
-      source: item.source || ''
+      source: item.source || '',
+      syncState: item.syncState || ''
     };
   });
 }

@@ -29,7 +29,9 @@ import {
   isAirportTransferEvent,
   isCourierOrLogisticsEvent,
   splitNoteAndMeta,
-  sanitizeLocation
+  sanitizeLocation,
+  getDisplayTimeZoneMode,
+  setDisplayTimeZoneMode
 } from './adapter.js';
 import { probeNas } from './sync.js';
 import {
@@ -650,6 +652,16 @@ function openSettingsDrawer({ focusToken = false } = {}) {
             </select>
           </div>
           <div class="setting-row">
+            <label for="drawer-display-tz">🕒 行程顯示時區（免改 GAS 即時生效）</label>
+            <select id="drawer-display-tz">
+              <option value="smart"${getDisplayTimeZoneMode() === 'smart' ? ' selected' : ''}>🌐 智慧事件當地時區（日本顯示 JST、台灣維持 TPE）</option>
+              <option value="device"${getDisplayTimeZoneMode() === 'device' ? ' selected' : ''}>📱 一律跟隨手機目前時區</option>
+              <option value="Asia/Tokyo"${getDisplayTimeZoneMode() === 'Asia/Tokyo' ? ' selected' : ''}>🇯🇵 固定顯示日本時間 (UTC+9 JST)</option>
+              <option value="Asia/Taipei"${getDisplayTimeZoneMode() === 'Asia/Taipei' ? ' selected' : ''}>🇹🇼 固定顯示台北時間 (UTC+8 TPE)</option>
+              <option value="Asia/Singapore"${getDisplayTimeZoneMode() === 'Asia/Singapore' ? ' selected' : ''}>🇸🇬 固定顯示新加坡時間 (UTC+8 SGT)</option>
+            </select>
+          </div>
+          <div class="setting-row">
             <label for="drawer-nas-bridge-url">Synology NAS 同步端點（Tailscale URL，選填）</label>
             <input id="drawer-nas-bridge-url" type="url" placeholder="https://ds923.tailxxxx.ts.net:8765" value="${(getSyncConfig().nasBridgeUrl || '').replace(/"/g, '&quot;')}" />
           </div>
@@ -830,6 +842,10 @@ function openSettingsDrawer({ focusToken = false } = {}) {
   document.getElementById('drawer-include-holidays')?.addEventListener('change', saveDrawerGasInputs, dSig);
   document.getElementById('drawer-sync-mode')?.addEventListener('change', saveDrawerGasInputs, dSig);
   document.getElementById('drawer-nas-bridge-url')?.addEventListener('change', saveDrawerGasInputs, dSig);
+  document.getElementById('drawer-display-tz')?.addEventListener('change', (e) => {
+    setDisplayTimeZoneMode(e.target.value || 'smart');
+    renderActiveTab();
+  }, dSig);
 
   if (focusToken) {
     setTimeout(() => {
