@@ -82,11 +82,12 @@ function isPrivate_(title, desc, calKey, calName) {
   return false;
 }
 
-function normalizeEventItem_(raw, calId, calKey, calName, calColor, readonlyMode) {
+function normalizeEventItem_(raw, calId, calKey, calName, calColor, readonlyMode, writable) {
   var status = raw.status || 'confirmed';
   var privProps = (raw.extendedProperties && raw.extendedProperties.private) || {};
+  var stableId = (calKey === 'primary' || calKey === 'family') ? raw.id : (calKey + '::' + raw.id);
   var base = {
-    id: raw.id,
+    id: stableId,
     gcalId: raw.id,
     etag: raw.etag || '',
     status: status,
@@ -94,11 +95,12 @@ function normalizeEventItem_(raw, calId, calKey, calName, calColor, readonlyMode
     calendarKey: calKey,
     calendarName: calName,
     calendarColor: GCAL_EVENT_COLORS[String(raw.colorId || '')] || calColor || '#039be5',
+    writable: writable !== false,
     updated: raw.updated || '',
     lteUid: privProps.lte_uid || '',
     lteCategory: privProps.lte_category || '',
     lteTimezone: privProps.lte_timezone || '',
-    source: 'google-calendar-v4'
+    source: 'google-calendar-v5'
   };
 
   if (status === 'cancelled') {
@@ -154,7 +156,7 @@ function normalizeEventItem_(raw, calId, calKey, calName, calColor, readonlyMode
   return base;
 }
 
-function listCalendarDelta_(calId, calKey, calName, calColor, syncToken, pastDays, futureDays, readonlyMode) {
+function listCalendarDelta_(calId, calKey, calName, calColor, syncToken, pastDays, futureDays, readonlyMode, writable) {
   var items = [];
   var pageToken = null;
   var nextSyncToken = '';
@@ -183,7 +185,7 @@ function listCalendarDelta_(calId, calKey, calName, calColor, syncToken, pastDay
       var resp = Calendar.Events.list(calId, opts);
       var batch = (resp && resp.items) || [];
       for (var i = 0; i < batch.length; i++) {
-        var norm = normalizeEventItem_(batch[i], calId, calKey, calName, calColor, readonlyMode);
+        var norm = normalizeEventItem_(batch[i], calId, calKey, calName, calColor, readonlyMode, writable);
         if (norm) items.push(norm);
       }
       pageToken = resp && resp.nextPageToken ? resp.nextPageToken : null;
@@ -196,7 +198,7 @@ function listCalendarDelta_(calId, calKey, calName, calColor, syncToken, pastDay
       runList(syncToken);
     } catch (err) {
       var msg = String(err && (err.message || err));
-      if (msg.indexOf('410') !== -1 || /Sync token is no longer valid/i.test(msg)) {
+      if (msg.indexOf('410') !== -1 || msg.indexOf('400') !== -1 || /Sync token is no longer valid/i.test(msg)) {
         fullSyncReset = true;
         runList('');
       } else {
@@ -212,11 +214,77 @@ function listCalendarDelta_(calId, calKey, calName, calColor, syncToken, pastDay
     calendarId: calId,
     calendarName: calName,
     calendarColor: calColor,
+    writable: writable !== false,
     incremental: Boolean(syncToken && !fullSyncReset),
     fullSyncReset: fullSyncReset,
     nextSyncToken: nextSyncToken,
     events: items
   };
+}
+
+function listTargetCalendars_(familyId, readonlyMode, allCalendars, includeHidden, includeHolidays) {
+  if (readonlyMode) {
+    return [{ key: 'family', id: familyId, name: 'family', color: '#f6bf26', writable: false, owned: true, isPrimary: false }];
+  }
+  if (!allCalendars) {
+    return [
+      { key: 'family', id: familyId, name: 'family', color: '#f6bf26', writable: true, owned: true, isPrimary: false },
+      { key: 'primary', id: 'primary', name: '個人', color: '#8e24aa', writable: true, owned: true, isPrimary: true }
+    ];
+  }
+
+  var targets = [];
+  var pageToken = null;
+  try {
+    do {
+      var resp = Calendar.CalendarList.list({
+        showHidden: includeHidden,
+        maxResults: 250,
+        pageToken: pageToken || undefined
+      });
+      var list = (resp && resp.items) || [];
+      for (var i = 0; i < list.length; i++) {
+        var cal = list[i];
+        if (!cal || !cal.id) continue;
+        var calId = String(cal.id);
+        var owned = cal.accessRole === 'owner';
+        var writable = owned || cal.accessRole === 'writer';
+        var isSystemHoliday = /#holiday@group\.v\.calendar\.google\.com|weeknum@group\.v\.calendar\.google\.com|#contacts@group\.v\.calendar\.google\.com/i.test(calId);
+        if (!includeHolidays && isSystemHoliday) continue;
+
+        var isPrimary = Boolean(cal.primary);
+        var key = isPrimary ? 'primary' : (calId === familyId ? 'family' : calId);
+        var name = String(cal.summaryOverride || cal.summary || (isPrimary ? '個人' : calId)).trim();
+        var color = cal.backgroundColor || (isPrimary ? '#8e24aa' : (key === 'family' ? '#f6bf26' : '#039be5'));
+        targets.push({
+          key: key,
+          id: isPrimary ? 'primary' : calId,
+          rawId: calId,
+          name: name,
+          color: color,
+          writable: writable,
+          owned: owned,
+          isPrimary: isPrimary
+        });
+      }
+      pageToken = resp && resp.nextPageToken ? resp.nextPageToken : null;
+    } while (pageToken);
+  } catch (_) {}
+
+  if (!targets.length) {
+    return [
+      { key: 'family', id: familyId, name: 'family', color: '#f6bf26', writable: true, owned: true, isPrimary: false },
+      { key: 'primary', id: 'primary', name: '個人', color: '#8e24aa', writable: true, owned: true, isPrimary: true }
+    ];
+  }
+
+  // 排序：family 與具名日曆優先於 primary（重複邀請優先保留具名分類標籤）
+  targets.sort(function (a, b) {
+    var pa = a.key === 'family' ? 0 : (a.isPrimary ? 2 : (a.owned ? 1 : 3));
+    var pb = b.key === 'family' ? 0 : (b.isPrimary ? 2 : (b.owned ? 1 : 3));
+    return pa - pb;
+  });
+  return targets;
 }
 
 function doGet(e) {
@@ -225,6 +293,9 @@ function doGet(e) {
   if (!auth.ok) return jsonOut_({ ok: false, status: 401, error: auth.error });
 
   var readonlyMode = params.mode === 'readonly';
+  var allCalendars = params.allCalendars !== '0';
+  var includeHidden = params.includeHidden !== '0';
+  var includeHolidays = params.includeHolidays === '1';
   var pastDays = Math.min(Math.max(Number(params.pastDays || 14), 0), 90);
   var futureDays = Math.min(Math.max(Number(params.days || 180), 7), 365);
 
@@ -236,43 +307,56 @@ function doGet(e) {
   }
 
   var familyId = resolveCalendarId_(params.familyCalId || 'family');
-  var targets = [
-    { key: 'family', id: familyId, name: 'family', color: '#f6bf26' },
-    { key: 'primary', id: 'primary', name: '個人', color: '#8e24aa' }
-  ];
-  if (readonlyMode) {
-    targets = [targets[0]];
-  }
+  var targets = listTargetCalendars_(familyId, readonlyMode, allCalendars, includeHidden, includeHolidays);
 
   var allEvents = [];
   var nextSyncTokens = {};
   var calMeta = [];
   var anyFullReset = false;
+  var seenFull = {};
 
   for (var i = 0; i < targets.length; i++) {
     var t = targets[i];
     try {
-      var res = listCalendarDelta_(t.id, t.key, t.name, t.color, syncTokens[t.key] || '', pastDays, futureDays, readonlyMode);
-      allEvents = allEvents.concat(res.events);
+      var res = listCalendarDelta_(t.id, t.key, t.name, t.color, syncTokens[t.key] || '', pastDays, futureDays, readonlyMode, t.writable);
+      var keptCount = 0;
+      for (var j = 0; j < res.events.length; j++) {
+        var ev = res.events[j];
+        if (!res.incremental && ev.status !== 'cancelled' && ev.date && ev.title) {
+          var dedupKey = ev.date + '|' + (ev.time || '') + '|' + ev.title;
+          if (seenFull[dedupKey]) continue;
+          seenFull[dedupKey] = true;
+        }
+        allEvents.push(ev);
+        keptCount += 1;
+      }
       if (res.nextSyncToken) nextSyncTokens[t.key] = res.nextSyncToken;
       if (res.fullSyncReset) anyFullReset = true;
       calMeta.push({
         key: t.key,
-        id: t.id,
+        id: t.rawId || t.id,
         name: t.name,
         color: t.color,
-        count: res.events.length,
+        writable: t.writable,
+        owned: t.owned,
+        count: keptCount,
         incremental: res.incremental,
         fullSyncReset: res.fullSyncReset
       });
     } catch (err) {
-      calMeta.push({ key: t.key, id: t.id, name: t.name, error: String(err && (err.message || err)) });
+      calMeta.push({ key: t.key, id: t.rawId || t.id, name: t.name, error: String(err && (err.message || err)) });
     }
   }
 
+  allEvents.sort(function (a, b) {
+    var ka = (a.date || '9999-99-99') + ' ' + (a.time === '全天' ? '00:00' : (a.time || '99:99'));
+    var kb = (b.date || '9999-99-99') + ' ' + (b.time === '全天' ? '00:00' : (b.time || '99:99'));
+    return ka.localeCompare(kb);
+  });
+
   return jsonOut_({
     ok: true,
-    version: 4,
+    version: 5,
     generatedAt: new Date().toISOString(),
     fullSyncReset: anyFullReset,
     nextSyncTokens: nextSyncTokens,

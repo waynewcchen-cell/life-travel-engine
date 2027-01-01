@@ -1,8 +1,10 @@
 {
-  "generatedAt": "2026-12-29T23:50:00+08:00",
+  "generatedAt": "2027-01-01T20:27:11.320Z",
   "totalEventsAudited": 195,
   "fallbackCount": 54,
   "fallbackRatePct": 27.69,
+  "needsReviewCount": 52,
+  "untaggedCount": 195,
   "violationCount": 0,
   "status": "PASS",
   "ruleCounts": {
@@ -38,7 +40,7 @@
     "school_youth": 63,
     "work_meeting": 1
   },
-  "swStaticAssetCount": 56,
+  "swStaticAssetCount": 57,
   "ruleAssetsChecked": 17,
   "violations": []
 }

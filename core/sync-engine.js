@@ -23,6 +23,7 @@ import {
   stripBinaryPayload
 } from '../db.js';
 
+export const DEFAULT_GCAL_GAS_URL = 'https://script.google.com/macros/s/AKfycbyy7078Wa8IjYnpXklOvbnTa_LO4qazh5mN2Fib7ouaPhlprXTiC2P9-3rdvrIl8bP5/exec';
 export const DEFAULT_FAMILY_CALENDAR_ID = '4736ems4v2llaa8mqqju826e7s@group.calendar.google.com';
 export const SUPPORTED_TIMEZONES = [
   { id: 'Asia/Taipei', label: '台北 (UTC+8)' },
@@ -38,30 +39,35 @@ const FAMILY_CAL_ID_KEY = 'lte_v33_family_cal_id';
 const SYNC_MODE_KEY = 'lte_v33_sync_mode'; // 'gas' | 'nas'
 const NAS_BRIDGE_URL_KEY = 'lte_v33_nas_bridge_url';
 const NAS_ETAG_KEY = 'lte_v33_nas_sync_etag';
+const INCLUDE_HOLIDAYS_KEY = 'lte_v33_include_holidays_v1';
 const VISIBILITY_THROTTLE_MS = 180000; // 180 秒
 const OUTBOX_DEBOUNCE_MS = 2000; // 2 秒合併視窗
 
 export function getSyncConfig() {
   try {
+    const storedGasUrl = (localStorage.getItem('life_gcal_gas_url') || '').trim();
     return {
-      gasUrl: (localStorage.getItem('life_gcal_gas_url') || '').trim(),
+      gasUrl: storedGasUrl || DEFAULT_GCAL_GAS_URL,
+      hasCustomGasUrl: Boolean(storedGasUrl && storedGasUrl !== DEFAULT_GCAL_GAS_URL),
       bearerToken: (localStorage.getItem(GAS_TOKEN_KEY) || '').trim(),
       familyCalId: (localStorage.getItem(FAMILY_CAL_ID_KEY) || DEFAULT_FAMILY_CALENDAR_ID).trim(),
       manualOnly: localStorage.getItem(MANUAL_ONLY_KEY) === '1',
+      includeHolidays: localStorage.getItem(INCLUDE_HOLIDAYS_KEY) === '1',
       syncMode: localStorage.getItem(SYNC_MODE_KEY) === 'nas' ? 'nas' : 'gas',
       nasBridgeUrl: (localStorage.getItem(NAS_BRIDGE_URL_KEY) || '').trim()
     };
   } catch {
-    return { gasUrl: '', bearerToken: '', familyCalId: DEFAULT_FAMILY_CALENDAR_ID, manualOnly: false, syncMode: 'gas', nasBridgeUrl: '' };
+    return { gasUrl: DEFAULT_GCAL_GAS_URL, hasCustomGasUrl: false, bearerToken: '', familyCalId: DEFAULT_FAMILY_CALENDAR_ID, manualOnly: false, includeHolidays: false, syncMode: 'gas', nasBridgeUrl: '' };
   }
 }
 
-export function saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly, syncMode, nasBridgeUrl }) {
+export function saveSyncConfig({ gasUrl, bearerToken, familyCalId, manualOnly, includeHolidays, syncMode, nasBridgeUrl }) {
   try {
     if (gasUrl !== undefined) localStorage.setItem('life_gcal_gas_url', String(gasUrl).trim());
     if (bearerToken !== undefined) localStorage.setItem(GAS_TOKEN_KEY, String(bearerToken).trim());
     if (familyCalId !== undefined) localStorage.setItem(FAMILY_CAL_ID_KEY, String(familyCalId).trim() || DEFAULT_FAMILY_CALENDAR_ID);
     if (manualOnly !== undefined) localStorage.setItem(MANUAL_ONLY_KEY, manualOnly ? '1' : '0');
+    if (includeHolidays !== undefined) localStorage.setItem(INCLUDE_HOLIDAYS_KEY, includeHolidays ? '1' : '0');
     if (syncMode !== undefined) localStorage.setItem(SYNC_MODE_KEY, syncMode === 'nas' ? 'nas' : 'gas');
     if (nasBridgeUrl !== undefined) localStorage.setItem(NAS_BRIDGE_URL_KEY, String(nasBridgeUrl).trim().replace(/\/+$/, ''));
   } catch {}
@@ -121,6 +127,9 @@ export class GasCalendarProvider extends CalendarSyncProvider {
     const params = new URLSearchParams();
     params.set('days', '180');
     params.set('pastDays', '14');
+    params.set('allCalendars', '1');
+    params.set('includeHidden', '1');
+    if (cfg.includeHolidays) params.set('includeHolidays', '1');
     if (readonly) params.set('mode', 'readonly');
     if (cfg.familyCalId) params.set('familyCalId', cfg.familyCalId);
     if (cfg.bearerToken) params.set('token', cfg.bearerToken);
@@ -136,10 +145,10 @@ export class GasCalendarProvider extends CalendarSyncProvider {
         signal: ac.signal,
         cache: 'no-store'
       });
-      if (!res.ok) return { ok: false, reason: `HTTP_${res.status}`, events: [], nextSyncTokens: {} };
+      if (!res.ok) return { ok: false, reason: `HTTP_${res.status}`, status: res.status, events: [], nextSyncTokens: {} };
       const data = await res.json();
       if (data && data.ok === false) {
-        return { ok: false, reason: data.error || `ERR_${data.status || 500}`, status: data.status || 500, events: [], nextSyncTokens: {} };
+        return { ok: false, reason: data.error || `ERR_${data.status || 500}`, status: Number(data.status || 500), events: [], nextSyncTokens: {} };
       }
       return {
         ok: true,
@@ -151,7 +160,7 @@ export class GasCalendarProvider extends CalendarSyncProvider {
         events: Array.isArray(data?.events) ? data.events : []
       };
     } catch (err) {
-      return { ok: false, reason: err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR', events: [], nextSyncTokens: {} };
+      return { ok: false, reason: err?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK_ERROR', status: 0, events: [], nextSyncTokens: {} };
     } finally {
       clearTimeout(timer);
     }
@@ -500,9 +509,15 @@ export function createBidirectionalSyncEngine({
         return res;
       }
 
+      const activeRemote = (res.events || []).filter((e) => e.status !== 'cancelled');
+      const allCalendarsErrored = Array.isArray(res.calendars)
+        && res.calendars.length > 0
+        && res.calendars.every((c) => Boolean(c.error));
+
       if (res.fullSyncReset) {
-        const active = (res.events || []).filter((e) => e.status !== 'cancelled');
-        await replaceAllBaseEvents(active);
+        if (!allCalendarsErrored || activeRemote.length > 0) {
+          await replaceAllBaseEvents(activeRemote);
+        }
       } else {
         for (const ev of (res.events || [])) {
           if (ev.status === 'cancelled') {
@@ -517,7 +532,10 @@ export function createBidirectionalSyncEngine({
         saveSyncTokens({ ...loadSyncTokens(), ...res.nextSyncTokens });
       }
       localStorage.setItem(LAST_SYNC_TS_KEY, String(Date.now()));
-      const merged = await getAllBaseEvents();
+      let merged = await getAllBaseEvents();
+      if (merged.length === 0 && activeRemote.length > 0) {
+        merged = activeRemote;
+      }
       await appendSyncLog({
         dir: 'pull',
         ok: true,

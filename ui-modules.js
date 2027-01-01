@@ -638,8 +638,13 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const dailyList = adaptDailyEvents(cacheData);
   const hasRealCalendar = (Array.isArray(cacheData.nasCalendarEvents) && cacheData.nasCalendarEvents.length > 0)
     || (Array.isArray(cacheData.gcalEvents) && cacheData.gcalEvents.length > 0);
-  // 若已同步真實 Google 行事曆，不再混入 BUILTIN_L3_FALLBACK 測試範本卡片
-  const mountedL3 = hasRealCalendar ? [] : Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
+  const isExplicitDemo = localStorage.getItem('life_gcal_use_demo') === '1';
+  const snapshotFallbackList = (!hasRealCalendar && !isExplicitDemo && Array.isArray(window.__tripSnapshotEvents) && window.__tripSnapshotEvents.length > 0)
+    ? window.__tripSnapshotEvents
+    : null;
+  const effectiveDailyList = snapshotFallbackList || dailyList;
+  // 若已同步真實 Google 行事曆或已載入旅遊離線快照，不再混入 BUILTIN_L3_FALLBACK 測試範本卡片
+  const mountedL3 = (hasRealCalendar || snapshotFallbackList) ? [] : Object.entries(BUILTIN_L3_FALLBACK).flatMap(([packId, arr]) =>
     arr.map((ev) => ({
       id: ev.id,
       title: ev.title,
@@ -670,7 +675,7 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     calendarColor: '#0284c7',
     isCustom: true
   }));
-  const allAccessible = enrichAndDedupeTransit(enrichAndDedupeFlights([...dailyList, ...mountedL3, ...customAdded].filter((e) => {
+  const allAccessible = enrichAndDedupeTransit(enrichAndDedupeFlights([...effectiveDailyList, ...mountedL3, ...customAdded].filter((e) => {
     if (companion && (e.scope === 'private' || e.calendarType === 'personal')) return false;
     return true;
   }).map((e) => {
@@ -705,11 +710,11 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
   const USER_CALENDAR_SCOPE_MAP = {
     wayne: {
       label: 'Wayne',
-      personalPatterns: [/^(私人|個人|primary|手動新增)$/i, /family|家庭/i, /weichung\s*chen/i]
+      personalPatterns: [/^(私人|個人|共用|工作|primary|手動新增)$/i, /family|家庭/i, /weichung\s*chen/i]
     },
     tammy: {
       label: 'Tammy',
-      personalPatterns: [/^(私人|個人|primary|手動新增)$/i, /family|家庭/i, /\btammy\b|\bhsin\b/i]
+      personalPatterns: [/^(私人|個人|共用|primary|手動新增)$/i, /family|家庭/i, /\btammy\b|\bhsin\b/i]
     }
   };
   const activeProfileKey = String(settings?.user || 'wayne').trim().toLowerCase();
@@ -798,8 +803,16 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
     ? getPinnedReminderText(events, reminders)
     : '';
 
+  const authBannerHtml = (!readOnly && window.__gcalAuthError === 'UNAUTHORIZED')
+    ? `<div class="smart-mount-banner" style="border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.1)">
+         <span>🔐 <strong>Google 行事曆尚未驗證（401）</strong>：${snapshotFallbackList ? '目前僅顯示離線快照，' : ''}請填入同步金鑰（Bearer Token）以拉取全部最新行事曆</span>
+         <button type="button" id="openTokenSettingsBtn" class="sr-btn active">🔑 填入同步金鑰</button>
+       </div>`
+    : '';
+
   mountEl.innerHTML = `
     ${readOnly ? '<div class="smart-mount-banner" style="border-color:rgba(16,185,129,0.45);background:rgba(16,185,129,0.1)"><span>👁️ <strong>唯讀分享模式</strong>：已自動隱藏私人行程與所有修訂／設定按鈕</span></div>' : ''}
+    ${authBannerHtml}
     ${smartBannerHtml}
     ${isMicroVisible(settings, 'daily', 'weather') ? renderWeatherWidget() : ''}
 
@@ -1038,6 +1051,11 @@ export function renderDailyTab(mountEl, cacheData, settings, keyword = '') {
       }
     });
   }
+
+  mountEl.querySelector('#openTokenSettingsBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (typeof window.__openTokenSettings === 'function') window.__openTokenSettings();
+  });
 
   mountEl.querySelector('#calRangeMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
